@@ -2,44 +2,10 @@ import type { NextRequest } from "next/server";
 import type { ErrorCode } from "@/lib/orders/public-errors";
 import { calculateOrderTotals } from "@/lib/orders/pricing";
 import { qrOrderSchema } from "@/lib/orders/schemas";
+import { allowRequest } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
-
-const WINDOW_MS = 60_000;
-const MAX_REQUESTS = 5;
-const MAX_KEYS = 1_000;
-const requestBuckets = new Map<string, number[]>();
-
-/**
- * Per-instance guard against order spam. A shared store (for example Upstash)
- * should replace this before multi-instance production traffic; the authoritative
- * protections remain the table token, published check, and menu-scoped writes.
- */
-function allowRequest(key: string): boolean {
-  const now = Date.now();
-  const recent = (requestBuckets.get(key) ?? []).filter(
-    (timestamp) => now - timestamp < WINDOW_MS,
-  );
-
-  if (recent.length >= MAX_REQUESTS) {
-    requestBuckets.set(key, recent);
-    return false;
-  }
-
-  recent.push(now);
-  requestBuckets.set(key, recent);
-
-  if (requestBuckets.size > MAX_KEYS) {
-    for (const [bucketKey, timestamps] of requestBuckets) {
-      if (timestamps.every((timestamp) => now - timestamp >= WINDOW_MS)) {
-        requestBuckets.delete(bucketKey);
-      }
-    }
-  }
-
-  return true;
-}
 
 function requestIp(request: NextRequest): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -183,7 +149,7 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsed.data;
-  if (!allowRequest(`${input.tableToken}:${requestIp(request)}`)) {
+  if (!(await allowRequest(`${input.tableToken}:${requestIp(request)}`))) {
     return errorResponse("rateLimited", 429);
   }
 
