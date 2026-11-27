@@ -42,6 +42,12 @@ export function InviteAcceptForm({
   const canAccept =
     details.status === "pending" && isSignedIn && !emailMismatch && !state.success;
 
+  const signInParams = new URLSearchParams({
+    next: `/invite/${token}`,
+    email: details.email,
+  });
+  const signInHref = `/login?${signInParams.toString()}`;
+
   const expiresAt = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -91,7 +97,7 @@ export function InviteAcceptForm({
             <p className="mt-1">
               {t("signInPrompt", { email: details.email })}
             </p>
-            <Link href="/login" className="mt-2 inline-block underline">
+            <Link href={signInHref} className="mt-2 inline-block underline">
               {t("signInAction")}
             </Link>
           </Alert>
@@ -105,7 +111,7 @@ export function InviteAcceptForm({
                 email: details.email,
               })}
             </p>
-            <Link href="/login" className="mt-2 inline-block underline">
+            <Link href={signInHref} className="mt-2 inline-block underline">
               {t("signInAction")}
             </Link>
           </Alert>

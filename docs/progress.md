@@ -22,6 +22,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Public QR checkout collects name, email, and phone for the restaurant; staff order cards and the KDS show the contact details
 - [x] Dashboard is permission-based; reports and inventory are owner/manager only; kitchen staff see only the kitchen station and land there after sign-in
 - [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
+- [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding and land back on the invitation
 - [x] New tests: `tests/app-url.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
 - [ ] Apply migrations 0003–0009 and run `supabase/tests/two_tenant_rls.sql` manually in the Supabase SQL editor
 - [ ] Complete browser and production/PWA checks in `docs/verification-checklist.md`
@@ -159,7 +160,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which now requires a same-origin write, a proxy-trusted IP (fail-closed in production), a published slug, a live table token, and complete replay rows before using the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
 - Migrations `0003`–`0009` and `supabase/tests/two_tenant_rls.sql` still need manual application by the user in the Supabase SQL editor; `0008` and `0009` are not applied. The RPC-backed invite, loyalty, order-status, and cash-payment flows depend on `0008`; contact fields and owner payment controls depend on `0009`.
 - `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs; the app-origin helper rejects request-derived origins there.
-- Automated checks pass on this working tree (`lint`, `typecheck`, 22 test files / 160 tests, `build`); no Supabase migration was applied, and no browser or production PWA check was completed in this pass.
+- Automated checks pass on this working tree (`lint`, `typecheck`, 22 test files / 164 tests, `build`); no Supabase migration was applied, and no browser or production PWA check was completed in this pass.
 
 ## Environment notes
 
@@ -364,3 +365,10 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Role boundaries: `reports` and `inventory` are owner/manager only, the dashboard hides revenue/stock/recent orders/links by permission, kitchen staff get only the `kitchen` module and are redirected there after sign-in, and `landingPathForRole` centralizes the default route.
 - Settings now has an owner-only payment/POS control card. Cash and Interac can be toggled per restaurant; card can only be enabled when `STRIPE_SECRET_KEY` exists, and export mode only when `POS_ADAPTER=export` and `POS_EXPORT_URL` are set. The existing status panel remains read-only and never shows secret values.
 - Automated checks pass on this tree: `npm run lint`, `npm run typecheck`, `npm test -- --run` (22 files, 160 tests), `npm run build`. An HTTP smoke check of the dev server returned 200 for public routes and 307 sign-in redirects for protected routes. Migrations are still unapplied; browser and production checks are outstanding.
+
+### 2026-11-27 — Invite sign-in/sign-up return flow
+
+- Invitation cards now link to sign-in with `next=/invite/{token}` and the invited email prefilled. Login and signup carry that sanitized return path, so an already-signed-in user or a fresh signup goes back to the invitation instead of owner onboarding.
+- `/signup` in invite mode hides restaurant fields; `signUpAction` validates the token, status, and email, creates an account only, and preserves `next` in the email-confirmation callback. `signInAction` never creates an owner restaurant for an invite return, even when stale pending metadata exists.
+- Accepting an invitation sets the active restaurant cookie to the invited tenant, so users with multiple memberships land in the restaurant they just joined.
+- Added `safeAuthRedirectPath` and `inviteTokenFromPath` tests. Automated checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (22 files, 164 tests), `npm run build`. Browser verification of the new invite path is still outstanding.

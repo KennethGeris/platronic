@@ -12,22 +12,39 @@ import { signUpAction, type AuthFormState } from "@/lib/auth/actions";
 
 const initialState: AuthFormState = {};
 
-export function SignUpForm() {
+export type InviteSignupDetails = {
+  email: string;
+  restaurantName: string;
+};
+
+export function SignUpForm({
+  next,
+  invite,
+}: {
+  next: string;
+  invite?: InviteSignupDetails | null;
+}) {
   const t = useTranslations("auth");
   const common = useTranslations("common");
   const [state, formAction, pending] = useActionState(
     signUpAction,
     initialState,
   );
+  const signInParams = new URLSearchParams({ next });
+  if (invite?.email) {
+    signInParams.set("email", invite.email);
+  }
+  const signInHref = `/login?${signInParams.toString()}`;
 
   return (
     <form action={formAction} className="space-y-5">
+      <input type="hidden" name="next" value={next} />
       {state.error ? <Alert variant="danger">{t(state.error)}</Alert> : null}
       {state.checkEmail ? (
         <Alert variant="success">{t("confirmEmail")}</Alert>
       ) : null}
 
-      <RestaurantFields />
+      {invite ? null : <RestaurantFields />}
 
       <div className="space-y-1.5">
         <Label htmlFor="fullName">{common("fullName")}</Label>
@@ -54,6 +71,7 @@ export function SignUpForm() {
           type="email"
           autoComplete="email"
           inputMode="email"
+          defaultValue={invite?.email ?? ""}
           required
         />
         {state.fieldErrors?.email?.[0] ? (
@@ -89,7 +107,7 @@ export function SignUpForm() {
       <p className="text-center text-sm text-muted-foreground">
         {t("haveAccount")}{" "}
         <Link
-          href="/login"
+          href={signInHref}
           className="font-semibold text-primary hover:underline"
         >
           {t("signInAction")}

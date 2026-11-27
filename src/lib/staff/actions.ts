@@ -5,9 +5,11 @@ import { revalidatePath } from "next/cache";
 import { getAppOriginFromHeaders } from "@/lib/app-url";
 import { getCurrentUser, requireSession, type ActiveSession } from "@/lib/auth/dal";
 import { canManageStaff } from "@/lib/auth/roles";
+import { setActiveRestaurantCookie } from "@/lib/auth/tenant-cookies";
 import {
   acceptStaffInvitation,
   countActiveOwners,
+  getInviteDetails,
   getStaffMembership,
   insertStaffInvitation,
   revokeStaffInvitation,
@@ -235,6 +237,11 @@ export async function acceptStaffInvitationAction(
     });
     if (!result.ok) {
       return { error: result.error };
+    }
+    // Land on the restaurant the user just joined, even with multiple memberships.
+    const details = await getInviteDetails(parsed.data).catch(() => null);
+    if (details?.restaurantId) {
+      await setActiveRestaurantCookie(details.restaurantId);
     }
     revalidatePath("/staff");
     revalidatePath("/dashboard");

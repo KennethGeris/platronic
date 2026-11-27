@@ -144,6 +144,8 @@ Development mode does not register the service worker on purpose.
 | Card or export mode cannot be enabled | Required server env is absent | Set `STRIPE_SECRET_KEY`, or `POS_ADAPTER=export` with `POS_EXPORT_URL`, then restart |
 | QR order returns 403 | Missing `Origin` or no trusted proxy IP in production | Order from the QR page; configure the edge to overwrite IP headers |
 | Redirected to `/onboarding` after login | User has no active membership | Create a restaurant, or ask an owner to invite you |
+| Invite sign-in lands on onboarding | Invitation return path was lost or a stale owner signup remains | Reopen the original invite link; it carries the return path and skips owner creation |
+| Invite signup asks for a restaurant name | Signup page was opened without the invitation token | Open the invite link again; staff signup hides restaurant fields |
 | Data looks empty for a signed-in user | RLS is working and the user is not a member | Check the `memberships` table |
 | Service worker not active | Running in dev, or build not served | Use `npm run build && npm run start` |
 | Node engine warnings | Node 20.10 vs packages requiring 22 | Upgrade to Node 22 LTS |

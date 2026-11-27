@@ -11,16 +11,24 @@ import { signInAction, type AuthFormState } from "@/lib/auth/actions";
 
 const initialState: AuthFormState = {};
 
-export function LoginForm() {
+export function LoginForm({
+  next,
+  defaultEmail,
+}: {
+  next: string;
+  defaultEmail?: string | null;
+}) {
   const t = useTranslations("auth");
   const common = useTranslations("common");
   const [state, formAction, pending] = useActionState(
     signInAction,
     initialState,
   );
+  const signupHref = `/signup?next=${encodeURIComponent(next)}`;
 
   return (
     <form action={formAction} className="space-y-5">
+      <input type="hidden" name="next" value={next} />
       {state.error ? <Alert variant="danger">{t(state.error)}</Alert> : null}
 
       <div className="space-y-1.5">
@@ -31,6 +39,7 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           inputMode="email"
+          defaultValue={defaultEmail ?? ""}
           required
         />
         {state.fieldErrors?.email?.[0] ? (
@@ -63,7 +72,7 @@ export function LoginForm() {
       <p className="text-center text-sm text-muted-foreground">
         {t("noAccount")}{" "}
         <Link
-          href="/signup"
+          href={signupHref}
           className="font-semibold text-primary hover:underline"
         >
           {t("createAccount")}

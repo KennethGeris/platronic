@@ -3,17 +3,26 @@ import { getTranslations } from "next-intl/server";
 import { LoginForm } from "@/components/auth/login-form";
 import { Alert } from "@/components/ui/alert";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { safeAuthRedirectPath } from "@/lib/auth/redirect";
 import { getSupabasePublicEnv } from "@/lib/env";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[]; email?: string | string[] }>;
+}) {
   const t = await getTranslations("auth");
   const common = await getTranslations("common");
   const { configured } = getSupabasePublicEnv();
+  const query = await searchParams;
+  const next = safeAuthRedirectPath(query.next);
+  const defaultEmail =
+    typeof query.email === "string" ? query.email : (query.email?.[0] ?? null);
 
   if (configured) {
     const user = await getCurrentUser();
     if (user) {
-      redirect("/dashboard");
+      redirect(next);
     }
   }
 
@@ -25,7 +34,7 @@ export default async function LoginPage() {
       </div>
 
       {configured ? (
-        <LoginForm />
+        <LoginForm next={next} defaultEmail={defaultEmail} />
       ) : (
         <Alert variant="warning">
           <p className="font-semibold">{common("setupRequired")}</p>

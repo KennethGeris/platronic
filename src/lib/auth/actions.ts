@@ -3,11 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAppOriginFromHeaders } from "@/lib/app-url";
+import { getInviteDetails } from "@/lib/staff/repository";
+import { normalizeEmail } from "@/lib/staff/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { inviteTokenFromPath, safeAuthRedirectPath } from "./redirect";
 import { createRestaurantForOwner } from "./restaurant";
 import {
   createRestaurantSchema,
+  invitedSignUpSchema,
   signInSchema,
   signUpSchema,
 } from "./schemas";
@@ -17,7 +21,12 @@ import { clearActiveRestaurantCookie, setActiveRestaurantCookie } from "./tenant
 import { isValidRestaurantId } from "./tenant";
 
 export type AuthFormState = {
-  error?: "invalidCredentials" | "emailTaken" | "genericError";
+  error?:
+    | "invalidCredentials"
+    | "emailTaken"
+    | "genericError"
+    | "invalidInvite"
+    | "inviteEmailMismatch";
   fieldErrors?: Record<string, string[]>;
   checkEmail?: boolean;
 };
@@ -54,6 +63,10 @@ export async function signInAction(
     return { fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
+  const rawNext = formData.get("next");
+  const next = safeAuthRedirectPath(typeof rawNext === "string" ? rawNext : null);
+  const inviteToken = inviteTokenFromPath(next);
+
   try {
     const supabase = await createClient();
     const { error } = await supabase.auth.signInWithPassword(parsed.data);
@@ -81,7 +94,9 @@ export async function signInAction(
       : "";
   const memberships = user ? await getMemberships() : [];
 
-  if (user && pendingName && pendingSlug && memberships.length === 0) {
+  // An invite recipient is joining an existing restaurant. Never create an
+  // owner tenant for them, even if they once started an owner signup.
+  if (!inviteToken && user && pendingName && pendingSlug && memberships.length === 0) {
     try {
       const admin = createAdminClient();
       const restaurant = await createRestaurantForOwner(admin, user.id, {
@@ -105,26 +120,62 @@ export async function signInAction(
   }
 
   const activeSession = await getActiveSession();
-  redirect(activeSession ? landingPathForRole(activeSession.role) : "/onboarding");
+  redirect(
+    next !== "/dashboard"
+      ? next
+      : activeSession
+        ? landingPathForRole(activeSession.role)
+        : "/onboarding",
+  );
 }
 
 export async function signUpAction(
   _previousState: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const parsed = signUpSchema.safeParse({
+  const rawNext = formData.get("next");
+  const next = safeAuthRedirectPath(typeof rawNext === "string" ? rawNext : null);
+  const inviteToken = inviteTokenFromPath(next);
+  const fields = {
     restaurantName: formData.get("restaurantName"),
     slug: formData.get("slug") || "",
     fullName: formData.get("fullName"),
     email: formData.get("email"),
     password: formData.get("password"),
-  });
+  };
+  const parsed = inviteToken
+    ? invitedSignUpSchema.safeParse(fields)
+    : signUpSchema.safeParse(fields);
 
   if (!parsed.success) {
     return { fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  const { restaurantName, slug, fullName, email, password } = parsed.data;
+  const signUpFields: {
+    fullName: string;
+    email: string;
+    password: string;
+    restaurantName?: string;
+    slug?: string;
+  } = parsed.data;
+  const { fullName, email, password } = signUpFields;
+
+  let inviteDetails: Awaited<ReturnType<typeof getInviteDetails>> = null;
+  if (inviteToken) {
+    try {
+      inviteDetails = await getInviteDetails(inviteToken);
+    } catch {
+      return { error: "genericError" };
+    }
+    if (!inviteDetails || inviteDetails.status !== "pending") {
+      return { error: "invalidInvite" };
+    }
+    if (
+      normalizeEmail(email) !== normalizeEmail(inviteDetails.email)
+    ) {
+      return { error: "inviteEmailMismatch" };
+    }
+  }
 
   let supabase;
   let admin;
@@ -140,15 +191,23 @@ export async function signUpAction(
   // Never auto-confirm a public signup: proving control of the address is what
   // keeps an invite bound to its intended email. If a project disables email
   // confirmation, Supabase returns a session and the flow continues inline.
+  const callbackUrl = new URL("/auth/callback", appOrigin);
+  if (next !== "/dashboard") {
+    callbackUrl.searchParams.set("next", next);
+  }
   const { data: created, error: createError } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${appOrigin}/auth/callback`,
+      emailRedirectTo: callbackUrl.toString(),
       data: {
         full_name: fullName,
-        pending_restaurant_name: restaurantName,
-        pending_restaurant_slug: slug,
+        ...(inviteToken
+          ? {}
+          : {
+              pending_restaurant_name: signUpFields.restaurantName,
+              pending_restaurant_slug: signUpFields.slug,
+            }),
       },
     },
   });
@@ -165,10 +224,19 @@ export async function signUpAction(
     return { checkEmail: true };
   }
 
+  // Invited staff never create a restaurant. Email confirmation resumes at the
+  // same invite path via /auth/callback?next=...
+  if (inviteToken) {
+    redirect(next);
+  }
+  if (!signUpFields.restaurantName) {
+    return { error: "genericError" };
+  }
+
   try {
     const restaurant = await createRestaurantForOwner(admin, userId, {
-      name: restaurantName,
-      slug,
+      name: signUpFields.restaurantName,
+      slug: signUpFields.slug ?? "",
       ownerName: fullName,
     });
     await admin.auth.admin.updateUserById(userId, {
@@ -184,7 +252,7 @@ export async function signUpAction(
     redirect("/onboarding");
   }
 
-  redirect("/dashboard");
+  redirect(next);
 }
 
 export async function createRestaurantAction(

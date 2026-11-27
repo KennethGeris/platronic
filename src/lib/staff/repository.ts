@@ -309,6 +309,7 @@ export async function getInviteDetails(
 
   return {
     token: invitation.token,
+    restaurantId: invitation.restaurant_id,
     restaurantName: restaurant?.name ?? "Platoric",
     email: invitation.email,
     role: invitation.role,

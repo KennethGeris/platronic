@@ -71,6 +71,7 @@ export type StaffInvitationView = {
 
 export type InviteDetailsView = {
   token: string;
+  restaurantId: string;
   restaurantName: string;
   email: string;
   role: InvitedRole;
