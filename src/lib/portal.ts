@@ -1,7 +1,7 @@
 /**
  * Host and path rules for separating the public promotion site from the staff
  * portal. These helpers are intentionally dependency-free so they can run in
- * Proxy (Edge runtime) and in unit tests.
+ * Proxy (Node.js runtime) and in unit tests.
  */
 
 const PUBLIC_EXACT_PATHS = new Set([

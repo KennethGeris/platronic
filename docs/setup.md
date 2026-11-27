@@ -64,7 +64,7 @@ Fill in the values from **Project Settings → API**:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (newer projects) | Safe in the browser; RLS protects data |
 | `SUPABASE_SECRET_KEY` | Secret key (newer projects) | **Server-only. Never expose or commit.** |
 | `NEXT_PUBLIC_APP_URL` | Your public promotion/QR URL | `http://localhost:3000` in development; **required in production** for public QR URLs — request-derived origins are rejected there |
-| `NEXT_PUBLIC_PORTAL_URL` | Staff portal URL, e.g. `https://app.platoric.ca` | Optional. Required in the Proxy host gate, so it must use the `NEXT_PUBLIC_` prefix; the URL is not a secret. When set, login and back-office routes only work on this host and staff links use it instead of the public URL. `PORTAL_URL` / `NEXT_PUBLIC_PORTAL_HOST` / `PORTAL_HOST` are fallbacks. |
+| `NEXT_PUBLIC_PORTAL_URL` | Staff portal URL, e.g. `https://app.platoric.ca` | Optional. The `NEXT_PUBLIC_` prefix is preferred because Next.js inlines it at build time for the Proxy host gate; the URL is not a secret. When set, login and back-office routes only work on this host and staff links use it instead of the public URL. `PORTAL_URL` / `NEXT_PUBLIC_PORTAL_HOST` / `PORTAL_HOST` are fallbacks. |
 
 Older Supabase projects use `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead of the publishable key and `SUPABASE_SERVICE_ROLE_KEY` instead of the secret key. Both naming conventions are supported; if both are set, the legacy name wins. The server also accepts CLI-style `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`, but **browser variables must have the `NEXT_PUBLIC_` prefix** — add public aliases to `.env.local` (the app cannot expose a non-prefixed variable to the browser).
 

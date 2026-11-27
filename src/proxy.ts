@@ -18,8 +18,9 @@ export async function proxy(request: NextRequest) {
     request: { headers: request.headers },
   });
 
-  // Proxy runs on the Edge runtime, where NEXT_PUBLIC_* values are inlined.
-  // The portal hostname is not a secret; it only selects which host serves staff routes.
+  // Next.js inlines NEXT_PUBLIC_* values at build time, so they are reliable
+  // inside Proxy. The portal hostname is not a secret; it only selects which
+  // host serves staff routes.
   const portalHost = getPortalHost({
     url: process.env.NEXT_PUBLIC_PORTAL_URL ?? process.env.PORTAL_URL,
     host: process.env.NEXT_PUBLIC_PORTAL_HOST ?? process.env.PORTAL_HOST,
