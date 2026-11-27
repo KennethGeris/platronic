@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
 import type { ErrorCode } from "@/lib/orders/public-errors";
 import { isOrderComplete } from "@/lib/orders/integrity";
@@ -37,6 +38,13 @@ function isAllowedRead(request: NextRequest): boolean {
 
 function errorResponse(code: ErrorCode, status: number) {
   return Response.json({ error: code }, { status });
+}
+
+/** Keep staff surfaces fresh after a guest QR order. */
+function revalidateOrderViews(): void {
+  revalidatePath("/quick-start");
+  revalidatePath("/dashboard");
+  revalidatePath("/orders");
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -332,6 +340,7 @@ async function placeQrOrder(
     return errorResponse("generic", 500);
   }
 
+  revalidateOrderViews();
   return Response.json(
     { orderId: order.id, orderNumber: order.order_number, replayed: false },
     { status: 201 },

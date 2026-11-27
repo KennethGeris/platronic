@@ -158,6 +158,7 @@ export async function createMenuItemAction(
   try {
     await insertMenuItem(session.restaurant.id, parsed.data);
     revalidatePath("/menu");
+    revalidatePath("/quick-start");
     return { success: true };
   } catch {
     return { error: "generic" };

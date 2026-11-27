@@ -68,6 +68,7 @@ export async function createTableAction(
       qrToken: newQrToken(),
     });
     revalidateTablePaths();
+    revalidatePath("/quick-start");
     return { success: true };
   } catch {
     return { error: "generic" };

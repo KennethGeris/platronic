@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth/dal";
 import {
   canManageInventory,
+  canManageRestaurant,
   canViewReports,
   landingPathForRole,
 } from "@/lib/auth/roles";
@@ -80,6 +81,7 @@ export default async function DashboardPage() {
   const canSeeReports = canViewReports(session.role);
   const canSeeStock = canManageInventory(session.role);
   const canInviteStaff = canAccessModule(session.role, "staff");
+  const canQuickStart = canManageRestaurant(session.role);
 
   const t = await getTranslations("dashboard");
   const common = await getTranslations("common");
@@ -172,7 +174,7 @@ export default async function DashboardPage() {
       module: "staff" as const,
     },
     {
-      done: session.restaurant.is_published,
+      done: tableCount > 0 && session.restaurant.is_published,
       label: t("stepQr"),
       href: "/tables",
       module: "tables" as const,
@@ -195,6 +197,19 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {canQuickStart ? (
+            <Link
+              href="/quick-start"
+              className={buttonClasses({
+                variant: "secondary",
+                size: "sm",
+                className: "gap-1.5",
+              })}
+            >
+              <Check className="size-4" aria-hidden="true" />
+              {t("openQuickStart")}
+            </Link>
+          ) : null}
           {canSeeOrders ? (
             <Link
               href="/orders"

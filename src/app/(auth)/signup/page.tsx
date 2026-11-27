@@ -19,10 +19,12 @@ export default async function SignUpPage({
   const common = await getTranslations("common");
   const { configured } = getSupabasePublicEnv();
   const query = await searchParams;
-  const next = safeAuthRedirectPath(query.next);
   const defaultEmail =
     typeof query.email === "string" ? query.email : (query.email?.[0] ?? null);
-  const inviteToken = inviteTokenFromPath(next);
+  const inviteToken = inviteTokenFromPath(safeAuthRedirectPath(query.next));
+  const next = inviteToken
+    ? safeAuthRedirectPath(query.next)
+    : safeAuthRedirectPath(query.next ?? "/quick-start");
   let invite: InviteSignupDetails | null = null;
 
   if (inviteToken) {

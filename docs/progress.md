@@ -26,7 +26,8 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
 - [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding or email-rate-limit failures and land back on the invitation
 - [x] Public promotion page no longer offers sign-in/sign-up; optional `NEXT_PUBLIC_PORTAL_URL` host gate keeps staff routes on a separate subdomain while public QR routes stay available
-- [x] New tests: `tests/app-url.test.ts`, `tests/portal.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
+- [x] Guided `/quick-start` flow takes a new owner from signup to first item, table, QR menu, and real test order; the dashboard links to it and its checklist checks live data
+- [x] New tests: `tests/app-url.test.ts`, `tests/portal.test.ts`, `tests/public-request.test.ts`, `tests/quick-start.test.ts`, expanded order/payment/reservation/role/module tests
 - [x] Manual Supabase updates now include 0004/0005/0007/0008/0009 objects, confirmed by read-only probes
 - [ ] Confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
 - [ ] Complete browser and production/PWA checks in `docs/verification-checklist.md`
@@ -416,3 +417,12 @@ Goal: close the review findings across the existing surfaces without changing pr
 ### 2026-11-27 — Product positioning alignment
 
 - Reframed `docs/product-strategy.md` around competing with POS systems everywhere, not an English/French Canadian niche. EN/FR, CAD, and Interac remain implemented market details, but the wedge is a flat-fee, POS-agnostic order and operations layer.
+
+### 2026-11-27 — Quick start from signup to first order
+
+- Added `/quick-start` for owners/managers with five data-derived steps: restaurant, menu item, table, QR menu, and test order. There is no separate onboarding flag; progress comes from existing `menu_items`, `dining_tables`, and `orders` rows plus restaurant publish state.
+- The first item can be uncategorized, so a new owner does not have to configure a category before testing the guest flow. The first table generates a real QR token and the page renders the actual public QR URL and code.
+- Signup, restaurant creation, and email-confirmation callback now land owners on `/quick-start`; the dashboard has a prominent shortcut and no longer marks the QR step done from publish state alone.
+- Menu/table actions revalidate `/quick-start`, and the public order Route Handler revalidates quick-start, dashboard, and orders after a guest order so the final step updates on the next visit.
+- The auth callback now consumes pending restaurant metadata after email confirmation and clears it, closing the gap that previously dropped owner signup details.
+- Added `tests/quick-start.test.ts` and EN/FR copy. Verified on this tree: `npm run lint`, `npm run typecheck`, `npm test -- --run` (27 files, 182 tests), and `npm run build`. Browser verification of the guest test-order loop is still outstanding.

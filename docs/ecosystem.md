@@ -18,6 +18,7 @@ flowchart TB
     Public["Public QR menu + cart<br/>service-role read + live token"]
     QRRoute["POST /api/public/orders<br/>same-origin + trusted IP + guest contact"]
     Dashboard["Authenticated app<br/>permission-based UI + actions"]
+    QuickStart["Quick start<br/>first item + table + QR + test order"]
     Resolver["Tenant resolver<br/>active restaurant cookie + memberships"]
     Registry["Module registry<br/>role + enabled check<br/>kitchen-only station"]
     Modules["Modules<br/>menu + inventory + settings + orders + QR + tables + KDS + reservations + reports + payment controls + offline<br/>billing next"]
@@ -40,6 +41,7 @@ flowchart TB
   Guest --> Public --> QRRoute --> DB
   Public -->|service-role read| DB
   Dashboard --> Resolver --> Registry --> Modules --> Repos --> DB
+  Dashboard --> QuickStart --> Repos
   Repos --> RPCs --> DB
   Modules --> AppUrl
   Proxy --> Auth

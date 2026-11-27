@@ -70,6 +70,7 @@ export async function signInAction(
       ? metadata.pending_restaurant_slug
       : "";
   const memberships = user ? await getMemberships() : [];
+  let createdFromPendingRestaurant = false;
 
   // An invite recipient is joining an existing restaurant. Never create an
   // owner tenant for them, even if they once started an owner signup.
@@ -91,12 +92,16 @@ export async function signInAction(
         },
       });
       await setActiveRestaurantCookie(restaurant.id);
+      createdFromPendingRestaurant = true;
     } catch {
       redirect("/onboarding");
     }
   }
 
   const activeSession = await getActiveSession();
+  if (createdFromPendingRestaurant) {
+    redirect("/quick-start");
+  }
   redirect(
     next !== "/dashboard"
       ? next
@@ -249,7 +254,7 @@ export async function signUpAction(
     redirect("/onboarding");
   }
 
-  redirect(next);
+  redirect(next === "/dashboard" ? "/quick-start" : next);
 }
 
 export async function createRestaurantAction(
@@ -282,7 +287,7 @@ export async function createRestaurantAction(
   }
 
   revalidatePath("/", "layout");
-  redirect("/dashboard");
+  redirect("/quick-start");
 }
 
 /**
