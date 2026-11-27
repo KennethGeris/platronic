@@ -11,9 +11,9 @@ import {
 } from "./types";
 
 /**
- * Every read is scoped by the tenant from `requireSession()`. `order_items`
- * has no restaurant_id column, so it is only queried with order IDs that were
- * themselves loaded under the tenant filter. RLS remains the final boundary.
+ * Every read is scoped by the tenant from `requireSession()`. Order items are
+ * queried with order IDs already loaded under the tenant filter, and RLS plus
+ * the tenant-scoped status RPC remain the final write boundary.
  */
 export async function listKitchenOrders(
   tenantId: string,
@@ -22,7 +22,7 @@ export async function listKitchenOrders(
   const { data: orders, error } = await supabase
     .from("orders")
     .select(
-      "id,restaurant_id,order_number,table_id,order_type,status,notes,created_at,updated_at",
+      "id,restaurant_id,order_number,table_id,order_type,status,notes,customer_name,customer_phone,created_at,updated_at",
     )
     .eq("restaurant_id", tenantId)
     .in("status", [...ACTIVE_KITCHEN_STATUSES])
@@ -43,6 +43,7 @@ export async function listKitchenOrders(
     supabase
       .from("order_items")
       .select("id,order_id,name_en,name_fr,quantity,notes")
+      .eq("restaurant_id", tenantId)
       .in("order_id", orderIds),
     supabase
       .from("dining_tables")
@@ -92,25 +93,30 @@ export async function getKitchenOrderStatus(
   return data;
 }
 
-/** Status condition prevents a stale click from skipping a station. */
+type OrderStatusRpcClient = {
+  rpc(
+    fn: "update_order_status",
+    args: { p_order_id: string; p_status: OrderStatus },
+  ): Promise<{ data: boolean | null; error: { message: string } | null }>;
+};
+
+/**
+ * The database function re-checks role, current status, and the tenant before
+ * writing, so a stale click cannot skip a station or change another tenant.
+ */
 export async function updateKitchenOrderStatus(
-  tenantId: string,
+  _tenantId: string,
   orderId: string,
-  from: OrderStatus,
+  _from: OrderStatus,
   to: KitchenTargetStatus,
 ): Promise<boolean> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("orders")
-    .update({ status: to, updated_at: new Date().toISOString() })
-    .eq("id", orderId)
-    .eq("restaurant_id", tenantId)
-    .eq("status", from)
-    .select("id")
-    .maybeSingle();
-
+  const supabase = await createClient() as unknown as OrderStatusRpcClient;
+  const { data, error } = await supabase.rpc("update_order_status", {
+    p_order_id: orderId,
+    p_status: to,
+  });
   if (error) {
     throw new Error(error.message);
   }
-  return Boolean(data);
+  return data === true;
 }

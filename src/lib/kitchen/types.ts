@@ -39,6 +39,8 @@ export type KitchenOrder = Pick<
   | "order_type"
   | "status"
   | "notes"
+  | "customer_name"
+  | "customer_phone"
   | "created_at"
   | "updated_at"
 > & {

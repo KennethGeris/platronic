@@ -1,7 +1,7 @@
 import { requireSession } from "@/lib/auth/dal";
 import { canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
-import { getPosAdapterMode } from "@/lib/pos/adapter";
+import { getPosAdapter, getPosAdapterMode } from "@/lib/pos/adapter";
 import { buildPosExportDocument } from "@/lib/pos/export";
 import type { PosExportLineItem, PosOrderExport } from "@/lib/pos/types";
 import { createClient } from "@/lib/supabase/server";
@@ -37,15 +37,35 @@ export async function GET() {
     return jsonError("unauthorized", 401);
   }
 
-  if (
-    !canAccessModule(session.role, "orders") ||
-    !canManageRestaurant(session.role)
-  ) {
+  // A disabled module must not be discoverable through the API either.
+  if (!canAccessModule(session.role, "orders")) {
+    return jsonError("not_found", 404);
+  }
+  if (!canManageRestaurant(session.role)) {
     return jsonError("forbidden", 403);
   }
 
   const tenantId = session.restaurant.id;
   const useFrenchNames = session.restaurant.default_locale === "fr";
+  const posMode = getPosAdapterMode();
+
+  // Demo mode is a no-op adapter. Never build a real tenant export and label it
+  // "demo"; that would leak paid order data from an endpoint intended to be off.
+  if (posMode === "demo") {
+    const result = await getPosAdapter(posMode).exportOrders([], {
+      format: "json",
+    });
+    if (!result.ok) {
+      return jsonError("upstream", 502);
+    }
+    return new Response(result.body, {
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": result.contentType,
+      },
+    });
+  }
+
   const supabase = await createClient();
 
   const { data: orders, error: ordersError } = await supabase
@@ -63,7 +83,7 @@ export async function GET() {
   }
   if (!orders || orders.length === 0) {
     return Response.json(
-      buildPosExportDocument([], { format: "json" }, getPosAdapterMode()),
+      buildPosExportDocument([], { format: "json" }, posMode),
       { headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -75,6 +95,7 @@ export async function GET() {
       .select(
         "id,order_id,menu_item_id,name_en,name_fr,unit_price_cents,quantity,line_total_cents,notes",
       )
+      .eq("restaurant_id", tenantId)
       .in("order_id", orderIds)
       .order("created_at", { ascending: true }),
     supabase
@@ -178,7 +199,7 @@ export async function GET() {
     buildPosExportDocument(
       exportedOrders,
       { format: "json" },
-      getPosAdapterMode(),
+      posMode,
     ),
     { headers: { "Cache-Control": "no-store" } },
   );

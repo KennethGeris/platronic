@@ -13,6 +13,7 @@ import {
   MAX_MODIFIERS_PER_ITEM,
   resolveModifierSelections,
 } from "@/lib/orders/pricing";
+import { isOrderComplete } from "@/lib/orders/integrity";
 import { canTransitionOrder } from "@/lib/orders/permissions";
 import {
   clientCreatedAtSchema,
@@ -23,7 +24,7 @@ import {
   orderIdSchema,
   orderTypeSchema,
   paymentSchema,
-  statusSchema,
+  staffOrderStatusSchema,
 } from "@/lib/orders/schemas";
 import type {
   OrderItemModifierInsert,
@@ -54,6 +55,28 @@ export type OrderFormState = {
 const notesSchema = z.string().trim().max(500).default("");
 
 type AdminClient = ReturnType<typeof createAdminClient>;
+
+type OrderStatusRpcClient = {
+  rpc(
+    fn: "update_order_status",
+    args: { p_order_id: string; p_status: OrderStatus },
+  ): Promise<{ data: boolean | null; error: { message: string } | null }>;
+};
+
+type CounterPaymentRpcClient = {
+  rpc(
+    fn: "record_cash_payment",
+    args: {
+      p_order_id: string;
+      p_payment_id: string;
+      p_amount_cents: number;
+      p_method: "cash" | "interac";
+    },
+  ): Promise<{
+    data: { ok: boolean; error?: string } | null;
+    error: { message: string } | null;
+  }>;
+};
 
 /**
  * A replayed order is only idempotent for the tenant that originally created
@@ -210,6 +233,10 @@ export async function createOrderAction(
   const tenantId = session.restaurant.id;
   const orderId = idResult.data ?? randomUUID();
   const tableId = tableResult.data;
+  const expectedModifierCount = lines.reduce(
+    (total, line) => total + line.modifierIds.length,
+    0,
+  );
 
   // Queued writes carry the tenant they were created for. A replay after a
   // restaurant switch must never land in the newly active restaurant.
@@ -226,6 +253,16 @@ export async function createOrderAction(
     // Check before any table/menu validation: a replay is already authoritative.
     const replay = await findReplay(admin, orderId, tenantId);
     if (replay === "owned") {
+      if (
+        !(await isOrderComplete(
+          admin,
+          orderId,
+          lines.length,
+          expectedModifierCount,
+        ))
+      ) {
+        return { error: "generic" };
+      }
       revalidatePath("/orders");
       revalidatePath("/dashboard");
       return { success: true, orderId };
@@ -350,6 +387,16 @@ export async function createOrderAction(
       if (orderError.code === "23505") {
         const raced = await findReplay(admin, orderId, tenantId);
         if (raced === "owned") {
+          if (
+            !(await isOrderComplete(
+              admin,
+              orderId,
+              lines.length,
+              expectedModifierCount,
+            ))
+          ) {
+            return { error: "generic" };
+          }
           revalidatePath("/orders");
           revalidatePath("/dashboard");
           return { success: true, orderId };
@@ -426,7 +473,7 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
   }
 
   const idResult = orderIdSchema.safeParse(formData.get("id"));
-  const statusResult = statusSchema.safeParse(formData.get("status"));
+  const statusResult = staffOrderStatusSchema.safeParse(formData.get("status"));
   if (!idResult.success || !statusResult.success) {
     return;
   }
@@ -443,12 +490,15 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
     return;
   }
 
-  const { error } = await supabase
-    .from("orders")
-    .update({ status: statusResult.data as OrderStatus, updated_at: new Date().toISOString() })
-    .eq("id", idResult.data)
-    .eq("restaurant_id", session.restaurant.id);
-  if (!error) {
+  // The RPC repeats the role and current-status checks atomically and writes
+  // an audit row. Direct PostgREST updates are revoked in migration 0008.
+  const { data: updated, error } = await (
+    supabase as unknown as OrderStatusRpcClient
+  ).rpc("update_order_status", {
+    p_order_id: idResult.data,
+    p_status: statusResult.data as OrderStatus,
+  });
+  if (!error && updated === true) {
     revalidatePath("/orders");
     revalidatePath("/dashboard");
   }
@@ -468,45 +518,47 @@ export async function recordCashPaymentAction(
 
   const parsed = paymentSchema.safeParse({
     orderId: formData.get("orderId"),
+    paymentId: formData.get("paymentId"),
+    method: formData.get("method") ?? "cash",
     amount: formData.get("amount"),
   });
   if (!parsed.success) {
     return { error: "invalidInput" };
   }
 
-  const supabase = await createClient();
-  const { data: order } = await supabase
-    .from("orders")
-    .select("id,total_cents,status")
-    .eq("id", parsed.data.orderId)
-    .eq("restaurant_id", session.restaurant.id)
-    .maybeSingle();
-
-  if (!order || order.status === "paid" || order.status === "cancelled") {
-    return { error: "invalidStatus" };
+  const enabledMethods = session.restaurant.payment_methods_enabled ?? [
+    "cash",
+    "interac",
+  ];
+  if (!enabledMethods.includes(parsed.data.method)) {
+    return { error: "invalidInput" };
   }
 
-  const { error: paymentError } = await supabase.from("payments").insert({
-    restaurant_id: session.restaurant.id,
-    order_id: order.id,
-    method: "cash",
-    amount_cents: parsed.data.amount,
-    status: "completed",
-    created_by: session.user.id,
+  // The RPC locks the order, enforces idempotency and the outstanding balance,
+  // inserts the tender, and promotes the order in one transaction. A direct
+  // payments INSERT would race under two simultaneous submissions.
+  const paymentId = parsed.data.paymentId ?? randomUUID();
+  const supabase = await createClient();
+  const { data, error } = await (
+    supabase as unknown as CounterPaymentRpcClient
+  ).rpc("record_cash_payment", {
+    p_order_id: parsed.data.orderId,
+    p_payment_id: paymentId,
+    p_amount_cents: parsed.data.amount,
+    p_method: parsed.data.method,
   });
-  if (paymentError) {
+
+  if (error) {
     return { error: "generic" };
   }
-
-  if (parsed.data.amount >= order.total_cents) {
-    const { error: updateError } = await supabase
-      .from("orders")
-      .update({ status: "paid", updated_at: new Date().toISOString() })
-      .eq("id", order.id)
-      .eq("restaurant_id", session.restaurant.id);
-    if (updateError) {
-      return { error: "generic" };
+  if (!data?.ok) {
+    if (data?.error === "forbidden") {
+      return { error: "forbidden" };
     }
+    if (data?.error === "invalidStatus") {
+      return { error: "invalidStatus" };
+    }
+    return { error: "invalidInput" };
   }
 
   revalidatePath("/orders");

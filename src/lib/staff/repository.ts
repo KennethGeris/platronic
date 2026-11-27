@@ -4,12 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { MemberRole } from "@/types/database";
-import {
-  canAcceptInvitation,
-  invitationStatus,
-  isValidInviteToken,
-  normalizeEmail,
-} from "./schemas";
+import { invitationStatus, isValidInviteToken, normalizeEmail } from "./schemas";
 import type {
   AcceptInviteActionState,
   InviteDetailsView,
@@ -322,40 +317,6 @@ export async function getInviteDetails(
   };
 }
 
-type MembershipState = { id: string; is_active: boolean };
-
-async function getMembershipState(
-  admin: AdminClient,
-  tenantId: string,
-  userId: string,
-): Promise<MembershipState | null> {
-  const { data, error } = await admin
-    .from("memberships")
-    .select("id, is_active")
-    .eq("restaurant_id", tenantId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) {
-    throw new Error(error.message);
-  }
-  return data ?? null;
-}
-
-async function reactivateMembership(
-  admin: AdminClient,
-  tenantId: string,
-  userId: string,
-): Promise<void> {
-  const { error } = await admin
-    .from("memberships")
-    .update({ is_active: true, updated_at: new Date().toISOString() })
-    .eq("restaurant_id", tenantId)
-    .eq("user_id", userId);
-  if (error) {
-    throw new Error(error.message);
-  }
-}
-
 export type AcceptInvitationInput = {
   token: string;
   userId: string;
@@ -369,122 +330,46 @@ export type AcceptInvitationResult =
       error: NonNullable<AcceptInviteActionState["error"]>;
     };
 
+type AcceptInvitationRpcResult = {
+  ok: boolean;
+  error?: NonNullable<AcceptInviteActionState["error"]>;
+  alreadyAccepted?: boolean;
+};
+
+type AcceptInvitationRpcClient = {
+  rpc(
+    fn: "accept_staff_invitation",
+    args: { p_token: string; p_user_id: string; p_email: string },
+  ): Promise<{
+    data: AcceptInvitationRpcResult | null;
+    error: { message: string } | null;
+  }>;
+};
+
 /**
- * Service-role acceptance: the token, expiry, revocation and signed-in email
- * are all re-checked here, never trusted from the page. Upsert with
- * `ignoreDuplicates` plus a conditional accepted_at claim makes replays safe.
+ * Acceptance runs entirely inside a service-role Postgres function. Locking
+ * and claiming the invitation happens in the same transaction as the membership
+ * upsert, so a concurrent revoke/expiry can no longer leave a membership
+ * behind. The token, expiry, revocation, and email are re-checked in SQL.
  */
 export async function acceptStaffInvitation(
   input: AcceptInvitationInput,
-  now: Date = new Date(),
 ): Promise<AcceptInvitationResult> {
   if (!isValidInviteToken(input.token) || !input.email.trim()) {
     return { ok: false, error: "invalidInvite" };
   }
 
-  const admin = createAdminClient();
-  const invitations = asInvitationClient(admin);
-  const { data: invitation, error } = await invitations
-    .from("staff_invitations")
-    .select("*")
-    .eq("token", input.token)
-    .maybeSingle();
-  if (error) {
-    throw new Error(error.message);
+  const admin = createAdminClient() as unknown as AcceptInvitationRpcClient;
+  const { data, error } = await admin.rpc("accept_staff_invitation", {
+    p_token: input.token,
+    p_user_id: input.userId,
+    p_email: normalizeEmail(input.email),
+  });
+  if (error || !data) {
+    throw new Error(error?.message ?? "Invitation acceptance failed");
   }
-  if (!invitation) {
-    return { ok: false, error: "invalidInvite" };
+  if (!data.ok) {
+    return { ok: false, error: data.error ?? "generic" };
   }
-  if (normalizeEmail(invitation.email) !== normalizeEmail(input.email)) {
-    return { ok: false, error: "emailMismatch" };
-  }
-  if (!canAcceptInvitation(invitation, now)) {
-    if (invitation.revoked_at) {
-      return { ok: false, error: "revoked" };
-    }
-    if (invitation.accepted_at) {
-      const existing = await getMembershipState(
-        admin,
-        invitation.restaurant_id,
-        input.userId,
-      );
-      return existing
-        ? { ok: true, alreadyAccepted: true }
-        : { ok: false, error: "invalidInvite" };
-    }
-    return { ok: false, error: "expired" };
-  }
-
-  // Preserve role changes made after an earlier acceptance; only revive an
-  // existing inactive membership when this invitation is actually claimed.
-  const existing = await getMembershipState(
-    admin,
-    invitation.restaurant_id,
-    input.userId,
-  );
-  if (!existing) {
-    const { error: membershipError } = await admin.from("memberships").upsert(
-      {
-        restaurant_id: invitation.restaurant_id,
-        user_id: input.userId,
-        role: invitation.role,
-        is_active: true,
-      },
-      { onConflict: "restaurant_id,user_id", ignoreDuplicates: true },
-    );
-    if (membershipError) {
-      throw new Error(membershipError.message);
-    }
-  } else if (!existing.is_active) {
-    await reactivateMembership(admin, invitation.restaurant_id, input.userId);
-  }
-
-  const nowIso = now.toISOString();
-  const { data: claimed, error: claimError } = await invitations
-    .from("staff_invitations")
-    .update({ accepted_at: nowIso, updated_at: nowIso })
-    .eq("id", invitation.id)
-    .is("accepted_at", null)
-    .is("revoked_at", null)
-    .gt("expires_at", nowIso)
-    .select("id");
-  if (claimError) {
-    throw new Error(claimError.message);
-  }
-  if (claimed && claimed.length > 0) {
-    return { ok: true, alreadyAccepted: false };
-  }
-
-  // Another request may have claimed the invitation first; verify that path
-  // instead of failing the invitee who already has the membership.
-  const { data: current, error: reloadError } = await invitations
-    .from("staff_invitations")
-    .select("*")
-    .eq("id", invitation.id)
-    .maybeSingle();
-  if (reloadError || !current) {
-    return { ok: false, error: "generic" };
-  }
-  if (current.accepted_at) {
-    const existing = await getMembershipState(
-      admin,
-      current.restaurant_id,
-      input.userId,
-    );
-    return existing
-      ? { ok: true, alreadyAccepted: true }
-      : { ok: false, error: "generic" };
-  }
-  if (current.revoked_at) {
-    return { ok: false, error: "revoked" };
-  }
-  if (isExpiredSafely(current.expires_at, now)) {
-    return { ok: false, error: "expired" };
-  }
-  return { ok: false, error: "generic" };
-}
-
-function isExpiredSafely(expiresAt: string, now: Date): boolean {
-  const parsed = Date.parse(expiresAt);
-  return !Number.isFinite(parsed) || parsed <= now.getTime();
+  return { ok: true, alreadyAccepted: data.alreadyAccepted === true };
 }

@@ -157,6 +157,17 @@ describe("report ranges", () => {
       "2026-10-29T00:00:00.000Z",
     );
   });
+
+  it("uses the restaurant's local midnight when a timezone is supplied", () => {
+    const now = new Date("2026-11-27T18:45:00.000Z");
+    // Toronto is UTC-5 in November, so local midnight is 05:00Z.
+    expect(
+      reportWindow("today", now, "America/Toronto").from.toISOString(),
+    ).toBe("2026-11-27T05:00:00.000Z");
+    expect(
+      reportWindow("7d", now, "America/Toronto").from.toISOString(),
+    ).toBe("2026-11-21T05:00:00.000Z");
+  });
 });
 
 describe("aggregateReport", () => {

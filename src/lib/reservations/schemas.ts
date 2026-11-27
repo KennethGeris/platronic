@@ -9,6 +9,13 @@ export const RESERVATION_STATUSES = [
   "no_show",
 ] as const;
 
+/** Archived bookings do not hold a table and are ignored by overlap checks. */
+export const ACTIVE_RESERVATION_STATUSES = [
+  "pending",
+  "confirmed",
+  "seated",
+] as const;
+
 const DATE_TIME_LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 export const reservationIdSchema = z.string().uuid();
@@ -210,6 +217,84 @@ export function canDeleteReservation(
 
 export function tableHasEnoughSeats(seats: number, partySize: number): boolean {
   return Number.isFinite(seats) && Number.isFinite(partySize) && seats >= partySize;
+}
+
+type ReservationInterval = {
+  tableId: string | null;
+  startMs: number;
+  endMs: number;
+  status: ReservationStatus;
+};
+
+function reservationInterval(input: {
+  tableId?: string | null;
+  table_id?: string | null;
+  reservedAt?: string;
+  reserved_at?: string;
+  durationMinutes?: number;
+  duration_minutes?: number;
+  status: ReservationStatus;
+}): ReservationInterval | null {
+  const tableId = input.tableId ?? input.table_id ?? null;
+  const reservedAt = input.reservedAt ?? input.reserved_at ?? "";
+  const durationMinutes = input.durationMinutes ?? input.duration_minutes ?? 0;
+  const startMs = Date.parse(reservedAt);
+  if (
+    !tableId ||
+    !Number.isFinite(startMs) ||
+    !Number.isFinite(durationMinutes) ||
+    durationMinutes <= 0
+  ) {
+    return null;
+  }
+  return {
+    tableId,
+    startMs,
+    endMs: startMs + durationMinutes * 60_000,
+    status: input.status,
+  };
+}
+
+/** Half-open intervals: a booking ending at 20:00 does not block one at 20:00. */
+export function reservationTimesOverlap(
+  candidate: Parameters<typeof reservationInterval>[0],
+  existing: Parameters<typeof reservationInterval>[0],
+): boolean {
+  if (
+    isArchivedReservationStatus(candidate.status) ||
+    isArchivedReservationStatus(existing.status)
+  ) {
+    return false;
+  }
+  const first = reservationInterval(candidate);
+  const second = reservationInterval(existing);
+  if (!first || !second || first.tableId !== second.tableId) {
+    return false;
+  }
+  return first.startMs < second.endMs && second.startMs < first.endMs;
+}
+
+export function hasReservationConflict<
+  T extends {
+    id?: string;
+    table_id: string | null;
+    reserved_at: string;
+    duration_minutes: number;
+    status: ReservationStatus;
+  },
+>(
+  candidate: {
+    tableId: string | null;
+    reservedAt: string;
+    durationMinutes: number;
+    status: ReservationStatus;
+  },
+  existing: readonly T[],
+  excludeId?: string,
+): boolean {
+  return existing.some(
+    (row) => row.id !== excludeId && reservationTimesOverlap(candidate, row),
+  );
 }
 
 export type ReservationInput = z.infer<typeof reservationSchema>;

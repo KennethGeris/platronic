@@ -1,8 +1,8 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { getAppOriginFromHeaders } from "@/lib/app-url";
 import { getCurrentUser, requireSession, type ActiveSession } from "@/lib/auth/dal";
 import { canManageStaff } from "@/lib/auth/roles";
 import {
@@ -32,26 +32,6 @@ import type { AcceptInviteActionState, StaffActionState } from "@/lib/staff/type
 async function requireStaffOwner(): Promise<ActiveSession | null> {
   const session = await requireSession();
   return canManageStaff(session.role) ? session : null;
-}
-
-async function resolveAppUrl(): Promise<string> {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
-  }
-
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ??
-    requestHeaders.get("host") ??
-    "localhost:3000";
-  const protocol =
-    requestHeaders.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https");
-
-  return `${protocol}://${host}`;
 }
 
 export async function inviteStaffAction(
@@ -84,7 +64,7 @@ export async function inviteStaffAction(
       expiresAt: inviteExpiryFrom(),
       createdBy: session.user.id,
     });
-    const inviteUrl = buildInviteUrl(await resolveAppUrl(), token);
+    const inviteUrl = buildInviteUrl(await getAppOriginFromHeaders(), token);
     revalidatePath("/staff");
     return {
       success: true,
@@ -242,6 +222,9 @@ export async function acceptStaffInvitationAction(
   const user = await getCurrentUser();
   if (!user) {
     return { error: "signInRequired" };
+  }
+  if (!user.email_confirmed_at) {
+    return { error: "emailNotConfirmed" };
   }
 
   try {

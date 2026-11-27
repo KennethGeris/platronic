@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { PublicMenu } from "@/components/qr/public-menu";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   PublicMenuCategory,
   PublicMenuItem,
@@ -15,7 +15,10 @@ type PageParams = {
 };
 
 async function loadMenu(slug: string, tableToken: string) {
-  const supabase = await createClient();
+  // Public reads use the service role so the browser never needs anon SELECT
+  // on base tables (which would expose every QR token and contact detail).
+  // Published status, slug, and table token are still checked below.
+  const supabase = createAdminClient();
 
   const { data: restaurant } = await supabase
     .from("restaurants")
@@ -34,6 +37,7 @@ async function loadMenu(slug: string, tableToken: string) {
       .select("id,label")
       .eq("restaurant_id", restaurant.id)
       .eq("qr_token", tableToken)
+      .neq("status", "inactive")
       .maybeSingle(),
     supabase
       .from("menu_categories")

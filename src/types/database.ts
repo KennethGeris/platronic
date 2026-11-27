@@ -21,6 +21,11 @@ export type OrderType = "dine_in" | "takeout" | "qr";
 
 export type PaymentMethod = "cash" | "card" | "interac" | "other";
 
+/** Methods an owner may enable for a restaurant. `card` uses the Stripe adapter. */
+export type EnabledPaymentMethod = "cash" | "card" | "interac";
+
+export type PosMode = "demo" | "export";
+
 export type PaymentStatus = "pending" | "completed" | "refunded" | "failed";
 
 export type ReservationStatus =
@@ -50,6 +55,8 @@ export type RestaurantRow = {
   address: string | null;
   phone: string | null;
   is_published: boolean;
+  payment_methods_enabled: EnabledPaymentMethod[];
+  pos_mode: PosMode;
   created_at: string;
   updated_at: string;
 };
@@ -169,6 +176,9 @@ export type OrderRow = {
   tax_cents: number;
   total_cents: number;
   notes: string | null;
+  customer_name: string | null;
+  customer_email: string | null;
+  customer_phone: string | null;
   created_by: string | null;
   client_created_at: string | null;
   created_at: string;
@@ -177,6 +187,7 @@ export type OrderRow = {
 
 export type OrderItemRow = {
   id: string;
+  restaurant_id: string;
   order_id: string;
   menu_item_id: string | null;
   name_en: string;
@@ -265,6 +276,8 @@ export type Database = {
           address?: string | null;
           phone?: string | null;
           is_published?: boolean;
+          payment_methods_enabled?: EnabledPaymentMethod[];
+          pos_mode?: PosMode;
           created_at?: string;
           updated_at?: string;
         },
@@ -277,6 +290,8 @@ export type Database = {
           address?: string | null;
           phone?: string | null;
           is_published?: boolean;
+          payment_methods_enabled?: EnabledPaymentMethod[];
+          pos_mode?: PosMode;
           updated_at?: string;
         }
       >;
@@ -481,6 +496,9 @@ export type Database = {
           tax_cents?: number;
           total_cents?: number;
           notes?: string | null;
+          customer_name?: string | null;
+          customer_email?: string | null;
+          customer_phone?: string | null;
           created_by?: string | null;
           client_created_at?: string | null;
           created_at?: string;
@@ -495,6 +513,9 @@ export type Database = {
           tax_cents?: number;
           total_cents?: number;
           notes?: string | null;
+          customer_name?: string | null;
+          customer_email?: string | null;
+          customer_phone?: string | null;
           updated_at?: string;
         }
       >;
@@ -502,6 +523,8 @@ export type Database = {
         OrderItemRow,
         {
           id?: string;
+          // Backfilled by migration 0003; callers may omit it on insert.
+          restaurant_id?: string;
           order_id: string;
           menu_item_id?: string | null;
           name_en: string;

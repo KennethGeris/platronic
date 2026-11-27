@@ -1,3 +1,5 @@
+import "server-only";
+
 import { demoPosAdapter } from "./demo";
 import { jsonCsvPosAdapter } from "./export";
 import type { PosAdapter, PosAdapterMode } from "./types";

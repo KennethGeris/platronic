@@ -20,6 +20,24 @@ export const modifierIdsSchema = z
   .max(MAX_MODIFIERS_PER_ITEM)
   .default([]);
 
+/**
+ * Guest details for the public QR menu. Lengths match migration 0009; the
+ * phone check accepts common Canadian formats while still requiring a real
+ * number of digits.
+ */
+const guestNameSchema = z.string().trim().min(1).max(120);
+const guestEmailSchema = z.string().trim().email().max(254);
+const guestPhoneSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(40)
+  .regex(/^[+()\d\s.-]+$/)
+  .refine((value) => {
+    const digits = value.replace(/\D/g, "");
+    return digits.length >= 7 && digits.length <= 15;
+  });
+
 export const ORDER_ITEM_REF_SEPARATOR = "::";
 const MODIFIER_REF_SEPARATOR = ORDER_ITEM_REF_SEPARATOR;
 
@@ -80,8 +98,18 @@ export const publicMenuQuerySchema = z.object({
     .regex(/^[a-zA-Z0-9_-]+$/),
 });
 
+/** Caller-generated idempotency id; absent values are generated server-side. */
+export const paymentIdSchema = z.preprocess(
+  (value) => (typeof value === "string" && value ? value : undefined),
+  orderIdSchema.optional(),
+);
+
+export const counterPaymentMethodSchema = z.enum(["cash", "interac"]);
+
 export const paymentSchema = z.object({
   orderId: orderIdSchema,
+  paymentId: paymentIdSchema,
+  method: counterPaymentMethodSchema.default("cash"),
   amount: z
     .string()
     .trim()
@@ -92,13 +120,17 @@ export const paymentSchema = z.object({
     .transform((value) => parseAmountToCents(value) as number),
 });
 
-export const statusSchema = z.enum([
+/**
+ * Generic staff status buttons never mark an order paid. Payment status is
+ * authority-bearing and only changes through the payment-recording action
+ * after completed tender has been stored.
+ */
+export const staffOrderStatusSchema = z.enum([
   "draft",
   "placed",
   "preparing",
   "ready",
   "served",
-  "paid",
   "cancelled",
 ]);
 
@@ -117,6 +149,9 @@ export const qrOrderSchema = z
       .max(64)
       .regex(/^[a-zA-Z0-9_-]+$/),
     orderId: orderIdSchema,
+    customerName: guestNameSchema,
+    customerEmail: guestEmailSchema,
+    customerPhone: guestPhoneSchema,
     items: z
       .array(
         z.object({

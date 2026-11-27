@@ -9,6 +9,7 @@ export type ReservationFormState = {
     | "forbidden"
     | "invalidTable"
     | "tableTooSmall"
+    | "tableUnavailable"
     | "invalidReservation"
     | "invalidStatus"
     | "unsafeDelete"
@@ -17,6 +18,12 @@ export type ReservationFormState = {
 };
 
 export type ReservationTable = Pick<DiningTableRow, "id" | "label" | "seats">;
+
+/** Minimal row needed for the server-side double-booking check. */
+export type ReservationConflictRow = Pick<
+  ReservationRow,
+  "id" | "table_id" | "reserved_at" | "duration_minutes" | "status"
+>;
 
 /** A reservation joined with its table details from the same tenant. */
 export type ReservationWithTable = ReservationRow & {

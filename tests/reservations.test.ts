@@ -3,6 +3,7 @@ import {
   RESERVATION_STATUSES,
   canDeleteReservation,
   dateTimeLocalToIso,
+  hasReservationConflict,
   isPastReservation,
   reservationSchema,
   tableHasEnoughSeats,
@@ -133,5 +134,59 @@ describe("reservation lifecycle helpers", () => {
   it("checks table capacity", () => {
     expect(tableHasEnoughSeats(4, 4)).toBe(true);
     expect(tableHasEnoughSeats(2, 4)).toBe(false);
+  });
+});
+
+describe("reservation overlap checks", () => {
+  const tableId = "table-1";
+  const candidate = {
+    tableId,
+    reservedAt: "2026-11-27T20:00:00.000Z",
+    durationMinutes: 90,
+    status: "pending" as const,
+  };
+  const existing = {
+    id: "reservation-1",
+    table_id: tableId,
+    reserved_at: "2026-11-27T21:00:00.000Z",
+    duration_minutes: 60,
+    status: "confirmed" as const,
+  };
+
+  it("detects overlapping bookings on the same table", () => {
+    expect(hasReservationConflict(candidate, [existing])).toBe(true);
+  });
+
+  it("allows back-to-back bookings", () => {
+    expect(
+      hasReservationConflict(candidate, [
+        { ...existing, reserved_at: "2026-11-27T21:30:00.000Z" },
+      ]),
+    ).toBe(false);
+  });
+
+  it("ignores other tables, archived bookings, and the edited row", () => {
+    expect(
+      hasReservationConflict(candidate, [
+        { ...existing, table_id: "table-2" },
+        { ...existing, status: "cancelled" },
+        { ...existing, status: "no_show" },
+      ]),
+    ).toBe(false);
+    expect(hasReservationConflict(candidate, [existing], existing.id)).toBe(
+      false,
+    );
+  });
+
+  it("detects a longer existing booking that starts before the candidate", () => {
+    expect(
+      hasReservationConflict(candidate, [
+        {
+          ...existing,
+          reserved_at: "2026-11-27T19:00:00.000Z",
+          duration_minutes: 180,
+        },
+      ]),
+    ).toBe(true);
   });
 });

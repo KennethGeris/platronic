@@ -6,7 +6,13 @@ import type {
   ReservationRow,
   ReservationStatus,
 } from "@/types/database";
-import type { ReservationTable, ReservationWithTable, ReservationWrite } from "./types";
+import { ACTIVE_RESERVATION_STATUSES } from "./schemas";
+import type {
+  ReservationConflictRow,
+  ReservationTable,
+  ReservationWithTable,
+  ReservationWrite,
+} from "./types";
 
 /**
  * Reservation reads and writes take an explicit tenant id from the active
@@ -93,12 +99,52 @@ export async function getReservableTable(
     .select("id,label,seats")
     .eq("id", tableId)
     .eq("restaurant_id", tenantId)
+    .neq("status", "inactive")
     .maybeSingle();
 
   if (error) {
     throw new Error(error.message);
   }
   return data;
+}
+
+/**
+ * Narrow the candidate set with an index-friendly `reserved_at < new_end`, then
+ * the caller applies the full half-open overlap check. The database exclusion
+ * constraint is the final guard against concurrent double bookings.
+ */
+export async function findOverlappingReservations(
+  tenantId: string,
+  input: ReservationWrite,
+  excludeId?: string,
+): Promise<ReservationConflictRow[]> {
+  if (!input.tableId) {
+    return [];
+  }
+  const startMs = Date.parse(input.reservedAt);
+  const endMs = startMs + input.durationMinutes * 60_000;
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    throw new Error("Invalid reservation interval");
+  }
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("reservations")
+    .select("id,table_id,reserved_at,duration_minutes,status")
+    .eq("restaurant_id", tenantId)
+    .eq("table_id", input.tableId)
+    .in("status", [...ACTIVE_RESERVATION_STATUSES])
+    .lt("reserved_at", new Date(endMs).toISOString())
+    .limit(200);
+  if (excludeId) {
+    query = query.neq("id", excludeId);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(error.message);
+  }
+  return (data ?? []) as ReservationConflictRow[];
 }
 
 export async function insertReservation(

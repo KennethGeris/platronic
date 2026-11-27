@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveAppOrigin } from "@/lib/app-url";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/server";
 
@@ -8,7 +9,16 @@ import { createClient } from "@/lib/supabase/server";
  * standard Supabase flow working.
  */
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = resolveAppOrigin({
+    configured: process.env.NEXT_PUBLIC_APP_URL,
+    requestOrigin: new URL(request.url).origin,
+    requireConfigured: process.env.NODE_ENV === "production",
+  });
+  if (!origin) {
+    return NextResponse.redirect(new URL("/login?error=config", request.url));
+  }
+
   const code = searchParams.get("code");
   const next = safeNextPath(searchParams.get("next"), origin);
 

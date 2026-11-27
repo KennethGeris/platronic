@@ -2,7 +2,6 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import type { CustomerRow, LoyaltyTransactionRow } from "@/types/database";
-import { calculatePointsBalance } from "./schemas";
 import type { CustomerInput } from "./schemas";
 import type { CustomerView, LoyaltyTransactionView } from "./types";
 
@@ -126,10 +125,23 @@ export async function updateCustomer(
   }
 }
 
+type LoyaltyRpcClient = {
+  rpc(
+    fn: "adjust_customer_loyalty",
+    args: {
+      p_customer_id: string;
+      p_restaurant_id: string;
+      p_points_delta: number;
+      p_reason: string;
+      p_allow_negative: boolean;
+    },
+  ): Promise<{ data: number | null; error: { message: string } | null }>;
+};
+
 /**
- * Updates the balance and writes the audit row together. PostgREST cannot span
- * both statements in one transaction; the conditional balance predicate blocks
- * stale updates, and an audit insert failure triggers a best-effort rollback.
+ * The balance update and its audit row happen in one Postgres transaction via
+ * `adjust_customer_loyalty`. Direct PostgREST updates to loyalty_points are
+ * blocked by a trigger, so there is no longer a window for an unaudited change.
  */
 export async function adjustCustomerPoints(
   tenantId: string,
@@ -138,64 +150,15 @@ export async function adjustCustomerPoints(
   reason: string,
   allowNegativeBalance = false,
 ): Promise<void> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("customers")
-    .select("loyalty_points")
-    .eq("id", customerId)
-    .eq("restaurant_id", tenantId)
-    .maybeSingle();
-
+  const supabase = await createClient() as unknown as LoyaltyRpcClient;
+  const { error } = await supabase.rpc("adjust_customer_loyalty", {
+    p_customer_id: customerId,
+    p_restaurant_id: tenantId,
+    p_points_delta: delta,
+    p_reason: reason,
+    p_allow_negative: allowNegativeBalance,
+  });
   if (error) {
     throw new Error(error.message);
-  }
-  if (!data) {
-    throw new Error("Customer not found");
-  }
-
-  const currentPoints = data.loyalty_points;
-  const nextPoints = calculatePointsBalance(currentPoints, delta);
-  if (nextPoints === null || (nextPoints < 0 && !allowNegativeBalance)) {
-    throw new Error("Invalid points adjustment");
-  }
-
-  const { data: updated, error: updateError } = await supabase
-    .from("customers")
-    .update({
-      loyalty_points: nextPoints,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", customerId)
-    .eq("restaurant_id", tenantId)
-    .eq("loyalty_points", currentPoints)
-    .select("id");
-
-  if (updateError) {
-    throw new Error(updateError.message);
-  }
-  if (!updated || updated.length === 0) {
-    throw new Error("Customer balance changed; please try again");
-  }
-
-  const { error: transactionError } = await supabase
-    .from("loyalty_transactions")
-    .insert({
-      restaurant_id: tenantId,
-      customer_id: customerId,
-      points_delta: delta,
-      reason,
-    });
-
-  if (transactionError) {
-    await supabase
-      .from("customers")
-      .update({
-        loyalty_points: currentPoints,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", customerId)
-      .eq("restaurant_id", tenantId)
-      .eq("loyalty_points", nextPoints);
-    throw new Error(transactionError.message);
   }
 }

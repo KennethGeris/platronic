@@ -1,10 +1,15 @@
 import type { NextRequest } from "next/server";
 import type { ErrorCode } from "@/lib/orders/public-errors";
+import { isOrderComplete } from "@/lib/orders/integrity";
 import {
   calculateOrderTotals,
   effectiveUnitPriceCents,
   resolveModifierSelections,
 } from "@/lib/orders/pricing";
+import {
+  isSameOrigin,
+  requestIpFromHeaders,
+} from "@/lib/orders/public-request";
 import { publicMenuQuerySchema, qrOrderSchema } from "@/lib/orders/schemas";
 import type {
   OrderItemModifierInsert,
@@ -16,26 +21,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
-function requestIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return (
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
+/** Rate-limit key is derived from proxy headers, never from a body field. */
+function rateLimitKey(request: NextRequest): string {
+  return `qr-ip:${requestIpFromHeaders(request.headers)}`;
 }
 
-/** Public QR posts come from the menu page itself, not from other origins. */
-function isSameOrigin(request: NextRequest): boolean {
+/**
+ * Browser GETs do not always send Origin, so reads reject only an explicitly
+ * foreign origin. Writes below require a confirmed same-origin request.
+ */
+function isAllowedRead(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) {
-    return true;
-  }
-  try {
-    return new URL(origin).host === request.nextUrl.host;
-  } catch {
-    return false;
-  }
+  return !origin || isSameOrigin(origin, request.nextUrl.host);
 }
 
 function errorResponse(code: ErrorCode, status: number) {
@@ -81,7 +78,7 @@ async function insertOrderItemModifierRows(
  * always re-reads and revalidates the same rows before pricing an order.
  */
 export async function GET(request: NextRequest) {
-  if (!isSameOrigin(request)) {
+  if (!isAllowedRead(request)) {
     return errorResponse("forbidden", 403);
   }
 
@@ -93,7 +90,9 @@ export async function GET(request: NextRequest) {
     return errorResponse("invalidInput", 400);
   }
   if (
-    !(await allowRequest(`menu:${parsed.data.tableToken}:${requestIp(request)}`))
+    !(await allowRequest(
+      `qr-menu:${parsed.data.tableToken}:${rateLimitKey(request)}`,
+    ))
   ) {
     return errorResponse("rateLimited", 429);
   }
@@ -116,6 +115,7 @@ export async function GET(request: NextRequest) {
       .select("id")
       .eq("qr_token", parsed.data.tableToken)
       .eq("restaurant_id", restaurant.id)
+      .neq("status", "inactive")
       .maybeSingle();
     if (!table) {
       return errorResponse("invalidTable", 404);
@@ -245,6 +245,9 @@ async function placeQrOrder(
       tax_cents: totals.taxCents,
       total_cents: totals.totalCents,
       notes: input.notes || null,
+      customer_name: input.customerName,
+      customer_email: input.customerEmail,
+      customer_phone: input.customerPhone,
       client_created_at: input.clientCreatedAt ?? new Date().toISOString(),
     })
     .select("id,order_number")
@@ -258,6 +261,15 @@ async function placeQrOrder(
         .eq("id", input.orderId)
         .maybeSingle();
       if (replay?.restaurant_id === restaurantId) {
+        const complete = await isOrderComplete(
+          admin,
+          replay.id,
+          input.items.length,
+          input.items.reduce((total, item) => total + item.modifierIds.length, 0),
+        );
+        if (!complete) {
+          return errorResponse("conflict", 409);
+        }
         return Response.json(
           {
             orderId: replay.id,
@@ -327,7 +339,8 @@ async function placeQrOrder(
 }
 
 export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request)) {
+  const origin = request.headers.get("origin");
+  if (!origin || !isSameOrigin(origin, request.nextUrl.host)) {
     return errorResponse("forbidden", 403);
   }
 
@@ -344,7 +357,16 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsed.data;
-  if (!(await allowRequest(`${input.tableToken}:${requestIp(request)}`))) {
+  // A public write must be attributable in production. Vercel and other
+  // trusted edges overwrite X-Real-IP; without one, fail closed rather than
+  // putting every anonymous caller in the same bucket.
+  if (
+    process.env.NODE_ENV === "production" &&
+    requestIpFromHeaders(request.headers) === "unknown"
+  ) {
+    return errorResponse("forbidden", 403);
+  }
+  if (!(await allowRequest(`qr-order:${rateLimitKey(request)}`))) {
     return errorResponse("rateLimited", 429);
   }
 
@@ -362,6 +384,21 @@ export async function POST(request: NextRequest) {
       return errorResponse("invalidTable", 404);
     }
 
+    // Prove possession of a live table token before disclosing anything about
+    // a replayed order. Replay checks used to run first and leaked order
+    // numbers to callers who never validated the token.
+    const { data: table } = await admin
+      .from("dining_tables")
+      .select("id")
+      .eq("qr_token", input.tableToken)
+      .eq("restaurant_id", restaurant.id)
+      .neq("status", "inactive")
+      .maybeSingle();
+
+    if (!table) {
+      return errorResponse("invalidTable", 404);
+    }
+
     const { data: existing } = await admin
       .from("orders")
       .select("id,restaurant_id,order_number")
@@ -372,6 +409,15 @@ export async function POST(request: NextRequest) {
       if (existing.restaurant_id !== restaurant.id) {
         return errorResponse("conflict", 409);
       }
+      const complete = await isOrderComplete(
+        admin,
+        existing.id,
+        input.items.length,
+        input.items.reduce((total, item) => total + item.modifierIds.length, 0),
+      );
+      if (!complete) {
+        return errorResponse("conflict", 409);
+      }
       return Response.json(
         {
           orderId: existing.id,
@@ -380,17 +426,6 @@ export async function POST(request: NextRequest) {
         },
         { status: 200 },
       );
-    }
-
-    const { data: table } = await admin
-      .from("dining_tables")
-      .select("id")
-      .eq("qr_token", input.tableToken)
-      .eq("restaurant_id", restaurant.id)
-      .maybeSingle();
-
-    if (!table) {
-      return errorResponse("invalidTable", 404);
     }
 
     return await placeQrOrder(admin, input, restaurant.id, table.id);

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createIdempotencyKey } from "@/lib/payments/types";
 import type {
   PosAdapter,
@@ -48,23 +50,42 @@ export function escapeCsvField(value: unknown): string {
   return `"${guarded.replace(/"/g, '""')}"`;
 }
 
-/** Stable for the same paid orders, so a pilot import can be replayed safely. */
+/**
+ * Stable for the same paid orders, so a pilot import can be replayed safely.
+ * Every exported field participates: two different item names or line totals
+ * must never share an idempotency key just because the item count is the same.
+ */
 export function createPosExportIdempotencyKey(
   orders: readonly PosOrderExport[],
 ): string {
-  const fingerprint = orders
-    .map((order) =>
-      [
-        order.orderId,
-        order.orderNumber,
-        order.paidAt,
-        order.totalCents,
-        order.payment.method,
-        order.payment.providerRef ?? "",
-        order.items.length,
-      ].join("|"),
-    )
-    .join(";");
+  const fingerprint = JSON.stringify(
+    orders.map((order) => ({
+      orderId: order.orderId,
+      orderNumber: order.orderNumber,
+      restaurantId: order.restaurantId,
+      orderType: order.orderType,
+      status: order.status,
+      currency: order.currency,
+      createdAt: order.createdAt,
+      paidAt: order.paidAt,
+      tableId: order.tableId,
+      tableLabel: order.tableLabel,
+      subtotalCents: order.subtotalCents,
+      taxCents: order.taxCents,
+      totalCents: order.totalCents,
+      notes: order.notes,
+      payment: order.payment,
+      items: order.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        sku: item.sku,
+        quantity: item.quantity,
+        unitPriceCents: item.unitPriceCents,
+        lineTotalCents: item.lineTotalCents,
+        notes: item.notes,
+      })),
+    })),
+  );
   return createIdempotencyKey("pos-export", fingerprint);
 }
 

@@ -35,6 +35,8 @@ function makeMembership(
             address: null,
             phone: null,
             is_published: false,
+            payment_methods_enabled: ["cash", "interac"],
+            pos_mode: "demo",
             created_at: "2026-01-01T00:00:00Z",
             updated_at: "2026-01-01T00:00:00Z",
           },

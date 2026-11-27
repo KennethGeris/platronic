@@ -4,9 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { ReportSource, ReportWindow } from "./types";
 
 /**
- * Loads only rows for the active tenant. `order_items` has no tenant column in
- * the generated types, so it is fetched by order ids that were already read
- * with the tenant filter.
+ * Loads only rows for the active tenant. Order items are filtered by both the
+ * tenant column and paid order IDs already loaded under the same tenant.
  */
 export async function loadReportData(
   tenantId: string,
@@ -57,6 +56,7 @@ export async function loadReportData(
       .select(
         "id,order_id,menu_item_id,name_en,name_fr,quantity,line_total_cents",
       )
+      .eq("restaurant_id", tenantId)
       .in("order_id", paidOrderIds);
 
     if (itemsResult.error) {

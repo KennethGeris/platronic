@@ -10,6 +10,7 @@ import { canAccessModule } from "@/lib/modules/access";
 import {
   canDeleteReservation,
   dateTimeLocalToIso,
+  hasReservationConflict,
   reservationDeleteInputSchema,
   reservationSchema,
   reservationStatusInputSchema,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/reservations/schemas";
 import {
   deleteReservation,
+  findOverlappingReservations,
   getReservation,
   getReservableTable,
   insertReservation,
@@ -97,6 +99,22 @@ async function toWrite(
   };
 }
 
+async function tableIsAvailable(
+  session: ActiveSession,
+  write: ReservationWrite,
+  excludeId?: string,
+): Promise<boolean> {
+  if (!write.tableId) {
+    return true;
+  }
+  const existing = await findOverlappingReservations(
+    session.restaurant.id,
+    write,
+    excludeId,
+  );
+  return !hasReservationConflict(write, existing, excludeId);
+}
+
 export async function createReservationAction(
   _previous: ReservationFormState,
   formData: FormData,
@@ -117,6 +135,9 @@ export async function createReservationAction(
   }
 
   try {
+    if (!(await tableIsAvailable(session, write.value))) {
+      return { error: "tableUnavailable" };
+    }
     await insertReservation(
       session.restaurant.id,
       write.value,
@@ -155,6 +176,9 @@ export async function updateReservationAction(
     const write = await toWrite(session, parsed.data);
     if (!write.ok) {
       return { error: write.error };
+    }
+    if (!(await tableIsAvailable(session, write.value, idResult.data.id))) {
+      return { error: "tableUnavailable" };
     }
 
     await updateReservation(

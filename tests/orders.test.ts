@@ -42,6 +42,13 @@ describe("order status transitions", () => {
     expect(canTransitionOrder("cashier", "served", "paid")).toBe(true);
   });
 
+  it("keeps kitchen stations out of front-of-house roles", () => {
+    expect(canTransitionOrder("server", "placed", "preparing")).toBe(false);
+    expect(canTransitionOrder("cashier", "placed", "preparing")).toBe(false);
+    expect(canTransitionOrder("cashier", "preparing", "ready")).toBe(false);
+    expect(canTransitionOrder("owner", "preparing", "ready")).toBe(true);
+  });
+
   it("restricts cancellation to managers and rejects terminal states", () => {
     expect(canTransitionOrder("owner", "placed", "cancelled")).toBe(true);
     expect(canTransitionOrder("server", "placed", "cancelled")).toBe(false);
@@ -56,6 +63,9 @@ describe("qrOrderSchema", () => {
     slug: "demo-bistro",
     tableToken: "t1",
     orderId: "7b731ba7-a8f3-40f1-b3f8-6f4b2bfd7f62",
+    customerName: "Marie Tremblay",
+    customerEmail: "marie@example.com",
+    customerPhone: "416-555-1234",
     items: [{ menuItemId: itemId, quantity: 2 }],
   };
 
@@ -90,5 +100,18 @@ describe("qrOrderSchema", () => {
         items: [{ menuItemId: itemId, quantity: 0 }],
       }).success,
     ).toBe(false);
+  });
+
+  it("requires valid guest contact details for online orders", () => {
+    expect(qrOrderSchema.safeParse({ ...baseInput, customerName: "  " }).success).toBe(false);
+    expect(
+      qrOrderSchema.safeParse({ ...baseInput, customerEmail: "not-an-email" }).success,
+    ).toBe(false);
+    expect(
+      qrOrderSchema.safeParse({ ...baseInput, customerPhone: "123" }).success,
+    ).toBe(false);
+    expect(
+      qrOrderSchema.safeParse({ ...baseInput, customerPhone: "(416) 555-1234" }).success,
+    ).toBe(true);
   });
 });

@@ -1,3 +1,5 @@
+import "server-only";
+
 import {
   createIdempotencyKey,
   invalidAmountResult,
@@ -194,12 +196,38 @@ function amountFrom(data: StripeObject, fallback: number): number {
   return typeof value === "number" && validateCadCents(value) ? value : fallback;
 }
 
-function stateFrom(data: StripeObject, fallback: PaymentState): PaymentState {
+/**
+ * Never send a caller-supplied value verbatim to a third party: it could contain
+ * identifiers or notes. Hashing it with an action scope also prevents keys from
+ * different Stripe operations colliding.
+ */
+function stripeIdempotencyKey(
+  scope: string,
+  callerKey: string | undefined,
+  ...parts: readonly (string | number | null | undefined)[]
+): string {
+  return createIdempotencyKey(scope, callerKey?.trim() ?? "", ...parts);
+}
+
+/** Pure Stripe status mapping, shared by create/capture/status responses. */
+export function stripeStateFrom(
+  data: StripeObject,
+  fallback: PaymentState,
+): PaymentState {
   const status = typeof data.status === "string" ? data.status : "";
-  if (status === "succeeded") {
+  if (data.refunded === true) {
+    return "refunded";
+  }
+  if (status === "succeeded" || status === "paid") {
     return "captured";
   }
-  if (status === "requires_capture" || status === "pending") {
+  if (
+    status === "requires_capture" ||
+    status === "processing" ||
+    status === "requires_action" ||
+    status === "requires_confirmation" ||
+    status === "requires_payment_method"
+  ) {
     return "requires_capture";
   }
   if (status === "failed" || status === "canceled") {
@@ -218,7 +246,7 @@ function resultFrom(
   return paymentSuccess({
     provider,
     reference,
-    state: stateFrom(data, fallback),
+    state: stripeStateFrom(data, fallback),
     amountCents: amountFrom(data, fallbackAmount),
   });
 }
@@ -254,14 +282,13 @@ export const stripePaymentProvider: PaymentProvider = {
       body.set("description", input.description);
     }
 
-    const key =
-      input.idempotencyKey ??
-      createIdempotencyKey(
-        "stripe-authorize",
-        input.restaurantId,
-        input.orderId,
-        input.amountCents,
-      );
+    const key = stripeIdempotencyKey(
+      "stripe-authorize",
+      input.idempotencyKey,
+      input.restaurantId,
+      input.orderId,
+      input.amountCents,
+    );
 
     const response = await stripeRequest("/payment_intents", body, key);
     if (!response.ok) {
@@ -292,13 +319,12 @@ export const stripePaymentProvider: PaymentProvider = {
     const body = new URLSearchParams({
       amount_to_capture: String(input.amountCents),
     });
-    const key =
-      input.idempotencyKey ??
-      createIdempotencyKey(
-        "stripe-capture",
-        input.paymentReference,
-        input.amountCents,
-      );
+    const key = stripeIdempotencyKey(
+      "stripe-capture",
+      input.idempotencyKey,
+      input.paymentReference,
+      input.amountCents,
+    );
 
     const response = await stripeRequest(
       `/payment_intents/${encodeURIComponent(input.paymentReference)}/capture`,
@@ -329,14 +355,13 @@ export const stripePaymentProvider: PaymentProvider = {
     if (input.reason && ALLOWED_REFUND_REASONS.has(input.reason)) {
       body.set("reason", input.reason);
     }
-    const key =
-      input.idempotencyKey ??
-      createIdempotencyKey(
-        "stripe-refund",
-        input.paymentReference,
-        input.amountCents,
-        input.reason ?? "",
-      );
+    const key = stripeIdempotencyKey(
+      "stripe-refund",
+      input.idempotencyKey,
+      input.paymentReference,
+      input.amountCents,
+      input.reason ?? "",
+    );
 
     const response = await stripeRequest("/refunds", body, key);
     if (!response.ok) {

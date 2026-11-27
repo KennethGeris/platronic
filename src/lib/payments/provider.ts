@@ -1,3 +1,5 @@
+import "server-only";
+
 import { cashPaymentProvider } from "./cash";
 import { interacPaymentProvider } from "./interac";
 import { isStripeConfigured, stripePaymentProvider } from "./stripe";

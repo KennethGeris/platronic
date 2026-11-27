@@ -23,6 +23,9 @@ export function SignUpForm() {
   return (
     <form action={formAction} className="space-y-5">
       {state.error ? <Alert variant="danger">{t(state.error)}</Alert> : null}
+      {state.checkEmail ? (
+        <Alert variant="success">{t("confirmEmail")}</Alert>
+      ) : null}
 
       <RestaurantFields />
 

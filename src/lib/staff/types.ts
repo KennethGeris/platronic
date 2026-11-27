@@ -93,6 +93,7 @@ export type StaffActionState = {
 export type AcceptInviteActionState = {
   error?:
     | "signInRequired"
+    | "emailNotConfirmed"
     | "emailMismatch"
     | "invalidInvite"
     | "expired"
