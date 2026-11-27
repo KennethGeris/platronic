@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { resolveAppOrigin } from "@/lib/app-url";
+import { getPortalOriginFromHeaders } from "@/lib/app-url";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,12 +10,10 @@ import { createClient } from "@/lib/supabase/server";
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const origin = resolveAppOrigin({
-    configured: process.env.NEXT_PUBLIC_APP_URL,
-    requestOrigin: new URL(request.url).origin,
-    requireConfigured: process.env.NODE_ENV === "production",
-  });
-  if (!origin) {
+  let origin: string;
+  try {
+    origin = await getPortalOriginFromHeaders();
+  } catch {
     return NextResponse.redirect(new URL("/login?error=config", request.url));
   }
 

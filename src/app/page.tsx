@@ -110,26 +110,24 @@ export default async function HomePage() {
                 {t("subtitle")}
               </p>
 
-              {configured ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/signup"
-                    className={buttonClasses({ size: "lg" })}
-                  >
-                    {t("getStarted")}
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                  <Link
-                    href="/login"
-                    className={buttonClasses({
-                      variant: "outline",
-                      size: "lg",
-                    })}
-                  >
-                    {t("signIn")}
-                  </Link>
-                </div>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/r/demo-bistro/t1"
+                  className={buttonClasses({ size: "lg" })}
+                >
+                  {t("viewDemoMenu")}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="#workflow"
+                  className={buttonClasses({
+                    variant: "outline",
+                    size: "lg",
+                  })}
+                >
+                  {t("seeWorkflow")}
+                </Link>
+              </div>
 
               <ul className="grid gap-2 pt-2 text-sm text-muted-foreground sm:grid-cols-3">
                 {[t("valuePosTitle"), t("valueFeeTitle"), t("valueSetupTitle")].map(
@@ -194,7 +192,10 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
+        <section
+          id="workflow"
+          className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6"
+        >
           <div className="max-w-2xl space-y-3">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
               {t("flowEyebrow")}
@@ -278,27 +279,25 @@ export default async function HomePage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
-                {configured ? (
-                  <Link
-                    href="/signup"
-                    className={buttonClasses({
-                      variant: "outline",
-                      size: "lg",
-                      className: "border-primary-foreground/40 bg-card text-foreground hover:bg-card/90",
-                    })}
-                  >
-                    {t("getStarted")}
-                  </Link>
-                ) : null}
                 <Link
                   href="/r/demo-bistro/t1"
+                  className={buttonClasses({
+                    variant: "outline",
+                    size: "lg",
+                    className: "border-primary-foreground/40 bg-card text-foreground hover:bg-card/90",
+                  })}
+                >
+                  {t("viewDemoMenu")}
+                </Link>
+                <Link
+                  href="#workflow"
                   className={buttonClasses({
                     variant: "outline",
                     size: "lg",
                     className: "border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground",
                   })}
                 >
-                  {t("viewDemoMenu")}
+                  {t("seeWorkflow")}
                 </Link>
               </div>
             </CardContent>

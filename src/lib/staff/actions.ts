@@ -2,7 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { getAppOriginFromHeaders } from "@/lib/app-url";
+import { getPortalOriginFromHeaders } from "@/lib/app-url";
 import { getCurrentUser, requireSession, type ActiveSession } from "@/lib/auth/dal";
 import { canManageStaff } from "@/lib/auth/roles";
 import { setActiveRestaurantCookie } from "@/lib/auth/tenant-cookies";
@@ -66,7 +66,7 @@ export async function inviteStaffAction(
       expiresAt: inviteExpiryFrom(),
       createdBy: session.user.id,
     });
-    const inviteUrl = buildInviteUrl(await getAppOriginFromHeaders(), token);
+    const inviteUrl = buildInviteUrl(await getPortalOriginFromHeaders(), token);
     revalidatePath("/staff");
     return {
       success: true,

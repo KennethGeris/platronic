@@ -46,6 +46,7 @@
     "getStarted": "Commencer",
     "signIn": "Se connecter",
     "viewDemoMenu": "Voir un menu de démonstration",
+    "seeWorkflow": "Voir le déroulement",
     "featuresTitle": "Ce que vous gérez dans Platoric",
     "featureOrders": "Prenez des commandes au comptoir ou par QR, suivez-les de la cuisine au comptoir.",
     "featureMenu": "Gardez les menus et les stocks synchronisés.",
@@ -76,7 +77,7 @@
     "valueOfflineTitle": "Fonctionne même sans réseau",
     "valueOfflineBody": "Les menus en cache maintiennent les commandes et la file se vide au retour de la connexion.",
     "ctaTitle": "Essayez la première commande aujourd'hui",
-    "ctaBody": "Ouvrez le menu de démonstration ou créez un restaurant et placez un QR code sur votre première table.",
+    "ctaBody": "Ouvrez le menu de démonstration et voyez comment une commande atteint la cuisine et le bilan final sans une autre suite à gérer.",
     "footerPromise": "Aucun matériel. Aucun contrat. Aucun frais par commande."
   },
   "auth": {

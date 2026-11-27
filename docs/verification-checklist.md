@@ -59,7 +59,8 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 
 ## Deployment readiness
 
-- Set `NEXT_PUBLIC_APP_URL` to the production origin before deployment: it is required for invite, signup, auth-callback, and QR URLs, and request-derived origins are rejected in production. QR sheets should use that origin.
+- Set `NEXT_PUBLIC_APP_URL` to the public production origin before deployment: it is required for QR URLs, and request-derived origins are rejected in production. QR sheets should use that origin.
+- Set `NEXT_PUBLIC_PORTAL_URL` to the staff subdomain when separating the promotion site from the app. Verify `/login`, `/signup`, and back-office paths redirect away from the public domain, and that staff links use the portal origin.
 - Confirm the edge overwrites client-supplied `X-Real-IP` / `X-Forwarded-For` values; public QR writes fail closed without a trusted IP.
 - Confirm the 0003 composite FKs, 0006 realtime publication, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0009 objects are present but were applied manually outside this repo.
 - Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` before multi-instance traffic.

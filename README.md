@@ -27,6 +27,8 @@ npm run dev
 
 Open <http://localhost:3000>. Without Supabase credentials the landing page shows a setup checklist instead of crashing.
 
+For production, set `NEXT_PUBLIC_PORTAL_URL` to a staff subdomain to keep sign-in and back-office routes off the public promotion domain. See [`docs/setup.md`](docs/setup.md) for the two-domain configuration.
+
 Full instructions: [`docs/setup.md`](docs/setup.md).
 
 ## Scripts

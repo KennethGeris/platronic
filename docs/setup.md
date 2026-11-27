@@ -63,17 +63,20 @@ Fill in the values from **Project Settings → API**:
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL | Safe in the browser |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (newer projects) | Safe in the browser; RLS protects data |
 | `SUPABASE_SECRET_KEY` | Secret key (newer projects) | **Server-only. Never expose or commit.** |
-| `NEXT_PUBLIC_APP_URL` | Your canonical app URL | `http://localhost:3000` in development; **required in production** for invite, signup, auth-callback, and QR URLs — request-derived origins are rejected there |
+| `NEXT_PUBLIC_APP_URL` | Your public promotion/QR URL | `http://localhost:3000` in development; **required in production** for public QR URLs — request-derived origins are rejected there |
+| `NEXT_PUBLIC_PORTAL_URL` | Staff portal URL, e.g. `https://app.platoric.ca` | Optional. Required in the Proxy host gate, so it must use the `NEXT_PUBLIC_` prefix; the URL is not a secret. When set, login and back-office routes only work on this host and staff links use it instead of the public URL. `PORTAL_URL` / `NEXT_PUBLIC_PORTAL_HOST` / `PORTAL_HOST` are fallbacks. |
 
 Older Supabase projects use `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead of the publishable key and `SUPABASE_SERVICE_ROLE_KEY` instead of the secret key. Both naming conventions are supported; if both are set, the legacy name wins. The server also accepts CLI-style `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`, but **browser variables must have the `NEXT_PUBLIC_` prefix** — add public aliases to `.env.local` (the app cannot expose a non-prefixed variable to the browser).
 
 On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`. The secret/service-role key is still required for local signup — the user is created through `supabase.auth.signUp`, but the restaurant is created with the server-side admin client after sign-in. **A database password (`NEXT_DB_PASSWORD`) is not an API key** and cannot be used here; copy the secret key from Supabase **Project Settings → API** instead. Stripe and Sentry values can stay blank for now.
 
-In production, a missing or invalid `NEXT_PUBLIC_APP_URL` prevents invite and QR URL generation; the auth callback redirects to `/login?error=config`. Local development may fall back to the request origin, but production never trusts `Host`/`Origin` headers for these URLs.
+In production, a missing or invalid `NEXT_PUBLIC_APP_URL` prevents QR URL generation; the auth callback redirects to `/login?error=config`. If `NEXT_PUBLIC_PORTAL_URL` is set, staff invitations and signup confirmations use it instead. Local development may fall back to the request origin, but production never trusts `Host`/`Origin` headers for these URLs.
+
+For a two-domain deployment, add both hostnames to the same Vercel project, set `NEXT_PUBLIC_APP_URL` to the public promotion domain and `NEXT_PUBLIC_PORTAL_URL` to the staff subdomain, then configure Supabase redirects to use the portal callback URL. The public domain serves `/`, `/r/[slug]/[table]`, `/offline`, and public API routes; requests for `/login`, `/signup`, and back-office paths are redirected away.
 
 Optional integration environment variables: `STRIPE_SECRET_KEY` enables the card option in owner payment settings, and `POS_ADAPTER=export` plus `POS_EXPORT_URL` enable per-restaurant export mode. Only configured/unconfigured status is shown in the UI; keys and URLs are never sent to the browser.
 
-Also configure Supabase **Authentication → URL Configuration**: set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to Redirect URLs. Restart the dev server after changing env files.
+Also configure Supabase **Authentication → URL Configuration**: set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to Redirect URLs. For production with a portal, use the portal origin instead. Restart the dev server after changing env files.
 
 ## 5. Run the app
 
@@ -126,7 +129,7 @@ Development mode does not register the service worker on purpose.
 
 1. Push the repository to GitHub.
 2. Import the project in Vercel.
-3. Add the same environment variables (Production and Preview); `NEXT_PUBLIC_APP_URL` must be the canonical production origin. Ensure the edge overwrites client-supplied IP headers before enabling public QR writes.
+3. Add the same environment variables (Production and Preview); `NEXT_PUBLIC_APP_URL` must be the public production origin, and `NEXT_PUBLIC_PORTAL_URL` must be the staff portal origin when using a subdomain. Ensure the edge overwrites client-supplied IP headers before enabling public QR writes.
 4. Deploy.
 5. In Supabase **Authentication → URL Configuration**, add your Vercel domain and `https://your-domain/auth/callback` as a redirect URL.
 

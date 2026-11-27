@@ -1,6 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/env";
+import {
+  getPortalHost,
+  isPortalHost,
+  isPublicPortalPath,
+} from "@/lib/portal";
 import type { Database } from "@/types/database";
 
 /**
@@ -12,6 +17,37 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request: { headers: request.headers },
   });
+
+  // Proxy runs on the Edge runtime, where NEXT_PUBLIC_* values are inlined.
+  // The portal hostname is not a secret; it only selects which host serves staff routes.
+  const portalHost = getPortalHost({
+    url: process.env.NEXT_PUBLIC_PORTAL_URL ?? process.env.PORTAL_URL,
+    host: process.env.NEXT_PUBLIC_PORTAL_HOST ?? process.env.PORTAL_HOST,
+  });
+  if (portalHost) {
+    const requestHost =
+      request.headers.get("host") ??
+      request.headers.get("x-forwarded-host") ??
+      request.nextUrl.hostname;
+    const onPortalHost = isPortalHost({
+      hostname: requestHost,
+      portalHost,
+    });
+
+    if (onPortalHost && request.nextUrl.pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+
+    if (!onPortalHost && !isPublicPortalPath(request.nextUrl.pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
 
   const { url, anonKey, configured } = getSupabasePublicEnv();
   if (!configured) {

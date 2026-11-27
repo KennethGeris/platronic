@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getAppOriginFromHeaders } from "@/lib/app-url";
+import { getPortalOriginFromHeaders } from "@/lib/app-url";
 import { getInviteDetails } from "@/lib/staff/repository";
 import { normalizeEmail } from "@/lib/staff/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -190,7 +190,7 @@ export async function signUpAction(
 
   let appOrigin;
   try {
-    appOrigin = await getAppOriginFromHeaders();
+    appOrigin = await getPortalOriginFromHeaders();
   } catch {
     return { error: "genericError" };
   }

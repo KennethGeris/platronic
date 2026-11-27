@@ -239,7 +239,8 @@ flowchart LR
   P -.->|env status only| U
 ```
 
-- `src/lib/app-url.ts` — canonical origin helper; `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs.
+- `src/lib/app-url.ts` — canonical public/portal origin helpers; `NEXT_PUBLIC_APP_URL` is required in production for QR URLs, while `NEXT_PUBLIC_PORTAL_URL` is preferred for invite, signup, and auth-callback URLs.
+- `src/lib/portal.ts` and `src/proxy.ts` — optional `NEXT_PUBLIC_PORTAL_URL` host gate keeps `/login`, `/signup`, and back-office routes on the staff subdomain while the public domain serves the promotion page and QR menu.
 - `src/lib/orders/public-request.ts` — same-origin and trusted-IP header helpers for the anonymous QR surface.
 - `src/lib/orders/integrity.ts` — item/modifier row-count check before a replayed order id is accepted.
 - `src/app/(app)/not-found.tsx` — keeps the locked-module UI when a page gate returns 404; API routes return a JSON 404.

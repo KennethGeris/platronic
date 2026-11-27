@@ -1,6 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { normalizeHostname } from "@/lib/portal";
 
 type AppOriginInput = {
   configured?: string | null;
@@ -60,6 +61,23 @@ export function resolveAppOrigin(input: AppOriginInput): string | null {
   return `${proto}://${host}`;
 }
 
+function configuredPortalUrl(): string | null {
+  const url =
+    process.env.NEXT_PUBLIC_PORTAL_URL?.trim() ??
+    process.env.PORTAL_URL?.trim();
+  if (url) {
+    return url;
+  }
+
+  const host = normalizeHostname(
+    process.env.NEXT_PUBLIC_PORTAL_HOST ?? process.env.PORTAL_HOST,
+  );
+  if (!host) {
+    return null;
+  }
+  return `${process.env.NODE_ENV === "production" ? "https" : "http"}://${host}`;
+}
+
 /** Server-only wrapper for Server Actions and Server Components. */
 export async function getAppOriginFromHeaders(): Promise<string> {
   const requestHeaders = await headers();
@@ -74,6 +92,28 @@ export async function getAppOriginFromHeaders(): Promise<string> {
   if (!origin) {
     throw new Error(
       "Set NEXT_PUBLIC_APP_URL in production before generating invite or QR URLs.",
+    );
+  }
+  return origin;
+}
+
+/**
+ * Origin for staff-facing URLs: signup confirmation, invitations, and auth
+ * callback redirects. Falls back to the public app URL on single-domain setups.
+ */
+export async function getPortalOriginFromHeaders(): Promise<string> {
+  const requestHeaders = await headers();
+  const origin = resolveAppOrigin({
+    configured: configuredPortalUrl() ?? process.env.NEXT_PUBLIC_APP_URL,
+    requestOrigin: requestHeaders.get("origin"),
+    host:
+      requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
+    proto: requestHeaders.get("x-forwarded-proto"),
+    requireConfigured: process.env.NODE_ENV === "production",
+  });
+  if (!origin) {
+    throw new Error(
+      "Set NEXT_PUBLIC_PORTAL_URL (or NEXT_PUBLIC_APP_URL) in production before generating staff URLs.",
     );
   }
   return origin;

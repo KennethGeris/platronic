@@ -25,7 +25,8 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] The sidebar footer and global language toggle are removed; signed-in users choose English or French on the new `/profile` screen, which also syncs `profiles.locale`
 - [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
 - [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding or email-rate-limit failures and land back on the invitation
-- [x] New tests: `tests/app-url.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
+- [x] Public promotion page no longer offers sign-in/sign-up; optional `NEXT_PUBLIC_PORTAL_URL` host gate keeps staff routes on a separate subdomain while public QR routes stay available
+- [x] New tests: `tests/app-url.test.ts`, `tests/portal.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
 - [x] Manual Supabase updates now include 0004/0005/0007/0008/0009 objects, confirmed by read-only probes
 - [ ] Confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
 - [ ] Complete browser and production/PWA checks in `docs/verification-checklist.md`
@@ -402,3 +403,12 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Replaced the stale `requireMembership()` reference with the actual `requireSession()` guard used by `(app)/layout.tsx`.
 - Updated README, roadmap, MVP goals, shared-tablet/audit/offline/payment wording so deferred PIN, receipts, training guides, end-to-end Stripe checkout, broader outbox operations, Sentry, Playwright, and the commercial layer are not presented as shipped.
 - Removed PIN sign-in claims from EN/FR landing and staff module copy; locale switcher history now points to `/profile` and public pages.
+
+### 2026-11-27 — Public site / staff portal separation
+
+- Removed sign-in, sign-up, and "get started" entry points from the promotion page. The public header now contains only the brand; primary actions are the live demo menu and an in-page workflow link.
+- Added `NEXT_PUBLIC_PORTAL_URL` (with `PORTAL_URL` and `NEXT_PUBLIC_PORTAL_HOST` / `PORTAL_HOST` fallbacks). The `NEXT_PUBLIC_` prefix is required because the Proxy host gate runs on the Edge runtime; the value is a URL, not a secret. When configured, `src/proxy.ts` redirects `/login`, `/signup`, onboarding, and all back-office routes away from the public domain, sends `/` to `/login` on the portal domain, and continues to serve `/`, `/r/[slug]/[table]`, `/offline`, and public API routes.
+- Split URL generation: `NEXT_PUBLIC_APP_URL` remains the public QR origin; `NEXT_PUBLIC_PORTAL_URL` is preferred for staff invitations, signup email confirmation, and `/auth/callback`. Single-domain deployments keep using the previous fallback behavior.
+- Added `src/app/robots.ts` so staff screens are not advertised to search engines, plus `tests/portal.test.ts` for host normalization, host gating, and public-path classification.
+- Updated `.env.example`, setup/deployment docs, verification checklist, tech design, and ecosystem map with the two-domain configuration.
+- Automated checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (26 files, 178 tests), and `npm run build`. An HTTP probe with a fake portal host confirmed public-domain `/login`, `/signup`, and `/dashboard` return 307 to `/`, the portal domain sends `/` to `/login`, and public `/` plus the demo QR menu return 200.

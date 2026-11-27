@@ -226,7 +226,7 @@ The state machine and its role matrix are implemented twice: `src/lib/orders/per
 3. `/login` uses email/password; `signInAction` creates the restaurant, profile, and owner membership from the pending metadata with the service-role client, clears those pending values, and sets the active-restaurant cookie. `/onboarding` is the fallback if creation fails.
 4. `(app)/layout.tsx` calls `requireSession()`; users without an active membership are sent to `/onboarding`.
 5. `/onboarding` lets a signed-in user create a restaurant (owner).
-6. `/auth/callback` supports email confirmation and future OAuth providers. It uses the canonical origin from `src/lib/app-url.ts`; in production `NEXT_PUBLIC_APP_URL` is required and the request origin is never trusted.
+6. `/auth/callback` supports email confirmation and future OAuth providers. It uses the staff portal origin from `src/lib/app-url.ts`; `NEXT_PUBLIC_PORTAL_URL` wins when set, otherwise `NEXT_PUBLIC_APP_URL` is used. In production a configured origin is required and the request origin is never trusted.
 7. Staff invitation acceptance also requires a confirmed email and runs through the `accept_staff_invitation` RPC.
 
 Server Actions re-read the session before every mutation. The proxy refreshes Supabase cookies so sessions stay valid across server renders.
@@ -307,7 +307,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | Production | Vercel production + Supabase production |
 
 - Secrets live in Vercel/Supabase environment settings, never in git.
-- `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs; `src/lib/app-url.ts` rejects request-derived origins there. The edge must overwrite client-supplied IP headers before QR writes will be accepted.
+- `NEXT_PUBLIC_APP_URL` is required in production for public QR URLs; `NEXT_PUBLIC_PORTAL_URL` is required there for a separate staff portal and is preferred for invite, signup, and auth-callback URLs. `src/lib/app-url.ts` rejects request-derived origins. With `NEXT_PUBLIC_PORTAL_URL` set, `src/proxy.ts` redirects staff routes away from the public domain. The edge must overwrite client-supplied IP headers before QR writes will be accepted.
 - Migrations are versioned SQL files in `supabase/migrations/`; most 0003–0009 objects are present in the current project, but confirm the 0003 composite FKs and 0006 realtime publication, then run the two-tenant RLS script before pilot.
 - Backups: Supabase daily backups on paid plans; document a restore drill.
 
@@ -333,7 +333,8 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 16 | Static module registry with role gating now; per-tenant module switches later | Accepted — keep the first version simple |
 | 17 | Public QR writes go through a service-role Route Handler with published-slug/token checks and idempotent client UUIDs; no anonymous INSERT policy | Accepted — Upstash shared limiter supported, in-memory fallback only for single-instance use |
 | 18 | Composite FKs including `restaurant_id` and per-restaurant order counters | Accepted — objects present in the current project; confirm 0003 constraints before pilot |
-| 19 | Canonical app-origin helper; `NEXT_PUBLIC_APP_URL` required in production for token-bearing URLs | Accepted — request-derived origins are a local-development fallback |
+| 19 | Canonical public/portal origin helpers; `NEXT_PUBLIC_APP_URL` required in production for QR URLs, `NEXT_PUBLIC_PORTAL_URL` preferred for staff URLs | Accepted — request-derived origins are a local-development fallback |
+| 25 | Public promotion domain separated from staff portal by `NEXT_PUBLIC_PORTAL_URL` host gating | Accepted — unset `NEXT_PUBLIC_PORTAL_URL` preserves single-domain/local deployments |
 | 20 | Disabled or forbidden modules return 404; module gating is defense-in-depth, not the authorization boundary | Accepted — Server Actions, RLS, and RPCs are authoritative |
 | 21 | Trusted Postgres RPCs with trigger guards and audit rows for invite acceptance, loyalty, and order status; payments append-only | Accepted — 0008 objects present in the current project; verify flows during pilot checks |
 | 22 | Reservation overlap exclusion constraint using an immutable UTC expression; fail the migration on legacy conflicts; stable tenant-scoped KDS realtime filter | Accepted — 0008 applied manually; verify the constraint and KDS feed during pilot checks |

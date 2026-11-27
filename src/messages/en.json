@@ -46,6 +46,7 @@
     "getStarted": "Get started",
     "signIn": "Sign in",
     "viewDemoMenu": "View a demo menu",
+    "seeWorkflow": "See the workflow",
     "featuresTitle": "What you run from Platoric",
     "featureOrders": "Take staff and QR orders, track them from kitchen to counter.",
     "featureMenu": "Keep menus and stock counts in sync.",
@@ -76,7 +77,7 @@
     "valueOfflineTitle": "Works through dropouts",
     "valueOfflineBody": "Cached menus keep ordering moving and queued orders drain when the connection returns.",
     "ctaTitle": "Try the first order today",
-    "ctaBody": "Open the demo menu or create a restaurant and put a QR code on your first table.",
+    "ctaBody": "Open the demo menu and see how an order reaches the kitchen and the final tally without another suite to run.",
     "footerPromise": "No hardware. No contract. No per-order fee."
   },
   "auth": {
