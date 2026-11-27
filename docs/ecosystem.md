@@ -15,19 +15,21 @@ flowchart TB
 
   subgraph Edge["Vercel - Next.js 16"]
     Proxy["proxy.ts<br/>session refresh"]
-    Public["Public QR menu + cart<br/>slug + table token"]
-    QRRoute["POST /api/public/orders<br/>published check + service role"]
-    Dashboard["Authenticated app<br/>server components + actions"]
+    Public["Public QR menu + cart<br/>service-role read + live token"]
+    QRRoute["POST /api/public/orders<br/>same-origin + trusted IP + guest contact"]
+    Dashboard["Authenticated app<br/>permission-based UI + actions"]
     Resolver["Tenant resolver<br/>active restaurant cookie + memberships"]
-    Registry["Module registry<br/>role + enabled check"]
-    Modules["Modules<br/>menu + inventory + settings + staff orders + QR + tables + offline live<br/>billing next"]
+    Registry["Module registry<br/>role + enabled check<br/>kitchen-only station"]
+    Modules["Modules<br/>menu + inventory + settings + orders + QR + tables + KDS + reservations + reports + payment controls + offline<br/>billing next"]
     Repos["Tenant-scoped repositories<br/>tenantId required"]
+    AppUrl["app-url.ts<br/>invite / callback / QR URLs"]
   end
 
   subgraph Data["Supabase - ca-central-1"]
     Auth["Auth and cookie sessions"]
-    DB["Postgres<br/>restaurant_id + RLS"]
-    Realtime["Realtime<br/>kitchen and floor updates"]
+    RPCs["Trusted RPCs<br/>0008: invite + loyalty + status + cash tender"]
+    DB["Postgres<br/>restaurant_id + RLS + guards"]
+    Realtime["Realtime<br/>tenant-filtered kitchen updates"]
   end
 
   Stripe["Stripe<br/>CAD + GST/QST"]
@@ -36,7 +38,10 @@ flowchart TB
 
   Staff --> Proxy --> Dashboard
   Guest --> Public --> QRRoute --> DB
+  Public -->|service-role read| DB
   Dashboard --> Resolver --> Registry --> Modules --> Repos --> DB
+  Repos --> RPCs --> DB
+  Modules --> AppUrl
   Proxy --> Auth
   Repos --> Realtime
   Modules --> Stripe
@@ -80,6 +85,8 @@ erDiagram
   RESTAURANTS ||--o{ DINING_TABLES : has
   RESTAURANTS ||--o{ ORDERS : receives
   DINING_TABLES ||--o{ ORDERS : hosts
+  RESTAURANTS ||--o{ ORDER_ITEMS : scopes
+  ORDERS ||--o{ ORDER_ITEMS : contains
   RESTAURANTS ||--o{ RESERVATIONS : has
   RESTAURANTS ||--o{ FLOOR_PLANS : has
   FLOOR_PLANS ||--o{ DINING_TABLES : positions
@@ -91,6 +98,8 @@ erDiagram
     text slug UK
     text name
     boolean is_published
+    text[] payment_methods_enabled
+    text pos_mode
   }
   MEMBERSHIPS {
     uuid id PK
@@ -114,6 +123,16 @@ erDiagram
     uuid table_session_id FK
     int order_number
     int total_cents
+    text customer_name
+    text customer_email
+    text customer_phone
+  }
+  ORDER_ITEMS {
+    uuid id PK
+    uuid restaurant_id FK
+    uuid order_id FK
+    int quantity
+    int line_total_cents
   }
   TABLE_SESSIONS {
     uuid id PK
@@ -124,7 +143,7 @@ erDiagram
   }
 ```
 
-`FLOOR_PLANS`, `TABLE_SESSIONS`, and `orders.table_session_id` are post-MVP (phase 6). Every tenant table carries `restaurant_id`; composite foreign keys keep cross-tenant references impossible.
+`FLOOR_PLANS`, `TABLE_SESSIONS`, and `orders.table_session_id` are post-MVP (phase 6). Every tenant table carries `restaurant_id`, including `order_items` (now in the generated types); composite foreign keys and tenant-scoped realtime filters keep cross-tenant references and feeds out of the wrong restaurant.
 
 ## 4. Delivery roadmap
 
@@ -132,8 +151,8 @@ erDiagram
 flowchart LR
   P1["Phase 1 - Foundation - done"] --> P2["Phase 2 - Menu, inventory, settings - done"]
   P2 --> P3["Phase 3 - Orders, QR, tables, offline - done"]
-  P3 --> P4["Phase 4 - Payments, loyalty, staff"]
-  P4 --> P5["Phase 5 - Pilot and hardening"]
+  P3 --> P4["Phase 4 - Payments, loyalty, staff - code + hardening"]
+  P4 --> P5["Phase 5 - Manual migrations, verification, pilot"]
   P5 --> P6["Phase 6 - Floor plan and table service"]
 ```
 
@@ -151,12 +170,12 @@ flowchart LR
     E["Offline, EN/FR, CAD"]
   end
 
-  subgraph Next["Next - phases 3 to 4"]
-    F["Kitchen display"]
-    G["Floor plan, sessions, splits"]
-    H["Payments and reports"]
-    I["Staff invitations"]
-    J["Loyalty points"]
+  subgraph Next["Phase 4 in tree - verify before pilot"]
+    F["Kitchen display<br/>tenant-filtered realtime"]
+    G["Floor plan, sessions, splits - post-MVP"]
+    H["Payments and reports<br/>local-day windows"]
+    I["Staff invitations<br/>confirmed email + RPC"]
+    J["Loyalty points<br/>RPC + audit"]
   end
 
   subgraph Addons["Add-ons - phase 5 plus"]
@@ -177,12 +196,61 @@ flowchart LR
   Next --> Partner
 ```
 
-The implementation is deliberately static: `src/lib/modules/registry.ts` + `src/lib/modules/access.ts` gate nav, pages, and Server Actions by role, with all modules enabled by default. Live modules add their own permission checks: menu uses `canEditMenu`, inventory uses `canManageInventory` and `canManageRestaurant` for deletes, settings uses `canManageRestaurant`. Per-tenant switches plug into the same `enabledIds` parameter later.
+The implementation is deliberately static: `src/lib/modules/registry.ts` + `src/lib/modules/access.ts` gate nav, pages, and Server Actions by role, with all modules enabled by default. Disabled or forbidden modules now call `notFound()` on pages and return 404 from API routes, while `src/app/(app)/not-found.tsx` keeps the familiar locked-module UI. Live modules add their own permission checks: menu uses `canEditMenu`, inventory uses `canManageInventory` and `canManageRestaurant` for deletes, settings uses `canManageRestaurant`. Module gating is defense-in-depth, not the authorization boundary — role checks in Server Actions, tenant-scoped repositories, RLS, and the trusted RPCs are authoritative. Per-tenant switches plug into the same `enabledIds` parameter later.
 
 The wedge is **keep your POS**: we build the restaurant workflow layer and connect to the POS the customer already owns. We do not build a driver app, 30 website templates, gift-card liability, or an AI phone agent in the MVP.
 
+## 6. Hardening and feature file map
+
+New files from the review and feature passes, grouped by the boundary they protect. Keep this index current when a trust boundary moves.
+
+```mermaid
+flowchart LR
+  subgraph Boundaries["New server-only boundaries"]
+    A["src/lib/app-url.ts<br/>canonical app origin"]
+    B["src/lib/orders/public-request.ts<br/>same-origin + trusted IP"]
+    C["src/lib/orders/integrity.ts<br/>replay completeness"]
+    D["src/app/(app)/not-found.tsx<br/>404 keeps locked UI"]
+    Gates["Module and role gates<br/>defense-in-depth"]
+  end
+
+  subgraph Database["New database invariants"]
+    E["supabase/migrations/0008_db_invariants_and_rpcs.sql<br/>RPCs, guards, audit, overlap"]
+    M["supabase/migrations/0009_order_contact_and_payment_settings.sql<br/>guest contact + integration controls"]
+    SQL["Supabase SQL editor<br/>manual application"]
+    P["src/lib/payments/actions.ts + schemas.ts<br/>owner-only settings"]
+    U["src/components/settings/payment-settings-form.tsx"]
+  end
+
+  subgraph Checks["New tests and shim"]
+    F["tests/app-url.test.ts"]
+    G["tests/public-request.test.ts"]
+    H["tests/stubs/server-only.ts<br/>Vitest alias"]
+  end
+
+  A --> F
+  B --> G
+  C -.->|replay guard| B
+  A -.-> H
+  Gates -.-> D
+  E -.->|manual apply| SQL
+  M -.->|manual apply| SQL
+  P --> U
+  P -.->|env status only| U
+```
+
+- `src/lib/app-url.ts` — canonical origin helper; `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs.
+- `src/lib/orders/public-request.ts` — same-origin and trusted-IP header helpers for the anonymous QR surface.
+- `src/lib/orders/integrity.ts` — item/modifier row-count check before a replayed order id is accepted.
+- `src/app/(app)/not-found.tsx` — keeps the locked-module UI when a page gate returns 404; API routes return a JSON 404.
+- `supabase/migrations/0008_db_invariants_and_rpcs.sql` — invite/loyalty/status/cash-tender RPCs, write guards, audit logging, immutable UTC reservation overlap constraint, replica identity FULL, guarded FK validation, membership index guard, and orphan sequence cleanup. Still needs manual application.
+- `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns and per-restaurant payment/POS settings; still needs manual application.
+- `src/lib/payments/actions.ts` and `src/lib/payments/schemas.ts` — owner-only Server Action and validation; `src/components/settings/payment-settings-form.tsx` — owner controls with read-only env status.
+- `src/lib/auth/roles.ts` — `canViewReports`, `canManageInventory`, and `landingPathForRole` keep financial/inventory surfaces and the kitchen station boundary in one place.
+- `tests/app-url.test.ts` and `tests/public-request.test.ts` — unit coverage for origin/IP rules; `tests/stubs/server-only.ts` — Vitest alias for server-only imports.
+
 ## Updating this map
 
-- Change a diagram when a module, table, or tenant boundary changes in code.
+- Change a diagram when a module, table, or tenant boundary changes in code, and add new files to §6.
 - Add a short note in `progress.md` with the date and what changed.
 - Keep labels short; link to `tech-design.md` and `product-strategy.md` for the full reasoning.

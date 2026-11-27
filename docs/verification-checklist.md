@@ -1,10 +1,10 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test`, `npm run build`) cover code correctness. The items below need a real browser or the live Supabase project.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (22 files, 160 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 
-Apply migrations in this order. Do not run them against a database that has not been backed up.
+Apply migrations in this order. Do not run them against a database that has not been backed up. 0001 and 0002 were applied earlier; migrations 0003–0009 still need manual application by the user in the Supabase SQL editor. No pass applied any of them.
 
 1. `supabase/migrations/0001_init.sql` — already applied.
 2. `supabase/migrations/0002_service_role_grants.sql` — already applied.
@@ -13,15 +13,17 @@ Apply migrations in this order. Do not run them against a database that has not 
 5. `supabase/migrations/0005_staff_invitations.sql` — invite table and owner-only policies.
 6. `supabase/migrations/0006_realtime_publication.sql` — realtime tables.
 7. `supabase/migrations/0007_order_item_modifiers.sql` — persisted modifier selections.
+8. `supabase/migrations/0008_db_invariants_and_rpcs.sql` — `accept_staff_invitation`, `adjust_customer_loyalty`, `update_order_status`, and `record_cash_payment` RPCs; loyalty/payment write guards and audit logging; an immutable UTC reservation overlap exclusion constraint that fails loudly on legacy conflicts; replica identity FULL; guarded 0003 FK validation; membership unique-index guard; orphan sequence cleanup. Required before invite acceptance, loyalty adjustments, order-status changes, or counter payment recording will work.
+9. `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns on orders and per-restaurant payment method / POS mode settings. Required before QR contact fields and owner payment controls persist.
 
-Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind.
+Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four RPCs exist and that 0008/0009 raised no unexpected errors before testing those flows.
 
 ## Browser smoke test
 
 Use a clean browser profile so no stale cookies or IndexedDB data remain.
 
 1. Visit `/` and confirm the landing page renders in EN and FR.
-2. Sign up, confirm the auth callback, and land on `/onboarding`.
+2. Sign up, confirm the emailed link, follow the auth callback, and sign in; the restaurant is created on that first confirmed sign-in and you land on `/dashboard` (`/onboarding` is the fallback). If confirmation is disabled, signup signs in inline.
 3. Create or select a restaurant and confirm the active restaurant appears in the header.
 4. In `/menu`, create a category and item; add a modifier; switch locale and confirm bilingual names.
 5. In `/inventory`, create an item below its low-stock threshold and confirm the badge.
@@ -33,9 +35,16 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 11. In `/reservations`, create, confirm, and seat a reservation; assign a table with enough seats.
 12. In `/reports`, confirm paid totals, tax, payment methods, and top items match the test order.
 13. In `/customers`, create a customer and award loyalty points; confirm the transaction appears.
-14. In `/staff`, invite a manager, copy the link, sign in with that email, and accept. Confirm the role appears and that the last owner cannot be demoted.
+14. In `/staff`, invite a manager, copy the link, sign in with that email, confirm the email, and accept. Confirm the role appears and that the last owner cannot be demoted.
 15. Switch restaurants and confirm no data from the other tenant is visible.
 16. Sign out and confirm IndexedDB outbox/menu snapshots are purged.
+17. Replay a QR order id whose modifier rows are missing and confirm it is refused instead of returning an empty ticket.
+18. Submit the same cash payment id twice and confirm only one payment is recorded; confirm generic status buttons cannot mark an order paid.
+19. Open a disabled module route and its API route and confirm both return 404; try an overlapping reservation on the same active table and confirm it is rejected.
+20. Visit `/r/demo-bistro/t1`, leave one contact field blank, and confirm the QR form blocks submission; submit a complete order and confirm the name/email/phone appear on the staff order card and the kitchen ticket.
+21. Sign in as a server and cashier: confirm they see no revenue, reports, low-stock card, inventory link, or payment-integration controls. Sign in as kitchen: confirm only the kitchen screen is reachable and sign-in lands there.
+22. As an owner, open `/settings`, toggle Interac off and on, confirm the card option is disabled when Stripe is absent, and confirm export mode is disabled when `POS_ADAPTER`/`POS_EXPORT_URL` are absent.
+23. As a manager, confirm `/settings` payment controls are read-only and a direct POST to the action is refused; confirm no Stripe key or export URL is visible anywhere in the page source.
 
 ## Offline / PWA production test
 
@@ -49,7 +58,9 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 
 ## Deployment readiness
 
-- Set `NEXT_PUBLIC_APP_URL` to the production origin before printing QR sheets.
+- Set `NEXT_PUBLIC_APP_URL` to the production origin before deployment: it is required for invite, signup, auth-callback, and QR URLs, and request-derived origins are rejected in production. QR sheets should use that origin.
+- Confirm the edge overwrites client-supplied `X-Real-IP` / `X-Forwarded-For` values; public QR writes fail closed without a trusted IP.
+- Confirm migrations 0003–0009 and `supabase/tests/two_tenant_rls.sql` have been applied before pilot traffic; this pass applied none of them.
 - Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` before multi-instance traffic.
 - Set Stripe/POS env keys only in the deployment environment; never commit them.
 - Upgrade Node to 22+ before deployment and re-run `npm audit`.

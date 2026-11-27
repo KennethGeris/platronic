@@ -30,6 +30,20 @@ supabase/migrations/0002_service_role_grants.sql
 
 The first file creates the enums, tables, indexes, RLS helper functions, and policies. The second grants the service role the PostgreSQL privileges it needs for signup and controlled public flows (RLS bypass alone is not enough). Run both files in order.
 
+The first two are already applied in the current project. Migrations 0003–0009 are prepared but still need **manual application by the user**, in this order:
+
+```
+supabase/migrations/0003_composite_fks.sql
+supabase/migrations/0004_per_tenant_order_numbers.sql
+supabase/migrations/0005_staff_invitations.sql
+supabase/migrations/0006_realtime_publication.sql
+supabase/migrations/0007_order_item_modifiers.sql
+supabase/migrations/0008_db_invariants_and_rpcs.sql
+supabase/migrations/0009_order_contact_and_payment_settings.sql
+```
+
+0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording will not work until 0008 is applied. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. None of these files were applied by the review-hardening or feature passes.
+
 Optionally, run `supabase/seed.sql` to add a demo restaurant with a bilingual menu and tables. The demo is published, so you can visit `/r/demo-bistro/t1` without signing in.
 
 > The Supabase CLI is not installed in the current environment. Once available, `supabase db push` can apply the same files. Until then, paste the SQL into the SQL editor.
@@ -49,11 +63,15 @@ Fill in the values from **Project Settings → API**:
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL | Safe in the browser |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (newer projects) | Safe in the browser; RLS protects data |
 | `SUPABASE_SECRET_KEY` | Secret key (newer projects) | **Server-only. Never expose or commit.** |
-| `NEXT_PUBLIC_APP_URL` | Your app URL | `http://localhost:3000` in development |
+| `NEXT_PUBLIC_APP_URL` | Your canonical app URL | `http://localhost:3000` in development; **required in production** for invite, signup, auth-callback, and QR URLs — request-derived origins are rejected there |
 
 Older Supabase projects use `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead of the publishable key and `SUPABASE_SERVICE_ROLE_KEY` instead of the secret key. Both naming conventions are supported; if both are set, the legacy name wins. The server also accepts CLI-style `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`, but **browser variables must have the `NEXT_PUBLIC_` prefix** — add public aliases to `.env.local` (the app cannot expose a non-prefixed variable to the browser).
 
-On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`. The secret/service-role key is required for local signup too — the signup action creates the user through the Supabase admin API. **A database password (`NEXT_DB_PASSWORD`) is not an API key** and cannot be used here; copy the secret key from Supabase **Project Settings → API** instead. Stripe and Sentry values can stay blank for now.
+On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`. The secret/service-role key is still required for local signup — the user is created through `supabase.auth.signUp`, but the restaurant is created with the server-side admin client after sign-in. **A database password (`NEXT_DB_PASSWORD`) is not an API key** and cannot be used here; copy the secret key from Supabase **Project Settings → API** instead. Stripe and Sentry values can stay blank for now.
+
+In production, a missing or invalid `NEXT_PUBLIC_APP_URL` prevents invite and QR URL generation; the auth callback redirects to `/login?error=config`. Local development may fall back to the request origin, but production never trusts `Host`/`Origin` headers for these URLs.
+
+Optional integration environment variables: `STRIPE_SECRET_KEY` enables the card option in owner payment settings, and `POS_ADAPTER=export` plus `POS_EXPORT_URL` enable per-restaurant export mode. Only configured/unconfigured status is shown in the UI; keys and URLs are never sent to the browser.
 
 Also configure Supabase **Authentication → URL Configuration**: set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to Redirect URLs. Restart the dev server after changing env files.
 
@@ -71,10 +89,11 @@ If Supabase is not configured, the landing page shows a setup checklist instead 
 
 1. Click **Get started**.
 2. Enter a restaurant name, menu slug, owner name, email, and password.
-3. The app creates a confirmed user, the restaurant, and an owner membership, then signs you in.
-4. You land on the dashboard.
+3. The app sends a confirmation email (it no longer auto-confirms) and stores the pending restaurant details on the user.
+4. Confirm the link and sign in. The restaurant and owner membership are created on that first confirmed sign-in; if creation fails, `/onboarding` finishes the flow. If your Supabase project has confirmation disabled, signup signs you in inline.
+5. You land on the dashboard.
 
-Sign out and sign back in to verify the email/password flow.
+Sign out and sign back in to verify the email/password flow. Staff invitations also require a confirmed email before acceptance.
 
 ## 7. Verify tenant isolation (recommended)
 
@@ -107,7 +126,7 @@ Development mode does not register the service worker on purpose.
 
 1. Push the repository to GitHub.
 2. Import the project in Vercel.
-3. Add the same environment variables (Production and Preview).
+3. Add the same environment variables (Production and Preview); `NEXT_PUBLIC_APP_URL` must be the canonical production origin. Ensure the edge overwrites client-supplied IP headers before enabling public QR writes.
 4. Deploy.
 5. In Supabase **Authentication → URL Configuration**, add your Vercel domain and `https://your-domain/auth/callback` as a redirect URL.
 
@@ -118,6 +137,12 @@ Development mode does not register the service worker on purpose.
 | Landing page shows the setup checklist | Env vars missing or dev server not restarted | Fill `.env.local`, restart `npm run dev` |
 | `Invalid API key` | Wrong anon key or URL | Re-copy from Supabase Project Settings → API |
 | Signup says email already exists | User was created in a previous attempt | Use another email or delete the user in Supabase Auth |
+| Signup says to check your email | Email confirmation is enabled (expected) | Confirm the link; the restaurant is created at first sign-in |
+| Invite acceptance says to confirm your email | Invitations require a confirmed address | Confirm the email, then accept the invite |
+| Invite/loyalty/status/cash-payment action reports a missing function | Migration 0008 was not applied | Run `0008_db_invariants_and_rpcs.sql` in the SQL editor |
+| QR order contact fields are missing or payment controls do not save | Migration 0009 was not applied | Run `0009_order_contact_and_payment_settings.sql` in the SQL editor |
+| Card or export mode cannot be enabled | Required server env is absent | Set `STRIPE_SECRET_KEY`, or `POS_ADAPTER=export` with `POS_EXPORT_URL`, then restart |
+| QR order returns 403 | Missing `Origin` or no trusted proxy IP in production | Order from the QR page; configure the edge to overwrite IP headers |
 | Redirected to `/onboarding` after login | User has no active membership | Create a restaurant, or ask an owner to invite you |
 | Data looks empty for a signed-in user | RLS is working and the user is not a member | Check the `memberships` table |
 | Service worker not active | Running in dev, or build not served | Use `npm run build && npm run start` |

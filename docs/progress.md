@@ -8,9 +8,25 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` not started
 
 ## Current phase
 
-**Phase 3 — Orders and tables (weeks 5–8)**
+**Phase 5 — Hardening and pilot (review pass)**
 
-Goal: staff order intake, QR ordering with counter payment, kitchen status flow, and table assignment with offline-tolerant cached reads and queued writes. Phases 1–2 are complete.
+Goal: close the review findings across the existing surfaces without changing product scope. Phases 1–3 are code-complete; Phase 4 flows and this hardening pass are in the working tree.
+
+- [x] Public QR writes require a confirmed same-origin `Origin` and a proxy-trusted IP; reads reject foreign origins and inactive tables
+- [x] Replays check the active table/live token before disclosing an order and verify item/modifier row counts; QR menu reads use the service role
+- [x] Cash payments use UUID idempotency and tender accumulation with a conditional `served → paid`; signup no longer auto-confirms and restaurant creation waits for a confirmed sign-in
+- [x] Invite acceptance and loyalty adjustments use Postgres RPCs; report windows use restaurant timezone; reservations reject inactive tables and overlaps
+- [x] KDS realtime uses a stable tenant-scoped filter; quantity aria-labels are localized; disabled modules return 404 on pages and API routes
+- [x] POS demo mode exports no real data; Stripe statuses and hashed idempotency keys are hardened; server-only boundaries and generated `OrderItemRow.restaurant_id` are in place
+- [x] SQL review fixes: atomic `record_cash_payment` RPC with row lock/idempotency/overpayment rejection, immutable UTC reservation exclusion with fail-loud legacy check, `accepted_by` column for invitation replay, zero-total promotion, append-only tender and loyalty audit grants
+- [x] Public QR checkout collects name, email, and phone for the restaurant; staff order cards and the KDS show the contact details
+- [x] Dashboard is permission-based; reports and inventory are owner/manager only; kitchen staff see only the kitchen station and land there after sign-in
+- [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
+- [x] New tests: `tests/app-url.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
+- [ ] Apply migrations 0003–0009 and run `supabase/tests/two_tenant_rls.sql` manually in the Supabase SQL editor
+- [ ] Complete browser and production/PWA checks in `docs/verification-checklist.md`
+
+### Phase 3 delivered checklist
 
 - [x] Staff order intake with server-calculated prices/taxes from the tenant menu
 - [x] Order status flow with role-aware transitions (kitchen → preparing/ready, server → served, cashier → paid, manager → cancelled)
@@ -80,7 +96,7 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - [x] HttpOnly `active_restaurant` cookie, cleared on sign-in/sign-out, set on restaurant creation
 - [x] Restaurant switcher in the app header, membership-checked server action
 - [x] `/login` page and form
-- [x] `/signup` page and form (creates restaurant + owner membership)
+- [x] `/signup` page and form (restaurant + owner membership are created on first confirmed sign-in after the hardening pass)
 - [x] `/onboarding` page for signed-in users without a membership, or to add another restaurant
 - [x] `/auth/callback` route handler
 - [x] `(app)` layout guard redirecting unauthenticated users
@@ -140,7 +156,10 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - The generated `AGENTS.md` and `node_modules/next/AGENTS.md` note that Next.js 16 differs from older training data. Consult `node_modules/next/dist/docs/` before using unfamiliar APIs.
 - The service worker is not registered in development by design. Test offline behavior with `npm run build && npm run start`.
 - Authenticated pages are intentionally not cached by the service worker; shared tablets must not leak a previous user's data. Staff order writes and menu snapshots live in per-browser Dexie storage and are purged on sign-out.
-- Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which validates the published slug and table token and writes with the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
+- Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which now requires a same-origin write, a proxy-trusted IP (fail-closed in production), a published slug, a live table token, and complete replay rows before using the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
+- Migrations `0003`–`0009` and `supabase/tests/two_tenant_rls.sql` still need manual application by the user in the Supabase SQL editor; `0008` and `0009` are not applied. The RPC-backed invite, loyalty, order-status, and cash-payment flows depend on `0008`; contact fields and owner payment controls depend on `0009`.
+- `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs; the app-origin helper rejects request-derived origins there.
+- Automated checks pass on this working tree (`lint`, `typecheck`, 22 test files / 160 tests, `build`); no Supabase migration was applied, and no browser or production PWA check was completed in this pass.
 
 ## Environment notes
 
@@ -324,3 +343,24 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - Added `tests/outbox.test.ts` (8 tests) and EN/FR `offlineQueue` copy.
 - Verified in an isolated worktree: lint, typecheck, 57 tests, and build all pass. After merging all three agent branches, the main tree passes lint, typecheck, 72 tests, and `npm run build`.
 - Phase 3 is now code-complete. Next: apply migrations 0003/0004, run the RLS script, complete the browser smoke test, then start Phase 4 (staff invitations, KDS, reservations, reports, payments).
+
+### 2026-11-27 — Review hardening pass
+
+- Public QR writes now require a confirmed same-origin `Origin` and a proxy-trusted IP (production fails closed when neither `X-Real-IP` nor a trusted `X-Forwarded-For` hop is available); reads reject only explicitly foreign origins. Replay is answered after an active-table/live-token check, and item/modifier row counts must match before an existing order is returned. Public QR menu reads use the service role.
+- Cash payments carry a client UUID, accumulate completed tender, reject overpayment, and promote `served → paid` only through the audited RPC; generic status buttons can no longer mark an order paid. Stripe maps more statuses and hashes caller idempotency keys; POS demo mode returns an empty export even when handed real orders.
+- Signup uses the normal auth flow without auto-confirming email; pending restaurant details are used on first confirmed sign-in, with `/onboarding` as the fallback. Invite acceptance and loyalty adjustments run in Postgres RPCs; reservation writes reject inactive tables and half-open overlaps; reports start at the restaurant's local midnight; KDS realtime filters by `restaurant_id` without resubscribing on every order change.
+- Module and role gates call `notFound()`, with `src/app/(app)/not-found.tsx` keeping the locked-module UI; the POS API returns 404 for disabled modules. Added server-only boundaries to payment/POS modules, localized the quantity aria-label, passed a sticky tenant id from the server page, and added `restaurant_id` to the generated `OrderItemRow`.
+- Added `src/lib/app-url.ts`, `src/lib/orders/public-request.ts`, `src/lib/orders/integrity.ts`, `src/app/(app)/not-found.tsx`, `supabase/migrations/0008_db_invariants_and_rpcs.sql`, `tests/app-url.test.ts`, `tests/public-request.test.ts`, and `tests/stubs/server-only.ts` (Vitest shim).
+- Migration 0008 adds `accept_staff_invitation`, `adjust_customer_loyalty`, and `update_order_status` RPCs, loyalty/payment write guards, audit logging, a reservation overlap exclusion constraint (skipped with `NOTICE` if legacy overlaps exist), replica identity FULL, guarded 0003 FK validation, a membership unique-index guard, and orphan sequence cleanup. It must be applied manually in the Supabase SQL editor; it is not applied here.
+- `NEXT_PUBLIC_APP_URL` is now required in production for invite/signup/auth-callback/QR URLs; request-derived origins are only a local-development fallback.
+- Verified on this working tree: `npm run lint`, `npm run typecheck`, `npm test -- --run` (22 files, 155 tests), and `npm run build` all pass. No Supabase migration was applied, and no browser or production PWA check was completed in this pass.
+- Next: apply migrations 0003–0008 and run `supabase/tests/two_tenant_rls.sql`, then repeat the browser and production checks in `docs/verification-checklist.md`.
+
+### 2026-11-27 — Guest contact, role boundaries, payment controls
+
+- Migration `0009_order_contact_and_payment_settings.sql` adds `orders.customer_name/customer_email/customer_phone` and per-restaurant `restaurants.payment_methods_enabled` / `pos_mode` with idempotent checks. No existing data is rewritten.
+- The public QR cart is now a form: name, email, and phone are required, validated by `qrOrderSchema` with Canadian-friendly phone formats, stored on the order, and shown on staff order cards and kitchen tickets. No outbound email is sent in the MVP.
+- `0008` was updated after an adversarial SQL review: `record_cash_payment` replaces the read-check-insert race, reservation overlap DDL uses an immutable UTC `tsrange` and fails loudly on legacy conflicts, invitation acceptance can replay per user via `accepted_by`, zero-total orders can be promoted, and append-only grants cover payment INSERT/DELETE and loyalty audit INSERT.
+- Role boundaries: `reports` and `inventory` are owner/manager only, the dashboard hides revenue/stock/recent orders/links by permission, kitchen staff get only the `kitchen` module and are redirected there after sign-in, and `landingPathForRole` centralizes the default route.
+- Settings now has an owner-only payment/POS control card. Cash and Interac can be toggled per restaurant; card can only be enabled when `STRIPE_SECRET_KEY` exists, and export mode only when `POS_ADAPTER=export` and `POS_EXPORT_URL` are set. The existing status panel remains read-only and never shows secret values.
+- Automated checks pass on this tree: `npm run lint`, `npm run typecheck`, `npm test -- --run` (22 files, 160 tests), `npm run build`. An HTTP smoke check of the dev server returned 200 for public routes and 307 sign-in redirects for protected routes. Migrations are still unapplied; browser and production checks are outstanding.
