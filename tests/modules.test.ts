@@ -18,7 +18,12 @@ describe("module registry", () => {
     expect(serverModules).not.toContain("settings");
 
     const kitchenModules = modulesForRole("kitchen").map((module) => module.id);
-    expect(kitchenModules).toEqual(["dashboard", "orders", "inventory"]);
+    expect(kitchenModules).toEqual([
+      "dashboard",
+      "orders",
+      "kitchen",
+      "inventory",
+    ]);
   });
 
   it("gives owners access to every module", () => {
