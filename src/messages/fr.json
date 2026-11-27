@@ -370,5 +370,40 @@
       "four": "Redémarrez le serveur de développement"
     },
     "docs": "Lire le guide de configuration"
+  },
+  "tablesAdmin": {
+    "title": "Tables",
+    "subtitle": "Organisez votre salle et donnez à chaque table son propre lien de menu QR.",
+    "addTable": "Ajouter une table",
+    "label": "Étiquette de la table",
+    "seats": "Places",
+    "statusLabel": "Statut",
+    "status": {
+      "available": "Disponible",
+      "occupied": "Occupée",
+      "reserved": "Réservée",
+      "inactive": "Archivée"
+    },
+    "markStatus": "Marquer comme {status}",
+    "edit": "Modifier",
+    "qrToken": "Jeton QR",
+    "qrLink": "Ouvrir le lien du menu QR",
+    "noQrLink": "Les tables archivées ne figurent pas sur la feuille QR.",
+    "regenerateQr": "Régénérer le jeton QR",
+    "saved": "Enregistré",
+    "readOnly": "Vous avez un accès en lecture seule aux tables.",
+    "empty": "Aucune table. Ajoutez-en une pour commencer.",
+    "loadError": "Impossible de charger les tables. Vérifiez votre connexion et réessayez.",
+    "qrSheetTitle": "Codes QR à imprimer",
+    "qrSheetHint": "Un code par table active chez {restaurant}. Découpez-les et placez-les à portée des clients.",
+    "printSheet": "Imprimer les codes QR",
+    "noQrTables": "Aucune table active à imprimer. Ajoutez ou restaurez une table.",
+    "qrFor": "Code QR de la table {table}",
+    "errors": {
+      "invalidInput": "Vérifiez l'étiquette et le nombre de places, puis réessayez.",
+      "forbidden": "Vous n'avez pas la permission de gérer les tables.",
+      "invalidTable": "Choisissez une table de ce restaurant.",
+      "generic": "Impossible d'enregistrer la table. Veuillez réessayer."
+    }
   }
 }

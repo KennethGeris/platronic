@@ -370,5 +370,40 @@
       "four": "Restart the dev server"
     },
     "docs": "Read the setup guide"
+  },
+  "tablesAdmin": {
+    "title": "Tables",
+    "subtitle": "Keep your dining room organized and give every table its own QR menu link.",
+    "addTable": "Add table",
+    "label": "Table label",
+    "seats": "Seats",
+    "statusLabel": "Status",
+    "status": {
+      "available": "Available",
+      "occupied": "Occupied",
+      "reserved": "Reserved",
+      "inactive": "Archived"
+    },
+    "markStatus": "Mark as {status}",
+    "edit": "Edit",
+    "qrToken": "QR token",
+    "qrLink": "Open QR menu link",
+    "noQrLink": "Archived tables are not included in the QR sheet.",
+    "regenerateQr": "Regenerate QR token",
+    "saved": "Saved",
+    "readOnly": "You have read-only access to tables.",
+    "empty": "No tables yet. Add one to start your dining room layout.",
+    "loadError": "Could not load tables. Check your connection and try again.",
+    "qrSheetTitle": "Printable QR codes",
+    "qrSheetHint": "One code per active table at {restaurant}. Cut them out and place them where guests can scan.",
+    "printSheet": "Print QR codes",
+    "noQrTables": "No active tables to print. Add or restore a table first.",
+    "qrFor": "QR code for table {table}",
+    "errors": {
+      "invalidInput": "Check the label and seat count, then try again.",
+      "forbidden": "You don't have permission to manage tables.",
+      "invalidTable": "Choose a table from this restaurant.",
+      "generic": "Could not save the table. Please try again."
+    }
   }
 }
