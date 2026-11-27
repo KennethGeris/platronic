@@ -525,5 +525,27 @@
     "noTopItems": "Aucun article payé pendant cette période.",
     "noLowStock": "Tous les articles d'inventaire sont au-dessus du seuil de stock faible.",
     "loadError": "Impossible de charger le rapport. Vérifiez votre connexion et réessayez."
+  },
+  "paymentsUi": {
+    "title": "Paiements et TPV",
+    "subtitle": "État des adaptateurs de paiement côté serveur et de l'adaptateur TPV pilote. Les valeurs proviennent uniquement de l'environnement serveur.",
+    "providersTitle": "Fournisseurs de paiement",
+    "providers": {
+      "cash": "Espèces (comptoir)",
+      "interac": "Interac (comptoir)",
+      "stripe": "Stripe (passerelle de carte)"
+    },
+    "counter": "Paiement au comptoir",
+    "gateway": "Passerelle",
+    "configured": "Configuré",
+    "notConfigured": "Non configuré",
+    "posTitle": "Adaptateur TPV",
+    "posMode": "Mode",
+    "posModeDemo": "Démo (aucune action)",
+    "posModeExport": "Export JSON/CSV",
+    "exportDestination": "Destination d'export pilote",
+    "exportDestinationConfigured": "Configurée",
+    "exportDestinationMissing": "Non définie",
+    "counterOnlyHint": "Les clients paient toujours au comptoir. Le paiement par carte en ligne n'est pas activé dans le panier invité."
   }
 }
