@@ -417,5 +417,78 @@
       "invalidTable": "Choose a table from this restaurant.",
       "generic": "Could not save the table. Please try again."
     }
+  },
+  "reservationsAdmin": {
+    "title": "Reservations",
+    "subtitle": "Plan upcoming bookings, assign tables, and keep guests' details in one place.",
+    "addReservation": "Add reservation",
+    "customerName": "Guest name",
+    "customerPhone": "Phone",
+    "partySize": "Party size",
+    "dateTime": "Date and time",
+    "duration": "Duration",
+    "minutes": "min",
+    "table": "Table",
+    "noTable": "No table assigned",
+    "tableOption": "Table {table} ({seats} seats)",
+    "status": {
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "seated": "Seated",
+      "cancelled": "Cancelled",
+      "no_show": "No show"
+    },
+    "notes": "Notes",
+    "edit": "Edit reservation",
+    "markStatus": "Mark as {status}",
+    "delete": "Delete",
+    "confirmDelete": "Permanently delete this completed reservation?",
+    "saved": "Reservation saved",
+    "readOnly": "You have read-only access to reservations.",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "emptyUpcoming": "No upcoming reservations yet.",
+    "emptyPast": "No past reservations yet.",
+    "loadError": "Could not load reservations. Check your connection and try again.",
+    "errors": {
+      "invalidInput": "Check the guest name, date, and party size, then try again.",
+      "invalidDate": "Choose a valid date and time for this restaurant.",
+      "forbidden": "You don't have permission to manage reservations.",
+      "invalidTable": "Choose a table from this restaurant.",
+      "tableTooSmall": "The selected table does not have enough seats for this party.",
+      "invalidReservation": "This reservation is no longer available.",
+      "invalidStatus": "Choose a valid reservation status.",
+      "unsafeDelete": "Cancel or mark this reservation as a no show before deleting it.",
+      "generic": "Could not save the reservation. Please try again."
+    }
+  },
+  "reportsUi": {
+    "title": "Reports",
+    "subtitle": "A quick view of paid sales and low stock for this restaurant.",
+    "rangeLabel": "Report date range",
+    "ranges": {
+      "today": "Today",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    },
+    "period": "Period",
+    "paidOrders": "Paid orders",
+    "grossSales": "Gross sales",
+    "taxCollected": "Tax collected",
+    "salesByMethod": "Sales by payment method",
+    "topItems": "Top menu items",
+    "lowStock": "Low stock",
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "interac": "Interac",
+      "other": "Other"
+    },
+    "items": "{count, plural, one {# item} other {# items}}",
+    "atOrBelow": "{quantity} {unit} or less (threshold: {threshold})",
+    "noSales": "No completed payments in this period.",
+    "noTopItems": "No paid items in this period.",
+    "noLowStock": "All inventory items are above their low-stock threshold.",
+    "loadError": "Could not load the report. Check your connection and try again."
   }
 }

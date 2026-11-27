@@ -417,5 +417,78 @@
       "invalidTable": "Choisissez une table de ce restaurant.",
       "generic": "Impossible d'enregistrer la table. Veuillez réessayer."
     }
+  },
+  "reservationsAdmin": {
+    "title": "Réservations",
+    "subtitle": "Planifiez les réservations à venir, assignez les tables et gardez les renseignements des clients au même endroit.",
+    "addReservation": "Ajouter une réservation",
+    "customerName": "Nom du client",
+    "customerPhone": "Téléphone",
+    "partySize": "Nombre de personnes",
+    "dateTime": "Date et heure",
+    "duration": "Durée",
+    "minutes": "min",
+    "table": "Table",
+    "noTable": "Aucune table assignée",
+    "tableOption": "Table {table} ({seats} places)",
+    "status": {
+      "pending": "En attente",
+      "confirmed": "Confirmée",
+      "seated": "Assise",
+      "cancelled": "Annulée",
+      "no_show": "Absente"
+    },
+    "notes": "Notes",
+    "edit": "Modifier la réservation",
+    "markStatus": "Marquer comme {status}",
+    "delete": "Supprimer",
+    "confirmDelete": "Supprimer définitivement cette réservation terminée?",
+    "saved": "Réservation enregistrée",
+    "readOnly": "Vous avez un accès en lecture seule aux réservations.",
+    "upcoming": "À venir",
+    "past": "Passées",
+    "emptyUpcoming": "Aucune réservation à venir.",
+    "emptyPast": "Aucune réservation passée.",
+    "loadError": "Impossible de charger les réservations. Vérifiez votre connexion et réessayez.",
+    "errors": {
+      "invalidInput": "Vérifiez le nom du client, la date et le nombre de personnes, puis réessayez.",
+      "invalidDate": "Choisissez une date et une heure valides pour ce restaurant.",
+      "forbidden": "Vous n'avez pas la permission de gérer les réservations.",
+      "invalidTable": "Choisissez une table de ce restaurant.",
+      "tableTooSmall": "La table choisie n'a pas assez de places pour ce groupe.",
+      "invalidReservation": "Cette réservation n'est plus disponible.",
+      "invalidStatus": "Choisissez un statut de réservation valide.",
+      "unsafeDelete": "Annulez cette réservation ou marquez-la comme absente avant de la supprimer.",
+      "generic": "Impossible d'enregistrer la réservation. Veuillez réessayer."
+    }
+  },
+  "reportsUi": {
+    "title": "Rapports",
+    "subtitle": "Un aperçu des ventes payées et des stocks faibles pour ce restaurant.",
+    "rangeLabel": "Période du rapport",
+    "ranges": {
+      "today": "Aujourd'hui",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours"
+    },
+    "period": "Période",
+    "paidOrders": "Commandes payées",
+    "grossSales": "Ventes brutes",
+    "taxCollected": "Taxes perçues",
+    "salesByMethod": "Ventes par mode de paiement",
+    "topItems": "Articles de menu les plus vendus",
+    "lowStock": "Stock faible",
+    "methods": {
+      "cash": "Espèces",
+      "card": "Carte",
+      "interac": "Interac",
+      "other": "Autre"
+    },
+    "items": "{count, plural, one {# article} other {# articles}}",
+    "atOrBelow": "{quantity} {unit} ou moins (seuil : {threshold})",
+    "noSales": "Aucun paiement terminé pendant cette période.",
+    "noTopItems": "Aucun article payé pendant cette période.",
+    "noLowStock": "Tous les articles d'inventaire sont au-dessus du seuil de stock faible.",
+    "loadError": "Impossible de charger le rapport. Vérifiez votre connexion et réessayez."
   }
 }

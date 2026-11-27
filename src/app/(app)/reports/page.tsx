@@ -1,6 +1,38 @@
-import { BarChart3 } from "lucide-react";
-import { ModulePlaceholder } from "@/components/module-placeholder";
+import { getLocale, getTranslations } from "next-intl/server";
+import { ReportsDashboard } from "@/components/reports/reports-dashboard";
+import { Alert } from "@/components/ui/alert";
+import { ModuleLocked } from "@/components/module-locked";
+import { requireSession } from "@/lib/auth/dal";
+import { canAccessModule } from "@/lib/modules/access";
+import { aggregateReport } from "@/lib/reports/aggregate";
+import { loadReportData } from "@/lib/reports/repository";
+import { parseReportRange, reportWindow } from "@/lib/reports/schemas";
 
-export default function ReportsPage() {
-  return <ModulePlaceholder module="reports" icon={BarChart3} />;
+type PageProps = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+export default async function ReportsPage({ searchParams }: PageProps) {
+  const session = await requireSession();
+
+  if (!canAccessModule(session.role, "reports")) {
+    return <ModuleLocked />;
+  }
+
+  const t = await getTranslations("reportsUi");
+  const locale = await getLocale();
+  const params = await searchParams;
+  const requested = Array.isArray(params.range) ? params.range[0] : params.range;
+  const range = parseReportRange(requested);
+  const window = reportWindow(range, new Date());
+
+  let summary;
+  try {
+    const source = await loadReportData(session.restaurant.id, window);
+    summary = aggregateReport(source, window);
+  } catch {
+    return <Alert variant="danger">{t("loadError")}</Alert>;
+  }
+
+  return <ReportsDashboard summary={summary} range={range} locale={locale} />;
 }
