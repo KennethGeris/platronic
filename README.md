@@ -2,7 +2,7 @@
 
 Restaurant management for local communities — a multi-restaurant, cloud-hosted web app for orders, menus, tables, reservations, staff, loyalty, and reporting. Designed for the tablets and phones a restaurant already owns, with bilingual English/French UI and offline-tolerant order taking.
 
-> **Status:** Foundation in progress (Phase 1). See [`docs/progress.md`](docs/progress.md) for the live checklist and [`docs/tech-design.md`](docs/tech-design.md) for architecture decisions.
+> **Status:** Phase 5 — hardening and pilot prep. Phases 1–4 are committed; SQL verification, browser/PWA checks, and production config remain. See [`docs/progress.md`](docs/progress.md) for the live checklist and [`docs/tech-design.md`](docs/tech-design.md) for architecture decisions.
 
 ## Stack
 

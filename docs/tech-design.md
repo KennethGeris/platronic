@@ -14,10 +14,10 @@ Platoric is a multi-tenant SaaS for restaurants. Each restaurant is an isolated 
 - Staff can take dine-in and takeout orders and move them through a kitchen workflow.
 - Customers can scan a table QR code, browse the menu, and place an order (no online payment in the MVP).
 - Menus, basic inventory, tables, and reservations are manageable without spreadsheets.
-- Owners can invite staff with simple roles and PIN sign-in on shared tablets.
-- Basic loyalty (points/visits), cash/Stripe payment recording, and daily reporting.
-- Offline-tolerant: cache reads and queue critical writes when the connection drops.
-- Simple enough for non-technical staff, with a short training guide.
+- Owners can invite staff with simple roles; PIN quick sign-in on shared tablets is deferred.
+- Basic loyalty points, counter cash/Interac recording, and daily reporting; the Stripe adapter exists but card checkout is deferred.
+- Offline-tolerant: cache reads and queue order creation when the connection drops; other queued mutations are deferred.
+- Simple enough for non-technical staff; a short training guide is still to be written.
 
 ### Non-goals for the MVP
 
@@ -109,19 +109,19 @@ Request → tenant resolver → tenant context (restaurantId, userId, role)
 - Repository functions require a tenant argument, so forgetting it is a type error.
 - RLS is the backstop for direct PostgREST calls, future mobile clients, and application mistakes.
 
-**Selling layer.** Plans and entitlements are modelled per restaurant, not hardcoded: `restaurant_subscriptions` (plan, status, trial dates, Stripe IDs), an entitlements module (`can(restaurantId, "multi_location")`, seat/usage quotas), and a lifecycle of trial → active → past_due → suspended (read-only) → cancelled (export window, then cascade delete). Stripe handles CAD billing and GST/QST via Stripe Tax; webhooks update the subscription row.
+**Selling layer (planned, not built in the current tree).** Plans and entitlements are modelled per restaurant, not hardcoded: `restaurant_subscriptions` (plan, status, trial dates, Stripe IDs), an entitlements module (`can(restaurantId, "multi_location")`, seat/usage quotas), and a lifecycle of trial → active → past_due → suspended (read-only) → cancelled (export window, then cascade delete). Stripe would handle CAD billing and GST/QST via Stripe Tax; webhooks would update the subscription row. The static module registry is role gating only, not billing enforcement.
 
 **Routing.** The MVP uses one app domain with the active restaurant stored in an `HttpOnly` cookie validated against `memberships`; public menus use `/r/[slug]/[table]`. Custom domains (`menu.chezmarie.ca`) come later via a `domains` table and the host's domain API.
 
 **Tenant switching implemented 2026-11-27.** The resolver validates an `HttpOnly` cookie against live memberships in `src/lib/auth/tenant.ts`; the header switcher sets it through a membership-checked server action, and `/onboarding` adds another restaurant. RLS remains the enforcement backstop.
 
-**Follow-ups before onboarding multiple paying restaurants:**
+**Remaining before onboarding multiple paying restaurants:**
 
-- Staff invitations that create `memberships` rows.
-- Two-tenant RLS isolation test.
-- Per-tenant order numbers (the current `order_number` identity is global).
-- Composite foreign keys `(restaurant_id, ...)` so cross-tenant references are impossible.
-- Per-tenant export/deletion for PIPEDA requests.
+- Confirm the 0003 composite FKs and run the two-tenant RLS isolation test.
+- Build the subscription/entitlement selling layer above; the static module registry is not billing enforcement.
+- Build per-tenant export/deletion for PIPEDA requests.
+
+Staff invitations and per-restaurant order numbers are already implemented; composite FKs are prepared in 0003 and need final confirmation.
 
 ## 3. Multi-tenancy and security
 
@@ -156,7 +156,7 @@ This is intentionally the simplest version: all current modules are enabled by d
 
 ### Shared tablets
 
-Staff sign in with email/password once, then use a short PIN for quick re-entry on a shared device (Phase 4). PINs are hashed (never stored in plain text), scoped to a restaurant membership, and rate-limited. The full session is still a Supabase session; the PIN is a convenience unlock, not a replacement for authentication.
+Staff sign in with email/password on shared devices. A short PIN quick-unlock is designed for Phase 4 but is not built: there is no PIN UI, hashing action, RPC, or PIN-specific rate limit. The nullable `memberships.pin_hash` column remains reserved for that future convenience unlock; it would be a session shortcut, never a replacement for authentication.
 
 ### Public QR access
 
@@ -172,7 +172,7 @@ Owners control per-restaurant integrations in `/settings`: accepted counter meth
 
 ### Audit trail
 
-`audit_logs` records sensitive mutations (payments, order status changes, staff/role changes, settings) with actor, entity, and metadata. The RPCs in migration 0008 write the order-status and loyalty audit rows in the same transaction as the change; direct writes to audit rows and to protected balance/status columns are revoked.
+`audit_logs` records order-status transitions from migration 0008 with actor, entity, and metadata; loyalty changes are recorded in `loyalty_transactions`. Tender-specific, staff/role, and settings audit events are still to be wired. Direct writes to audit rows and to protected balance/status columns are revoked.
 
 ## 4. Data model
 
@@ -224,7 +224,7 @@ The state machine and its role matrix are implemented twice: `src/lib/orders/per
 1. `/signup` collects restaurant name, slug, owner name, email, password. `signUpAction` calls `supabase.auth.signUp` with the pending restaurant details in `user_metadata`; it does **not** auto-confirm the address.
 2. If the project requires confirmation, the form shows a "check your email" state and the restaurant is created on the first confirmed sign-in. If confirmation is disabled, Supabase returns a session and onboarding continues inline.
 3. `/login` uses email/password; `signInAction` creates the restaurant, profile, and owner membership from the pending metadata with the service-role client, clears those pending values, and sets the active-restaurant cookie. `/onboarding` is the fallback if creation fails.
-4. `(app)/layout.tsx` calls `requireMembership()`; users without a membership are sent to `/onboarding`.
+4. `(app)/layout.tsx` calls `requireSession()`; users without an active membership are sent to `/onboarding`.
 5. `/onboarding` lets a signed-in user create a restaurant (owner).
 6. `/auth/callback` supports email confirmation and future OAuth providers. It uses the canonical origin from `src/lib/app-url.ts`; in production `NEXT_PUBLIC_APP_URL` is required and the request origin is never trusted.
 7. Staff invitation acceptance also requires a confirmed email and runs through the `accept_staff_invitation` RPC.
@@ -243,7 +243,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 
 ### Write queue (outbox)
 
-- Critical mutations (create order, add item, update status, create reservation) are written to a Dexie `outbox` table with:
+- Currently queued in Dexie: create order (staff and QR). Add item, update status, and create reservation are future outbox operations; each needs an idempotent server replay path first. Queued operations carry:
   - client-generated UUID,
   - operation type,
   - payload,
@@ -262,7 +262,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 ### Conflict policy
 
 - Orders are append-mostly; the server is authoritative for status transitions.
-- If a queued status update conflicts with a newer server status, the server wins and the client shows a notice.
+- If a future queued status update conflicts with a newer server status, the server wins and the client shows a notice.
 - Inventory decrements are applied server-side in a transaction, not from stale client values.
 
 ## 7. Internationalization
@@ -280,22 +280,22 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 - **Stripe:** PaymentIntents or Terminal depending on hardware; Interac debit is supported in Canada.
 - **Adapter interface:** `createPayment`, `refund`, `getStatus`, so a local gateway can be added without rewriting order code.
 - No card data touches our database or logs.
-- Receipts: browser print CSS for low-cost printers; ESC/POS bridge later if needed.
+- Receipts: QR-sheet printing is implemented; browser print CSS for order/payment receipts is planned, with an ESC/POS bridge later if needed.
 
 ## 9. Performance and low-cost hardware
 
 - Server-rendered pages with small client bundles; icons via `lucide-react`.
 - Touch targets at least 44px; high-contrast palette; large primary actions.
 - Avoid heavy chart libraries in the MVP; use simple tables and summary cards.
-- Test on a mid-range Android tablet and a 5-year-old laptop as reference devices.
+- Reference-device testing on a mid-range Android tablet and a 5-year-old laptop is part of the manual checklist; it is not completed.
 - PWA install prompt and standalone display for tablets.
 
 ## 10. Testing and observability
 
-- **Unit:** Vitest for money formatting, role/permission helpers, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 22 test files / 160 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
-- **E2E (Phase 3+):** Playwright for signup → menu → order → payment and QR ordering. Not completed in this pass.
+- **Unit:** Vitest for money formatting, role/permission helpers, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 25 test files / 170 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
+- **E2E (Phase 3+):** Playwright for signup → menu → order → payment and QR ordering is planned; no config or tests exist yet.
 - **CI:** GitHub Actions running lint, typecheck, unit tests, and build. All four pass on this working tree (`npm test -- --run`).
-- **Errors:** Sentry (Phase 5).
+- **Errors:** Sentry is planned for Phase 5; no SDK is integrated.
 - **Database:** RLS tests with two tenants to prove isolation via `supabase/tests/two_tenant_rls.sql`; still a manual step, not run in this pass.
 
 ## 11. Deployment and environments
@@ -308,7 +308,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 
 - Secrets live in Vercel/Supabase environment settings, never in git.
 - `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs; `src/lib/app-url.ts` rejects request-derived origins there. The edge must overwrite client-supplied IP headers before QR writes will be accepted.
-- Migrations are versioned SQL files in `supabase/migrations/`; 0003–0009 and the two-tenant RLS script still need manual application.
+- Migrations are versioned SQL files in `supabase/migrations/`; most 0003–0009 objects are present in the current project, but confirm the 0003 composite FKs and 0006 realtime publication, then run the two-tenant RLS script before pilot.
 - Backups: Supabase daily backups on paid plans; document a restore drill.
 
 ## 12. Decision log
@@ -332,11 +332,11 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 15 | Buy/partner for payments, SMS, delivery, and AI phone; never own logistics or telecom | Accepted |
 | 16 | Static module registry with role gating now; per-tenant module switches later | Accepted — keep the first version simple |
 | 17 | Public QR writes go through a service-role Route Handler with published-slug/token checks and idempotent client UUIDs; no anonymous INSERT policy | Accepted — Upstash shared limiter supported, in-memory fallback only for single-instance use |
-| 18 | Composite FKs including `restaurant_id` and per-restaurant order counters | Accepted — migrations prepared, manual application required |
+| 18 | Composite FKs including `restaurant_id` and per-restaurant order counters | Accepted — objects present in the current project; confirm 0003 constraints before pilot |
 | 19 | Canonical app-origin helper; `NEXT_PUBLIC_APP_URL` required in production for token-bearing URLs | Accepted — request-derived origins are a local-development fallback |
 | 20 | Disabled or forbidden modules return 404; module gating is defense-in-depth, not the authorization boundary | Accepted — Server Actions, RLS, and RPCs are authoritative |
-| 21 | Trusted Postgres RPCs with trigger guards and audit rows for invite acceptance, loyalty, and order status; payments append-only | Accepted — migration 0008 prepared, manual application required |
-| 22 | Reservation overlap exclusion constraint using an immutable UTC expression; fail the migration on legacy conflicts; stable tenant-scoped KDS realtime filter | Accepted — application overlap checks apply until the constraint is in place |
+| 21 | Trusted Postgres RPCs with trigger guards and audit rows for invite acceptance, loyalty, and order status; payments append-only | Accepted — 0008 objects present in the current project; verify flows during pilot checks |
+| 22 | Reservation overlap exclusion constraint using an immutable UTC expression; fail the migration on legacy conflicts; stable tenant-scoped KDS realtime filter | Accepted — 0008 applied manually; verify the constraint and KDS feed during pilot checks |
 | 23 | Public QR orders collect name, email, and phone and show them to staff/KDS; no outbound email in MVP | Accepted — restaurants need contact details to follow up |
 | 24 | Reports and inventory owner/manager only; kitchen staff get a single-screen module set and sign-in redirect | Accepted — staff must not see financial reports or adjust inventory |
 | 25 | Owner-only per-restaurant payment method/POS controls; Stripe keys and export URL stay in server env and are shown only as status | Accepted — integrations must be manageable without exposing secrets |
@@ -372,11 +372,11 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 1. Foundation | 1–2 | Repo, config, i18n, Supabase clients, schema + RLS, auth, onboarding, app shell, PWA shell, docs |
 | 2. Menu, inventory, settings | 3–4 | Menu/category/modifier CRUD, bilingual content, stock counts, low-stock alerts, public QR menu, restaurant settings |
 | 3. Orders, tables, reservations, offline | 5–7 | Staff and QR ordering, kitchen display (Realtime), table assignment, reservations, Dexie outbox + sync, offline testing |
-| 4. Payments, loyalty, staff, reports | 8–10 | Cash/Stripe payments, loyalty points, roles + PIN login, daily sales/top items/low stock reports |
-| 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot |
+| 4. Payments, loyalty, staff, reports | 8–10 | Cash/Interac counter payments, Stripe adapter, loyalty points, roles + invitations, daily sales/top items/low stock reports; PIN login deferred |
+| 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot — browser/pilot checks still outstanding |
 | 6. Floor plan & table service (post-MVP) | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
 
-As of 2026-11-27, Phases 1–3 are code-complete: staff order intake, anonymous QR ordering, table management with printable QR sheets, and the Dexie outbox are shipped. Phase 4 flows (payments, loyalty, invitations, reservations, reports, KDS), a review-hardening pass, and the guest-contact/role/payment-control additions are in the working tree, but reservations, the kitchen display, and the new settings/QR forms still need browser verification. Migrations 0003–0009 and the two-tenant RLS script require manual application; lint, typecheck, 22 test files / 160 tests, and build pass on this tree.
+As of 2026-11-27, Phases 1–4 and this hardening pass are committed on `master`: staff order intake, anonymous QR ordering, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, and the Dexie create-order outbox. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Most migrations 0003–0009 are present in the current project; confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 25 test files / 170 tests, and build pass on this tree.
 
 Phase scope follows the tiers in `product-strategy.md`: the 12-week plan is the narrow wedge (orders, QR, menu, tables, KDS, offline, EN/FR, CAD). Delivery, AI phone, gift cards, SMS marketing, and a website builder are add-ons or partners, not MVP deliverables.
 

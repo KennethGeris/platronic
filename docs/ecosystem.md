@@ -243,8 +243,8 @@ flowchart LR
 - `src/lib/orders/public-request.ts` — same-origin and trusted-IP header helpers for the anonymous QR surface.
 - `src/lib/orders/integrity.ts` — item/modifier row-count check before a replayed order id is accepted.
 - `src/app/(app)/not-found.tsx` — keeps the locked-module UI when a page gate returns 404; API routes return a JSON 404.
-- `supabase/migrations/0008_db_invariants_and_rpcs.sql` — invite/loyalty/status/cash-tender RPCs, write guards, audit logging, immutable UTC reservation overlap constraint, replica identity FULL, guarded FK validation, membership index guard, and orphan sequence cleanup. Still needs manual application.
-- `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns and per-restaurant payment/POS settings; still needs manual application.
+- `supabase/migrations/0008_db_invariants_and_rpcs.sql` — invite/loyalty/status/cash-tender RPCs, write guards, audit logging, immutable UTC reservation overlap constraint, replica identity FULL, guarded FK validation, membership index guard, and orphan sequence cleanup. Present in the current project; verify during pilot checks.
+- `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns and per-restaurant payment/POS settings; present in the current project.
 - `src/lib/payments/actions.ts` and `src/lib/payments/schemas.ts` — owner-only Server Action and validation; `src/components/settings/payment-settings-form.tsx` — owner controls with read-only env status.
 - `src/lib/auth/roles.ts` — `canViewReports`, `canManageInventory`, and `landingPathForRole` keep financial/inventory surfaces and the kitchen station boundary in one place.
 - `tests/app-url.test.ts` and `tests/public-request.test.ts` — unit coverage for origin/IP rules; `tests/stubs/server-only.ts` — Vitest alias for server-only imports.

@@ -1,10 +1,10 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (22 files, 160 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (25 files, 170 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 
-Apply migrations in this order. Do not run them against a database that has not been backed up. 0001 and 0002 were applied earlier; migrations 0003–0009 still need manual application by the user in the Supabase SQL editor. No pass applied any of them.
+Apply migrations in this order. Do not run them against a database that has not been backed up. 0001 and 0002 were applied earlier; read-only probes show the 0004, 0005, 0007, 0008, and 0009 objects are present in the current project. Confirm the 0003 constraints and 0006 publication below; no pass in this repo applied migrations.
 
 1. `supabase/migrations/0001_init.sql` — already applied.
 2. `supabase/migrations/0002_service_role_grants.sql` — already applied.
@@ -61,7 +61,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 
 - Set `NEXT_PUBLIC_APP_URL` to the production origin before deployment: it is required for invite, signup, auth-callback, and QR URLs, and request-derived origins are rejected in production. QR sheets should use that origin.
 - Confirm the edge overwrites client-supplied `X-Real-IP` / `X-Forwarded-For` values; public QR writes fail closed without a trusted IP.
-- Confirm migrations 0003–0009 and `supabase/tests/two_tenant_rls.sql` have been applied before pilot traffic; this pass applied none of them.
+- Confirm the 0003 composite FKs, 0006 realtime publication, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0009 objects are present but were applied manually outside this repo.
 - Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` before multi-instance traffic.
 - Set Stripe/POS env keys only in the deployment environment; never commit them.
 - Upgrade Node to 22+ before deployment and re-run `npm audit`.

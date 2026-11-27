@@ -50,7 +50,7 @@
     "featureOrders": "Prenez des commandes au comptoir ou par QR, suivez-les de la cuisine au comptoir.",
     "featureMenu": "Gardez les menus et les stocks synchronisés.",
     "featureTables": "Gérez les tables, les réservations et les clients sans cahier papier.",
-    "featureStaff": "Des rôles simples et une connexion par NIP pour les tablettes partagées.",
+    "featureStaff": "Des rôles simples pour les tablettes partagées.",
     "featureOffline": "Continuez à prendre des commandes quand la connexion tombe, puis synchronisez automatiquement.",
     "featureReports": "Consultez les ventes du jour, les articles populaires et les stocks faibles en un coup d'œil.",
     "trustLine": "Hébergé dans le nuage, multi-restaurant, et à tarification simple."
@@ -173,7 +173,7 @@
     },
     "staff": {
       "title": "Personnel",
-      "description": "Invitez des membres, attribuez des rôles et activez la connexion par NIP sur les tablettes partagées.",
+      "description": "Invitez des membres et attribuez des rôles sur les tablettes partagées.",
       "phase": "Phase 4"
     },
     "reports": {

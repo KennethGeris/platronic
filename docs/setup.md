@@ -30,7 +30,7 @@ supabase/migrations/0002_service_role_grants.sql
 
 The first file creates the enums, tables, indexes, RLS helper functions, and policies. The second grants the service role the PostgreSQL privileges it needs for signup and controlled public flows (RLS bypass alone is not enough). Run both files in order.
 
-The first two are already applied in the current project. Migrations 0003–0009 are prepared but still need **manual application by the user**, in this order:
+The first two are already applied in the current project. Read-only probes show the 0004, 0005, 0007, 0008, and 0009 objects are present. Confirm 0003 and 0006 below; when starting a fresh project, apply all files in this order:
 
 ```
 supabase/migrations/0003_composite_fks.sql
@@ -42,7 +42,7 @@ supabase/migrations/0008_db_invariants_and_rpcs.sql
 supabase/migrations/0009_order_contact_and_payment_settings.sql
 ```
 
-0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording will not work until 0008 is applied. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. None of these files were applied by the review-hardening or feature passes.
+0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
 
 Optionally, run `supabase/seed.sql` to add a demo restaurant with a bilingual menu and tables. The demo is published, so you can visit `/r/demo-bistro/t1` without signing in.
 

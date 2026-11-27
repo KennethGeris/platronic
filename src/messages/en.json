@@ -50,7 +50,7 @@
     "featureOrders": "Take staff and QR orders, track them from kitchen to counter.",
     "featureMenu": "Keep menus and stock counts in sync.",
     "featureTables": "Manage tables, reservations, and walk-ins without a paper book.",
-    "featureStaff": "Simple roles and PIN sign-in for shared tablets.",
+    "featureStaff": "Simple roles for shared tablets.",
     "featureOffline": "Keep taking orders when the connection drops, then sync automatically.",
     "featureReports": "See daily sales, top items, and low stock at a glance.",
     "trustLine": "Cloud-hosted, multi-restaurant, and simply priced."
@@ -173,7 +173,7 @@
     },
     "staff": {
       "title": "Staff",
-      "description": "Invite team members, assign roles, and enable quick PIN sign-in on shared tablets.",
+      "description": "Invite team members and assign roles for shared tablets.",
       "phase": "Phase 4"
     },
     "reports": {

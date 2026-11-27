@@ -10,7 +10,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` not started
 
 **Phase 5 — Hardening and pilot (review pass)**
 
-Goal: close the review findings across the existing surfaces without changing product scope. Phases 1–3 are code-complete; Phase 4 flows and this hardening pass are in the working tree.
+Goal: close the review findings across the existing surfaces without changing product scope. Phases 1–4 and this hardening pass are committed on `master`.
 
 - [x] Public QR writes require a confirmed same-origin `Origin` and a proxy-trusted IP; reads reject foreign origins and inactive tables
 - [x] Replays check the active table/live token before disclosing an order and verify item/modifier row counts; QR menu reads use the service role
@@ -26,7 +26,8 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
 - [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding or email-rate-limit failures and land back on the invitation
 - [x] New tests: `tests/app-url.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
-- [ ] Apply migrations 0003–0009 and run `supabase/tests/two_tenant_rls.sql` manually in the Supabase SQL editor
+- [x] Manual Supabase updates now include 0004/0005/0007/0008/0009 objects, confirmed by read-only probes
+- [ ] Confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
 - [ ] Complete browser and production/PWA checks in `docs/verification-checklist.md`
 
 ### Phase 3 delivered checklist
@@ -63,7 +64,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] `src/i18n/actions.ts` — `setLocale` server action
 - [x] `src/messages/en.json`
 - [x] `src/messages/fr.json`
-- [x] Locale switcher component in the app shell
+- [x] Locale switcher on `/profile` for signed-in users and on public/auth pages; the authenticated app shell links to `/profile`
 - [x] Verify server + client components both translate (landing, auth, app shell, QR menu, offline)
 
 ### App shell and PWA
@@ -76,7 +77,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] `src/app/manifest.ts` with icons
 - [x] PWA icons (192, 512, maskable) and favicon
 - [x] App shell layout: sidebar on desktop, bottom nav on mobile
-- [x] Locale switcher and user menu in the shell
+- [x] Profile link and user menu in the shell; locale switcher on `/profile` and public pages
 - [x] Static module registry with role-based nav and server-side page gating
 
 ### Supabase and data
@@ -393,3 +394,11 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Removed the `Offline-ready · EN / FR · CAD` sidebar footer and the global language switcher from the authenticated header. The header now links to `/profile` from both mobile and desktop.
 - Added `/profile` with account details and an English/French switcher. `setLocale` still sets `NEXT_LOCALE` for the device and now also syncs `profiles.locale` for signed-in users; public QR pages keep a switcher for anonymous visitors.
 - Added an English/French message-key parity test so future profile or navigation copy stays translated.
+
+### 2026-11-27 — Documentation and CI cleanup
+
+- CI now runs lint, typecheck, tests, and build on pushes to both `main` and `master`, matching the current branch.
+- Corrected current-state test counts to 25 files / 170 tests and removed stale "0003–0009 unapplied" wording from the live design, setup, and verification docs. Historical progress entries keep their original counts.
+- Replaced the stale `requireMembership()` reference with the actual `requireSession()` guard used by `(app)/layout.tsx`.
+- Updated README, roadmap, MVP goals, shared-tablet/audit/offline/payment wording so deferred PIN, receipts, training guides, end-to-end Stripe checkout, broader outbox operations, Sentry, Playwright, and the commercial layer are not presented as shipped.
+- Removed PIN sign-in claims from EN/FR landing and staff module copy; locale switcher history now points to `/profile` and public pages.
