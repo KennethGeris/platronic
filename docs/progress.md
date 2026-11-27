@@ -412,3 +412,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Added `src/app/robots.ts` so staff screens are not advertised to search engines, plus `tests/portal.test.ts` for host normalization, host gating, and public-path classification.
 - Updated `.env.example`, setup/deployment docs, verification checklist, tech design, and ecosystem map with the two-domain configuration.
 - Automated checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (26 files, 178 tests), and `npm run build`. An HTTP probe with a fake portal host confirmed public-domain `/login`, `/signup`, and `/dashboard` return 307 to `/`, the portal domain sends `/` to `/login`, and public `/` plus the demo QR menu return 200.
+
+### 2026-11-27 — Product positioning alignment
+
+- Reframed `docs/product-strategy.md` around competing with POS systems everywhere, not an English/French Canadian niche. EN/FR, CAD, and Interac remain implemented market details, but the wedge is a flat-fee, POS-agnostic order and operations layer.

@@ -4,15 +4,15 @@ Last updated: 2026-11-27
 
 ## Positioning
 
-**Platoric: everything a restaurant runs on — but only pay for what you use.** The benchmark is an all-in-one suite like Platepoint, but the target customer is a one- or two-location family restaurant that cannot justify enterprise pricing or a rip-and-replace POS migration.
+**Platoric: the order and operations layer that works with the POS a restaurant already owns.** The benchmark is any POS suite competing for independent restaurants — Square, Lightspeed, Loyverse, Toast, and regional equivalents — but we do not compete on feature parity. The target customer is a one- or two-location family restaurant that cannot justify enterprise pricing or a rip-and-replace migration.
 
 Three promises:
 
 1. **Affordable:** target roughly **$29–79/month per location**, not hundreds. A monthly fee should cost less than one staff shift.
 2. **Keep your POS:** we can be the ordering/operations layer and send orders into the POS they already own. No forced hardware swap.
-3. **Works with what they have:** cheap tablets and phones, offline-tolerant, English/French, CAD, simple enough to train a new server in minutes.
+3. **Works with what they have:** cheap tablets and phones, offline-tolerant, simple enough to train a new server in minutes, and able to export paid orders to the POS already in use.
 
-Platepoint's current pricing could not be verified from public sources during this review, so the numbers above are hypotheses to validate with real restaurants, not a claim about a competitor.
+Platepoint's current pricing could not be verified from public sources during this review, so the numbers above are hypotheses to validate with real restaurants, not a claim about a competitor. English/French, CAD, and Interac are implementation details for specific markets, not the headline positioning; the wedge is global and POS-agnostic.
 
 ## Why we can be cheaper
 
@@ -44,7 +44,7 @@ Platepoint's current pricing could not be verified from public sources during th
 The 12-week MVP stays narrow. A restaurant can:
 
 - sign up and be usable the same day, without a database technician;
-- manage a bilingual menu and basic stock;
+- manage a menu (with locale support where it matters) and basic stock;
 - take dine-in/takeout orders on cheap tablets, including when the internet drops;
 - show a public QR menu per table;
 - move tickets to a kitchen screen;
