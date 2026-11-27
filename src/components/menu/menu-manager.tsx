@@ -2,13 +2,17 @@
 
 import { useEffect, useState, useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Archive, Pencil, Plus, RotateCcw } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, Pencil, Plus, RotateCcw } from "lucide-react";
 import {
   createCategoryAction,
+  createMenuModifierAction,
   createMenuItemAction,
+  moveMenuModifierAction,
   toggleCategoryAction,
+  toggleMenuModifierAction,
   toggleMenuItemAction,
   updateCategoryAction,
+  updateMenuModifierAction,
   updateMenuItemAction,
   type MenuFormState,
 } from "@/lib/menu/actions";
@@ -16,6 +20,7 @@ import { centsToInput, formatCurrency } from "@/lib/money";
 import type {
   MenuCategoryRow,
   MenuItemRow,
+  MenuModifierRow,
 } from "@/types/database";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +32,7 @@ import { Label } from "@/components/ui/label";
 type Props = {
   categories: MenuCategoryRow[];
   items: MenuItemRow[];
+  modifiers: MenuModifierRow[];
   canEdit: boolean;
 };
 
@@ -37,12 +43,230 @@ function FormFeedback({ state }: { state: MenuFormState }) {
   const errors = useTranslations("menuAdmin.errors");
 
   if (state.error) {
+    // Menu actions never return invalidModifier; that belongs to the modifier UI.
+    const error = state.error === "invalidModifier" ? "generic" : state.error;
+    return <Alert variant="danger">{errors(error)}</Alert>;
+  }
+  if (state.success) {
+    return <Alert variant="success">{t("saved")}</Alert>;
+  }
+  return null;
+}
+
+function ModifierFeedback({ state }: { state: MenuFormState }) {
+  const t = useTranslations("modifiersUi");
+  const errors = useTranslations("modifiersUi.errors");
+
+  if (state.error) {
     return <Alert variant="danger">{errors(state.error)}</Alert>;
   }
   if (state.success) {
     return <Alert variant="success">{t("saved")}</Alert>;
   }
   return null;
+}
+
+function ModifierForm({
+  menuItemId,
+  modifier,
+  onDone,
+}: {
+  menuItemId: string;
+  modifier?: MenuModifierRow;
+  onDone: () => void;
+}) {
+  const t = useTranslations("modifiersUi");
+  const common = useTranslations("common");
+  const action = modifier ? updateMenuModifierAction : createMenuModifierAction;
+  const [state, formAction, pending] = useActionState(action, initialState);
+  const key = modifier?.id ?? "new";
+
+  useEffect(() => {
+    if (state.success) {
+      onDone();
+    }
+  }, [state.success, onDone]);
+
+  return (
+    <form action={formAction} className="space-y-3 rounded-md border border-border bg-card p-3">
+      <input type="hidden" name="menuItemId" value={menuItemId} />
+      {modifier ? <input type="hidden" name="id" value={modifier.id} /> : null}
+      <ModifierFeedback state={state} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <Label htmlFor={`modifier-nameEn-${key}`}>{t("nameEn")}</Label>
+          <Input
+            id={`modifier-nameEn-${key}`}
+            name="nameEn"
+            defaultValue={modifier?.name_en ?? ""}
+            required
+            maxLength={80}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`modifier-nameFr-${key}`}>{t("nameFr")}</Label>
+          <Input
+            id={`modifier-nameFr-${key}`}
+            name="nameFr"
+            defaultValue={modifier?.name_fr ?? ""}
+            required
+            maxLength={80}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`modifier-delta-${key}`}>{t("priceDelta")}</Label>
+          <Input
+            id={`modifier-delta-${key}`}
+            name="priceDelta"
+            type="text"
+            inputMode="decimal"
+            defaultValue={modifier ? centsToInput(modifier.price_delta_cents) : "0.00"}
+            required
+          />
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? common("saving") : common("save")}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={onDone}>
+          {common("cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ModifierPanel({
+  menuItem,
+  modifiers,
+  isFrench,
+  moneyLocale,
+}: {
+  menuItem: MenuItemRow;
+  modifiers: MenuModifierRow[];
+  isFrench: boolean;
+  moneyLocale: string;
+}) {
+  const t = useTranslations("modifiersUi");
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const itemModifiers = modifiers
+    .filter((modifier) => modifier.menu_item_id === menuItem.id)
+    .sort(
+      (a, b) =>
+        a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+    );
+  const localized = (en: string, fr: string) => (isFrench ? fr || en : en);
+  const deltaLabel = (cents: number) =>
+    `${cents > 0 ? "+" : ""}${formatCurrency(cents, moneyLocale)}`;
+
+  return (
+    <div className="mt-3 space-y-3 rounded-md border border-border bg-muted/20 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{t("title")}</p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setEditingId(null);
+            setAdding(true);
+          }}
+        >
+          <Plus className="size-4" />
+          {t("add")}
+        </Button>
+      </div>
+
+      {adding ? (
+        <ModifierForm
+          menuItemId={menuItem.id}
+          onDone={() => setAdding(false)}
+        />
+      ) : null}
+
+      {itemModifiers.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <ul className="space-y-2">
+          {itemModifiers.map((modifier) =>
+            editingId === modifier.id ? (
+              <li key={modifier.id}>
+                <ModifierForm
+                  menuItemId={menuItem.id}
+                  modifier={modifier}
+                  onDone={() => setEditingId(null)}
+                />
+              </li>
+            ) : (
+              <li
+                key={modifier.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="font-medium">
+                    {localized(modifier.name_en, modifier.name_fr)}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {deltaLabel(modifier.price_delta_cents)}
+                  </span>
+                  {!modifier.is_active ? <Badge>{t("archived")}</Badge> : null}
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <form action={moveMenuModifierAction}>
+                    <input type="hidden" name="id" value={modifier.id} />
+                    <input type="hidden" name="menuItemId" value={menuItem.id} />
+                    <input type="hidden" name="direction" value="up" />
+                    <Button type="submit" size="sm" variant="ghost" title={t("up")}>
+                      <ArrowUp className="size-4" />
+                      <span className="sr-only">{t("up")}</span>
+                    </Button>
+                  </form>
+                  <form action={moveMenuModifierAction}>
+                    <input type="hidden" name="id" value={modifier.id} />
+                    <input type="hidden" name="menuItemId" value={menuItem.id} />
+                    <input type="hidden" name="direction" value="down" />
+                    <Button type="submit" size="sm" variant="ghost" title={t("down")}>
+                      <ArrowDown className="size-4" />
+                      <span className="sr-only">{t("down")}</span>
+                    </Button>
+                  </form>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    title={t("edit")}
+                    onClick={() => {
+                      setAdding(false);
+                      setEditingId(modifier.id);
+                    }}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                  <ToggleForm
+                    action={toggleMenuModifierAction}
+                    id={modifier.id}
+                    menuItemId={menuItem.id}
+                    value={String(!modifier.is_active)}
+                    label={modifier.is_active ? t("archive") : t("restore")}
+                    icon={
+                      modifier.is_active ? (
+                        <Archive className="size-4" />
+                      ) : (
+                        <RotateCcw className="size-4" />
+                      )
+                    }
+                  />
+                </div>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function CategoryForm({
@@ -261,6 +485,7 @@ function ToggleForm({
   action,
   id,
   field,
+  menuItemId,
   value,
   label,
   icon,
@@ -268,6 +493,7 @@ function ToggleForm({
   action: typeof toggleCategoryAction;
   id: string;
   field?: string;
+  menuItemId?: string;
   value: string;
   label: string;
   icon: React.ReactNode;
@@ -276,6 +502,9 @@ function ToggleForm({
     <form action={action}>
       <input type="hidden" name="id" value={id} />
       {field ? <input type="hidden" name="field" value={field} /> : null}
+      {menuItemId ? (
+        <input type="hidden" name="menuItemId" value={menuItemId} />
+      ) : null}
       <input type="hidden" name="value" value={value} />
       <input type="hidden" name="isActive" value={value} />
       <Button type="submit" size="sm" variant="ghost" title={label}>
@@ -286,7 +515,7 @@ function ToggleForm({
   );
 }
 
-export function MenuManager({ categories, items, canEdit }: Props) {
+export function MenuManager({ categories, items, modifiers, canEdit }: Props) {
   const t = useTranslations("menuAdmin");
   const locale = useLocale();
   const isFrench = locale.startsWith("fr");
@@ -295,8 +524,8 @@ export function MenuManager({ categories, items, canEdit }: Props) {
 
   const localized = (en: string, fr: string | null) =>
     isFrench ? fr || en : en;
-  const money = (cents: number) =>
-    formatCurrency(cents, isFrench ? "fr-CA" : "en-CA");
+  const moneyLocale = isFrench ? "fr-CA" : "en-CA";
+  const money = (cents: number) => formatCurrency(cents, moneyLocale);
 
   const renderItem = (item: MenuItemRow) => {
     if (editingItemId === item.id && canEdit) {
@@ -312,54 +541,64 @@ export function MenuManager({ categories, items, canEdit }: Props) {
     }
 
     return (
-      <li key={item.id} className="flex items-start justify-between gap-3 py-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-medium">{localized(item.name_en, item.name_fr)}</p>
-            {!item.is_active ? <Badge>{t("archived")}</Badge> : null}
-            {!item.is_available ? <Badge>{t("unavailable")}</Badge> : null}
+      <li key={item.id} className="space-y-3 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-medium">{localized(item.name_en, item.name_fr)}</p>
+              {!item.is_active ? <Badge>{t("archived")}</Badge> : null}
+              {!item.is_available ? <Badge>{t("unavailable")}</Badge> : null}
+            </div>
+            {item.description_en || item.description_fr ? (
+              <p className="text-sm text-muted-foreground">
+                {localized(item.description_en ?? "", item.description_fr)}
+              </p>
+            ) : null}
+            <p className="text-sm font-semibold">{money(item.price_cents)}</p>
           </div>
-          {item.description_en || item.description_fr ? (
-            <p className="text-sm text-muted-foreground">
-              {localized(item.description_en ?? "", item.description_fr)}
-            </p>
+          {canEdit ? (
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                title={t("edit")}
+                onClick={() => setEditingItemId(item.id)}
+              >
+                <Pencil className="size-4" />
+              </Button>
+              <ToggleForm
+                action={toggleMenuItemAction}
+                id={item.id}
+                field="is_available"
+                value={String(!item.is_available)}
+                label={item.is_available ? t("markUnavailable") : t("markAvailable")}
+                icon={<Archive className="size-4" />}
+              />
+              <ToggleForm
+                action={toggleMenuItemAction}
+                id={item.id}
+                field="is_active"
+                value={String(!item.is_active)}
+                label={item.is_active ? t("archive") : t("restore")}
+                icon={
+                  item.is_active ? (
+                    <Archive className="size-4" />
+                  ) : (
+                    <RotateCcw className="size-4" />
+                  )
+                }
+              />
+            </div>
           ) : null}
-          <p className="text-sm font-semibold">{money(item.price_cents)}</p>
         </div>
         {canEdit ? (
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              title={t("edit")}
-              onClick={() => setEditingItemId(item.id)}
-            >
-              <Pencil className="size-4" />
-            </Button>
-            <ToggleForm
-              action={toggleMenuItemAction}
-              id={item.id}
-              field="is_available"
-              value={String(!item.is_available)}
-              label={item.is_available ? t("markUnavailable") : t("markAvailable")}
-              icon={<Archive className="size-4" />}
-            />
-            <ToggleForm
-              action={toggleMenuItemAction}
-              id={item.id}
-              field="is_active"
-              value={String(!item.is_active)}
-              label={item.is_active ? t("archive") : t("restore")}
-              icon={
-                item.is_active ? (
-                  <Archive className="size-4" />
-                ) : (
-                  <RotateCcw className="size-4" />
-                )
-              }
-            />
-          </div>
+          <ModifierPanel
+            menuItem={item}
+            modifiers={modifiers}
+            isFrench={isFrench}
+            moneyLocale={moneyLocale}
+          />
         ) : null}
       </li>
     );

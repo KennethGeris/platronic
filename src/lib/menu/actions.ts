@@ -8,20 +8,32 @@ import type { MenuItemRow } from "@/types/database";
 import {
   categoryBelongsToTenant,
   insertCategory,
+  insertMenuModifier,
   insertMenuItem,
+  menuItemBelongsToTenant,
+  menuModifierBelongsToTenant,
+  moveMenuModifier,
   setCategoryActive,
+  setMenuModifierActive,
   setMenuItemFields,
   updateCategory,
+  updateMenuModifier,
   updateMenuItem,
 } from "@/lib/menu/repository";
 import {
   categorySchema,
   menuIdSchema,
   menuItemSchema,
+  modifierSchema,
 } from "@/lib/menu/schemas";
 
 export type MenuFormState = {
-  error?: "invalidInput" | "forbidden" | "invalidCategory" | "generic";
+  error?:
+    | "invalidInput"
+    | "forbidden"
+    | "invalidCategory"
+    | "invalidModifier"
+    | "generic";
   success?: boolean;
 };
 
@@ -209,5 +221,156 @@ export async function toggleMenuItemAction(formData: FormData): Promise<void> {
     revalidatePath("/menu");
   } catch {
     // See toggleCategoryAction.
+  }
+}
+
+function modifierValues(formData: FormData) {
+  return {
+    nameEn: formData.get("nameEn"),
+    nameFr: formData.get("nameFr"),
+    priceDeltaCents: formData.get("priceDelta") ?? "0",
+  };
+}
+
+export async function createMenuModifierAction(
+  _previous: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  const session = await requireMenuEditor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const itemResult = menuIdSchema.safeParse(formData.get("menuItemId"));
+  const parsed = modifierSchema.safeParse(modifierValues(formData));
+  if (!itemResult.success || !parsed.success) {
+    return { error: "invalidInput" };
+  }
+  if (
+    !(await menuItemBelongsToTenant(session.restaurant.id, itemResult.data))
+  ) {
+    return { error: "invalidModifier" };
+  }
+
+  try {
+    await insertMenuModifier(
+      session.restaurant.id,
+      itemResult.data,
+      parsed.data,
+    );
+    revalidatePath("/menu");
+    return { success: true };
+  } catch {
+    return { error: "generic" };
+  }
+}
+
+export async function updateMenuModifierAction(
+  _previous: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  const session = await requireMenuEditor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const idResult = menuIdSchema.safeParse(formData.get("id"));
+  const itemResult = menuIdSchema.safeParse(formData.get("menuItemId"));
+  const parsed = modifierSchema.safeParse(modifierValues(formData));
+  if (!idResult.success || !itemResult.success || !parsed.success) {
+    return { error: "invalidInput" };
+  }
+  if (
+    !(await menuModifierBelongsToTenant(
+      session.restaurant.id,
+      idResult.data,
+      itemResult.data,
+    ))
+  ) {
+    return { error: "invalidModifier" };
+  }
+
+  try {
+    await updateMenuModifier(
+      session.restaurant.id,
+      idResult.data,
+      parsed.data,
+    );
+    revalidatePath("/menu");
+    return { success: true };
+  } catch {
+    return { error: "generic" };
+  }
+}
+
+export async function toggleMenuModifierAction(formData: FormData): Promise<void> {
+  const session = await requireMenuEditor();
+  if (!session) {
+    return;
+  }
+
+  const idResult = menuIdSchema.safeParse(formData.get("id"));
+  const itemResult = menuIdSchema.safeParse(formData.get("menuItemId"));
+  if (!idResult.success || !itemResult.success) {
+    return;
+  }
+  if (
+    !(await menuModifierBelongsToTenant(
+      session.restaurant.id,
+      idResult.data,
+      itemResult.data,
+    ))
+  ) {
+    return;
+  }
+
+  try {
+    await setMenuModifierActive(
+      session.restaurant.id,
+      idResult.data,
+      formData.get("isActive") === "true",
+    );
+    revalidatePath("/menu");
+  } catch {
+    // The page reload shows the unchanged state; RLS also blocks the write.
+  }
+}
+
+export async function moveMenuModifierAction(formData: FormData): Promise<void> {
+  const session = await requireMenuEditor();
+  if (!session) {
+    return;
+  }
+
+  const idResult = menuIdSchema.safeParse(formData.get("id"));
+  const itemResult = menuIdSchema.safeParse(formData.get("menuItemId"));
+  const direction = formData.get("direction");
+  if (
+    !idResult.success ||
+    !itemResult.success ||
+    (direction !== "up" && direction !== "down")
+  ) {
+    return;
+  }
+  if (
+    !(await menuModifierBelongsToTenant(
+      session.restaurant.id,
+      idResult.data,
+      itemResult.data,
+    ))
+  ) {
+    return;
+  }
+
+  try {
+    await moveMenuModifier(
+      session.restaurant.id,
+      idResult.data,
+      itemResult.data,
+      direction,
+    );
+    revalidatePath("/menu");
+  } catch {
+    // Reordering is best-effort; the unchanged order remains visible.
   }
 }

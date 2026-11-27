@@ -417,5 +417,28 @@
       "invalidTable": "Choisissez une table de ce restaurant.",
       "generic": "Impossible d'enregistrer la table. Veuillez réessayer."
     }
+  },
+  "modifiersUi": {
+    "title": "Modificateurs",
+    "add": "Ajouter un modificateur",
+    "choose": "Choisir des modificateurs",
+    "empty": "Aucun modificateur pour cet article.",
+    "nameEn": "Nom du modificateur (anglais)",
+    "nameFr": "Nom du modificateur (français)",
+    "priceDelta": "Changement de prix (CAD)",
+    "priceWithModifiers": "Prix avec modificateurs",
+    "archived": "Archivé",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "edit": "Modifier le modificateur",
+    "up": "Monter",
+    "down": "Descendre",
+    "saved": "Modificateur enregistré",
+    "errors": {
+      "invalidInput": "Vérifiez le nom et le changement de prix du modificateur, puis réessayez.",
+      "forbidden": "Vous n'avez pas la permission de gérer les modificateurs.",
+      "invalidModifier": "Un modificateur n'est plus disponible. Vérifiez votre choix.",
+      "generic": "Impossible d'enregistrer le modificateur. Veuillez réessayer."
+    }
   }
 }

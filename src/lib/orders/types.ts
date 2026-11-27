@@ -1,6 +1,7 @@
 import type {
   DiningTableRow,
   MenuItemRow,
+  MenuModifierRow,
   OrderItemRow,
   OrderRow,
 } from "@/types/database";
@@ -31,3 +32,52 @@ export type PublicMenuCategory = {
   nameEn: string;
   nameFr: string;
 };
+
+/** Server-authoritative modifier row used for validation and pricing. */
+export type ServerMenuModifier = Pick<
+  MenuModifierRow,
+  | "id"
+  | "restaurant_id"
+  | "menu_item_id"
+  | "name_en"
+  | "name_fr"
+  | "price_delta_cents"
+  | "is_active"
+>;
+
+/** Public DTO: IDs plus server-side cents, never a client-supplied price. */
+export type PublicMenuModifier = {
+  id: string;
+  menuItemId: string;
+  nameEn: string;
+  nameFr: string;
+  priceDeltaCents: number;
+};
+
+/**
+ * Local type for the table added in migration 0007. `src/types/database.ts` is
+ * generated and intentionally left untouched; this type is defined here until
+ * the generated types are refreshed.
+ */
+export type OrderItemModifierRow = {
+  id: string;
+  restaurant_id: string;
+  order_id: string;
+  order_item_id: string;
+  menu_modifier_id: string | null;
+  name_en: string;
+  name_fr: string;
+  price_delta_cents: number;
+  created_at: string;
+};
+
+export type OrderItemModifierInsert = Pick<
+  OrderItemModifierRow,
+  | "restaurant_id"
+  | "order_id"
+  | "order_item_id"
+  | "menu_modifier_id"
+  | "name_en"
+  | "name_fr"
+  | "price_delta_cents"
+>;

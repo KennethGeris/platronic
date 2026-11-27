@@ -1,12 +1,18 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ShoppingBasket } from "lucide-react";
 import { formatCurrency } from "@/lib/money";
+import {
+  effectiveUnitPriceCents,
+  MAX_MODIFIERS_PER_ITEM,
+  sumModifierDeltaCents,
+} from "@/lib/orders/pricing";
 import type {
   PublicMenuCategory,
   PublicMenuItem,
+  PublicMenuModifier,
 } from "@/lib/orders/types";
 import type { ErrorCode } from "@/lib/orders/public-errors";
 import { Alert } from "@/components/ui/alert";
@@ -26,6 +32,37 @@ type Props = {
 
 type SubmitStatus = "idle" | "submitting" | "success" | "error";
 
+type SelectedLine = {
+  item: PublicMenuItem;
+  quantity: number;
+  modifierIds: string[];
+  deltaCents: number;
+};
+
+function deltaCentsFor(modifiers: PublicMenuModifier[], ids: readonly string[]) {
+  try {
+    return sumModifierDeltaCents(
+      modifiers
+        .filter((modifier) => ids.includes(modifier.id))
+        .map((modifier) => ({ priceDeltaCents: modifier.priceDeltaCents })),
+    );
+  } catch {
+    return 0;
+  }
+}
+
+function unitPriceFor(baseCents: number, deltaCents: number) {
+  try {
+    return effectiveUnitPriceCents(baseCents, deltaCents);
+  } catch {
+    return baseCents;
+  }
+}
+
+function deltaLabel(cents: number, locale: string) {
+  return `${cents > 0 ? "+" : ""}${formatCurrency(cents, locale)}`;
+}
+
 export function PublicMenu({
   slug,
   tableToken,
@@ -43,10 +80,40 @@ export function PublicMenu({
 
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState("");
+  const [modifiers, setModifiers] = useState<PublicMenuModifier[]>([]);
+  const [selectedModifiers, setSelectedModifiers] = useState<
+    Record<string, string[]>
+  >({});
   const [status, setStatus] = useState<SubmitStatus>("idle");
   const [errorCode, setErrorCode] = useState<ErrorCode | null>(null);
   const [orderNumber, setOrderNumber] = useState<number | null>(null);
   const orderIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({ slug, tableToken });
+
+    void (async () => {
+      try {
+        const response = await fetch(`/api/public/orders?${query.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          return;
+        }
+        const payload = (await response.json()) as {
+          modifiers?: PublicMenuModifier[];
+        };
+        if (!controller.signal.aborted) {
+          setModifiers(Array.isArray(payload.modifiers) ? payload.modifiers : []);
+        }
+      } catch {
+        // Without modifiers the existing menu still works; POST revalidates.
+      }
+    })();
+
+    return () => controller.abort();
+  }, [slug, tableToken]);
 
   const itemsByCategory = useMemo(() => {
     const map = new Map<string, PublicMenuItem[]>();
@@ -60,16 +127,25 @@ export function PublicMenu({
   }, [items]);
   const uncategorized = itemsByCategory.get("uncategorized") ?? [];
 
-  const selected = useMemo(
+  const selected = useMemo<SelectedLine[]>(
     () =>
       items
         .filter((item) => (quantities[item.id] ?? 0) > 0)
-        .map((item) => ({ item, quantity: quantities[item.id] })),
-    [items, quantities],
+        .map((item) => {
+          const modifierIds = selectedModifiers[item.id] ?? [];
+          return {
+            item,
+            quantity: quantities[item.id] as number,
+            modifierIds,
+            deltaCents: deltaCentsFor(modifiers, modifierIds),
+          };
+        }),
+    [items, quantities, modifiers, selectedModifiers],
   );
   const selectedCount = selected.reduce((sum, line) => sum + line.quantity, 0);
   const totalCents = selected.reduce(
-    (sum, line) => sum + line.item.priceCents * line.quantity,
+    (sum, line) =>
+      sum + unitPriceFor(line.item.priceCents, line.deltaCents) * line.quantity,
     0,
   );
 
@@ -79,6 +155,26 @@ export function PublicMenu({
       const next = Math.max(0, Math.min(99, (current[itemId] ?? 0) + delta));
       const updated = { ...current };
       if (next === 0) {
+        delete updated[itemId];
+      } else {
+        updated[itemId] = next;
+      }
+      return updated;
+    });
+  }
+
+  function toggleModifier(itemId: string, modifierId: string) {
+    setStatus("idle");
+    setErrorCode(null);
+    setSelectedModifiers((current) => {
+      const ids = current[itemId] ?? [];
+      const next = ids.includes(modifierId)
+        ? ids.filter((id) => id !== modifierId)
+        : ids.length >= MAX_MODIFIERS_PER_ITEM
+          ? ids
+          : [...ids, modifierId];
+      const updated = { ...current };
+      if (next.length === 0) {
         delete updated[itemId];
       } else {
         updated[itemId] = next;
@@ -105,9 +201,10 @@ export function PublicMenu({
           slug,
           tableToken,
           orderId,
-          items: selected.map(({ item, quantity }) => ({
-            menuItemId: item.id,
-            quantity,
+          items: selected.map((line) => ({
+            menuItemId: line.item.id,
+            quantity: line.quantity,
+            modifierIds: line.modifierIds,
           })),
           notes,
         }),
@@ -125,6 +222,7 @@ export function PublicMenu({
       const payload = (await response.json()) as { orderNumber?: number };
       setOrderNumber(payload.orderNumber ?? null);
       setQuantities({});
+      setSelectedModifiers({});
       setNotes("");
       orderIdRef.current = null;
       setStatus("success");
@@ -181,11 +279,14 @@ export function PublicMenu({
                 </h2>
                 <MenuList
                   items={categoryItems}
+                  modifiers={modifiers}
                   isFr={isFr}
                   moneyLocale={moneyLocale}
                   quantities={quantities}
+                  selectedModifierIds={selectedModifiers}
                   t={t}
                   onChangeQuantity={changeQuantity}
+                  onToggleModifier={toggleModifier}
                 />
               </section>
             );
@@ -195,11 +296,14 @@ export function PublicMenu({
               <h2 className="text-lg font-semibold">{t("uncategorized")}</h2>
               <MenuList
                 items={uncategorized}
+                modifiers={modifiers}
                 isFr={isFr}
                 moneyLocale={moneyLocale}
                 quantities={quantities}
+                selectedModifierIds={selectedModifiers}
                 t={t}
                 onChangeQuantity={changeQuantity}
+                onToggleModifier={toggleModifier}
               />
             </section>
           ) : null}
@@ -254,27 +358,40 @@ export function PublicMenu({
 
 type MenuListProps = {
   items: PublicMenuItem[];
+  modifiers: PublicMenuModifier[];
   isFr: boolean;
   moneyLocale: string;
   quantities: Record<string, number>;
+  selectedModifierIds: Record<string, string[]>;
   t: ReturnType<typeof useTranslations<"qr">>;
   onChangeQuantity: (itemId: string, delta: number) => void;
+  onToggleModifier: (itemId: string, modifierId: string) => void;
 };
 
 function MenuList({
   items,
+  modifiers,
   isFr,
   moneyLocale,
   quantities,
+  selectedModifierIds,
   t,
   onChangeQuantity,
+  onToggleModifier,
 }: MenuListProps) {
+  const m = useTranslations("modifiersUi");
+
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
       {items.map((item) => {
         const name = isFr ? item.nameFr : item.nameEn;
         const description = isFr ? item.descriptionFr : item.descriptionEn;
         const quantity = quantities[item.id] ?? 0;
+        const itemModifiers = modifiers.filter(
+          (modifier) => modifier.menuItemId === item.id,
+        );
+        const selectedIds = selectedModifierIds[item.id] ?? [];
+        const deltaCents = deltaCentsFor(itemModifiers, selectedIds);
 
         return (
           <li key={item.id} className="flex items-start justify-between gap-4 p-4">
@@ -296,11 +413,45 @@ function MenuList({
               {!item.isAvailable ? (
                 <Badge variant="warning">{t("unavailable")}</Badge>
               ) : null}
+              {item.isAvailable && itemModifiers.length > 0 ? (
+                <div className="space-y-1.5 pt-1">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {m("choose")}
+                  </p>
+                  {itemModifiers.map((modifier) => (
+                    <label
+                      key={modifier.id}
+                      className="flex items-center justify-between gap-3 text-sm"
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(modifier.id)}
+                          onChange={() => onToggleModifier(item.id, modifier.id)}
+                          className="size-4"
+                        />
+                        <span>{isFr ? modifier.nameFr : modifier.nameEn}</span>
+                      </span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {deltaLabel(modifier.priceDeltaCents, moneyLocale)}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div className="shrink-0 space-y-2 text-right">
               <p className="font-semibold tabular-nums">
-                {formatCurrency(item.priceCents, moneyLocale)}
+                {formatCurrency(
+                  unitPriceFor(item.priceCents, deltaCents),
+                  moneyLocale,
+                )}
               </p>
+              {deltaCents !== 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {m("priceWithModifiers")}
+                </p>
+              ) : null}
               {item.isAvailable ? (
                 quantity === 0 ? (
                   <button
