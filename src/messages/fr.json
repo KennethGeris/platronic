@@ -1,0 +1,374 @@
+{
+  "common": {
+    "appName": "Platoric",
+    "tagline": "Gestion de restaurant conçue pour les petits restaurants",
+    "loading": "Chargement…",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "continue": "Continuer",
+    "back": "Retour",
+    "email": "Courriel",
+    "password": "Mot de passe",
+    "fullName": "Nom complet",
+    "language": "Langue",
+    "english": "Anglais",
+    "french": "Français",
+    "signOut": "Se déconnecter",
+    "online": "En ligne",
+    "offline": "Hors ligne",
+    "offlineNotice": "Vous êtes hors ligne. Les commandes et les changements seront synchronisés au retour de la connexion.",
+    "setupRequired": "Supabase n'est pas encore configuré",
+    "setupHint": "Copiez .env.example vers .env.local et ajoutez l'URL de votre projet Supabase, la clé anon et la clé service role.",
+    "currency": "CAD",
+    "optional": "facultatif",
+    "comingSoon": "Bientôt disponible",
+    "plannedFor": "Prévu pour {phase}",
+    "scaffolded": "Ce module est en place et prêt pour ses fonctionnalités.",
+    "open": "Ouvrir",
+    "learnMore": "En savoir plus",
+    "viewAll": "Tout voir"
+  },
+  "landing": {
+    "eyebrow": "Pour les restaurants de petites villes",
+    "title": "Gérez votre restaurant sans les coûts d'une grande chaîne",
+    "subtitle": "Commandes, tables, menus, personnel et rapports dans une seule application web simple. Conçue pour les tablettes et téléphones que vous possédez déjà — et pour continuer à fonctionner quand Internet ne fonctionne pas.",
+    "getStarted": "Commencer",
+    "signIn": "Se connecter",
+    "viewDemoMenu": "Voir un menu de démonstration",
+    "featuresTitle": "Tout ce dont un petit restaurant a besoin",
+    "featureOrders": "Prenez des commandes au comptoir ou par QR, suivez-les de la cuisine au comptoir.",
+    "featureMenu": "Gardez les menus et les stocks synchronisés en anglais et en français.",
+    "featureTables": "Gérez les tables, les réservations et les clients sans cahier papier.",
+    "featureStaff": "Des rôles simples et une connexion par NIP pour les tablettes partagées.",
+    "featureOffline": "Continuez à prendre des commandes quand la connexion tombe, puis synchronisez automatiquement.",
+    "featureReports": "Consultez les ventes du jour, les articles populaires et les stocks faibles en un coup d'œil.",
+    "trustLine": "Hébergé dans le nuage, multi-restaurant, et abordable pour les entreprises communautaires."
+  },
+  "auth": {
+    "loginTitle": "Bon retour",
+    "loginSubtitle": "Connectez-vous pour gérer votre restaurant.",
+    "signupTitle": "Créez votre restaurant",
+    "signupSubtitle": "Configurez votre compte et démarrez votre équipe en quelques minutes.",
+    "restaurantName": "Nom du restaurant",
+    "restaurantSlug": "Lien du menu",
+    "restaurantSlugHint": "Utilisé dans l'adresse de votre menu QR public : /r/votre-nom",
+    "noAccount": "Nouveau ici ?",
+    "haveAccount": "Vous avez déjà un compte ?",
+    "createAccount": "Créer un compte",
+    "signInAction": "Se connecter",
+    "creating": "Création…",
+    "signingIn": "Connexion…",
+    "invalidCredentials": "Cette combinaison courriel et mot de passe ne correspond à aucun compte.",
+    "emailTaken": "Un compte avec ce courriel existe déjà.",
+    "slugTaken": "Ce lien de menu est déjà utilisé. Essayez-en un autre.",
+    "genericError": "Une erreur est survenue. Veuillez réessayer.",
+    "passwordHint": "Au moins 8 caractères.",
+    "confirmEmail": "Vérifiez votre courriel pour confirmer votre compte, puis connectez-vous.",
+    "backToSignIn": "Retour à la connexion"
+  },
+  "onboarding": {
+    "title": "Créez votre restaurant",
+    "subtitle": "Vous êtes connecté mais rattaché à aucun restaurant. Créez-en un pour continuer.",
+    "createRestaurant": "Créer le restaurant",
+    "invitedHint": "Vous avez été invité à un restaurant existant ? Demandez à un propriétaire d'ajouter votre courriel à son équipe.",
+    "addTitle": "Ajouter un autre restaurant",
+    "addSubtitle": "Créez un deuxième restaurant. Vos restaurants existants restent accessibles dans le sélecteur.",
+    "addRestaurant": "Ajouter le restaurant",
+    "addHint": "Vous pouvez changer de restaurant depuis l'en-tête à tout moment."
+  },
+  "switcher": {
+    "label": "Restaurant actif",
+    "switch": "Changer de restaurant",
+    "addRestaurant": "Ajouter un restaurant"
+  },
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "orders": "Commandes",
+    "menu": "Menu",
+    "inventory": "Inventaire",
+    "tables": "Tables",
+    "reservations": "Réservations",
+    "customers": "Clients",
+    "staff": "Personnel",
+    "reports": "Rapports",
+    "settings": "Paramètres",
+    "groupOperations": "Opérations",
+    "groupCatalog": "Catalogue",
+    "groupBusiness": "Entreprise",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu"
+  },
+  "dashboard": {
+    "title": "Tableau de bord",
+    "greeting": "Ravi de vous revoir, {name}.",
+    "subtitle": "Voici ce qui se passe chez {restaurant}.",
+    "todayOrders": "Commandes du jour",
+    "todayRevenue": "Revenus du jour",
+    "openOrders": "Commandes en cours",
+    "lowStock": "Articles en stock faible",
+    "gettingStarted": "Pour commencer",
+    "stepMenu": "Ajoutez vos premiers articles au menu",
+    "stepTables": "Configurez vos tables",
+    "stepStaff": "Invitez votre équipe",
+    "stepQr": "Imprimez le lien de votre menu QR",
+    "recentOrders": "Commandes récentes",
+    "noOrders": "Aucune commande pour le moment. Elles apparaîtront ici dès que vous commencerez.",
+    "noData": "—",
+    "quickActions": "Actions rapides",
+    "newOrder": "Nouvelle commande",
+    "addMenuItem": "Ajouter un article",
+    "viewReports": "Voir les rapports",
+    "orderNumber": "#",
+    "type": "Type",
+    "status": "Statut",
+    "total": "Total"
+  },
+  "modules": {
+    "orders": {
+      "title": "Commandes",
+      "description": "Prenez des commandes sur place ou pour emporter, envoyez-les à la cuisine et encaissez au comptoir.",
+      "phase": "Phase 3"
+    },
+    "menu": {
+      "title": "Menu",
+      "description": "Gérez les catégories, articles, prix, modificateurs et contenus bilingues.",
+      "phase": "Phase 2"
+    },
+    "inventory": {
+      "title": "Inventaire",
+      "description": "Suivez les stocks et recevez des alertes avant la rupture.",
+      "phase": "Phase 2"
+    },
+    "tables": {
+      "title": "Tables",
+      "description": "Aménagez votre salle, assignez les commandes aux tables et générez des codes QR.",
+      "phase": "Phase 3"
+    },
+    "reservations": {
+      "title": "Réservations",
+      "description": "Gérez les réservations, la taille des groupes et la disponibilité des tables.",
+      "phase": "Phase 3"
+    },
+    "customers": {
+      "title": "Clients",
+      "description": "Conservez les coordonnées des clients et un solde de points de fidélité simple.",
+      "phase": "Phase 4"
+    },
+    "staff": {
+      "title": "Personnel",
+      "description": "Invitez des membres, attribuez des rôles et activez la connexion par NIP sur les tablettes partagées.",
+      "phase": "Phase 4"
+    },
+    "reports": {
+      "title": "Rapports",
+      "description": "Ventes du jour, articles populaires et résumés des stocks faibles.",
+      "phase": "Phase 4"
+    },
+    "settings": {
+      "title": "Paramètres",
+      "description": "Détails du restaurant, devise, fuseau horaire, langues et fournisseurs de paiement.",
+      "phase": "Phase 2"
+    },
+    "locked": {
+      "title": "Module non disponible",
+      "body": "Ce module n'est pas activé pour votre rôle ou votre restaurant. Demandez à un propriétaire si vous pensez qu'il devrait l'être."
+    }
+  },
+  "orderAdmin": {
+    "title": "Commandes",
+    "subtitle": "Prenez les commandes, suivez-les en cuisine et encaissez au comptoir.",
+    "newOrder": "Nouvelle commande",
+    "create": "Créer la commande",
+    "created": "Commande créée",
+    "orderType": "Type de commande",
+    "table": "Table",
+    "noTable": "Aucune table",
+    "items": "Articles",
+    "noMenuItems": "Ajoutez des articles disponibles au menu avant de créer une commande.",
+    "notes": "Notes",
+    "empty": "Aucune commande. Créez-en une pour commencer.",
+    "orderNumber": "Commande n° {number}",
+    "tableLabel": "Table {table}",
+    "cashAmount": "Montant en espèces (CAD)",
+    "recordPayment": "Enregistrer le paiement",
+    "paymentSaved": "Paiement enregistré",
+    "moveTo": "Passer à {status}",
+    "loadError": "Impossible de charger les commandes. Vérifiez votre connexion et réessayez.",
+    "type": {
+      "dine_in": "Sur place",
+      "takeout": "À emporter",
+      "qr": "Commande QR"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "placed": "Envoyée",
+      "preparing": "En préparation",
+      "ready": "Prête",
+      "served": "Servie",
+      "paid": "Payée",
+      "cancelled": "Annulée"
+    },
+    "errors": {
+      "invalidInput": "Choisissez une table ou un article et vérifiez les valeurs saisies.",
+      "forbidden": "Vous n'avez pas la permission de gérer les commandes.",
+      "invalidTable": "Choisissez une table de ce restaurant.",
+      "invalidItem": "Un ou plusieurs articles du menu ne sont plus disponibles.",
+      "invalidStatus": "Cette commande ne peut pas être payée maintenant.",
+      "generic": "Impossible d'enregistrer la commande. Veuillez réessayer."
+    }
+  },
+  "settingsAdmin": {
+    "title": "Paramètres du restaurant",
+    "subtitle": "Modifiez la façon dont votre restaurant apparaît au personnel et aux clients.",
+    "identityTitle": "Identité",
+    "localizationTitle": "Langue et région",
+    "publicTitle": "Menu public",
+    "name": "Nom du restaurant",
+    "slug": "Lien du menu",
+    "slugHint": "Lettres minuscules, chiffres et tirets. Utilisé comme /r/votre-nom dans les liens QR.",
+    "address": "Adresse",
+    "phone": "Téléphone",
+    "timezone": "Fuseau horaire",
+    "defaultLocale": "Langue par défaut",
+    "currency": "Devise",
+    "currencyHint": "Les projets pilotes canadiens utilisent CAD. Les autres devises sont à venir.",
+    "isPublished": "Publier le menu QR",
+    "publishHint": "Désactivez cette option pour masquer le menu public jusqu'à votre lancement.",
+    "saved": "Paramètres enregistrés",
+    "unpublishedNotice": "Votre menu QR public est actuellement masqué.",
+    "errors": {
+      "invalidInput": "Vérifiez les paramètres et réessayez.",
+      "forbidden": "Vous n'avez pas la permission de modifier les paramètres du restaurant.",
+      "slugTaken": "Ce lien de menu est déjà utilisé. Essayez-en un autre.",
+      "generic": "Impossible d'enregistrer les paramètres. Veuillez réessayer."
+    }
+  },
+  "inventoryAdmin": {
+    "title": "Inventaire",
+    "subtitle": "Suivez vos stocks et repérez ce qu'il faut commander.",
+    "addItem": "Ajouter un article",
+    "name": "Nom de l'article",
+    "unit": "Unité",
+    "quantity": "Quantité en stock",
+    "lowStockThreshold": "Seuil de stock faible",
+    "lowStock": "Stock faible",
+    "inStock": "En stock",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "confirmDelete": "Supprimer cet article d'inventaire?",
+    "saved": "Enregistré",
+    "readOnly": "Vous n'avez pas la permission de modifier les stocks.",
+    "empty": "Aucun article d'inventaire. Ajoutez-en un pour suivre vos stocks.",
+    "loadError": "Impossible de charger l'inventaire. Vérifiez votre connexion et réessayez.",
+    "errors": {
+      "invalidInput": "Vérifiez le nom et les valeurs numériques, puis réessayez.",
+      "forbidden": "Vous n'avez pas la permission de modifier l'inventaire.",
+      "generic": "Impossible d'enregistrer. Veuillez réessayer."
+    }
+  },
+  "menuAdmin": {
+    "title": "Créateur de menu",
+    "subtitle": "Les catégories et les articles apparaissent sur les tablettes du personnel et le menu QR public.",
+    "addCategory": "Ajouter une catégorie",
+    "addItem": "Ajouter un article",
+    "nameEn": "Nom (anglais)",
+    "nameFr": "Nom (français)",
+    "descriptionEn": "Description (anglais)",
+    "descriptionFr": "Description (français)",
+    "sortOrder": "Ordre d'affichage",
+    "price": "Prix (CAD)",
+    "taxRate": "Taux de taxe (%)",
+    "category": "Catégorie",
+    "uncategorized": "Sans catégorie",
+    "available": "Disponible",
+    "unavailable": "Indisponible",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "archived": "Archivé",
+    "edit": "Modifier",
+    "markAvailable": "Marquer disponible",
+    "markUnavailable": "Marquer indisponible",
+    "saved": "Enregistré",
+    "readOnly": "Vous avez un accès en lecture seule au menu.",
+    "emptyCategories": "Aucune catégorie. Ajoutez-en une pour regrouper vos articles.",
+    "emptyItems": "Aucun article dans cette catégorie.",
+    "loadError": "Impossible de charger le menu. Vérifiez votre connexion et réessayez.",
+    "errors": {
+      "invalidInput": "Vérifiez les champs indiqués et réessayez.",
+      "forbidden": "Vous n'avez pas la permission de modifier le menu.",
+      "invalidCategory": "Choisissez une catégorie de ce restaurant.",
+      "generic": "Impossible d'enregistrer. Veuillez réessayer."
+    }
+  },
+  "qr": {
+    "menuTitle": "Menu",
+    "tableLabel": "Table {table}",
+    "viewMenu": "Voir le menu",
+    "orderComingSoon": "La commande depuis votre téléphone arrive bientôt. Pour l'instant, veuillez commander avec votre serveur.",
+    "payAtCounter": "Commandez ici, payez au comptoir.",
+    "notFound": "Nous n'avons pas trouvé ce menu.",
+    "notFoundHint": "Vérifiez le lien ou demandez de l'aide à un membre du personnel.",
+    "available": "Disponible",
+    "unavailable": "Épuisé",
+    "uncategorized": "Autres articles",
+    "empty": "Ce menu ne contient encore aucun article.",
+    "add": "Ajouter",
+    "addLabel": "Ajouter {name}",
+    "decreaseLabel": "Retirer un {name}",
+    "increaseLabel": "Ajouter un {name}",
+    "cartEmpty": "Aucun article sélectionné",
+    "cartCount": "{count, plural, one {# article sélectionné} other {# articles sélectionnés}}",
+    "notesLabel": "Notes pour la cuisine",
+    "notesPlaceholder": "Allergies ou demandes spéciales",
+    "submit": "Envoyer la commande",
+    "orderPlaced": "Commande n° {number} envoyée. Veuillez payer au comptoir.",
+    "orderPlacedWithoutNumber": "Commande envoyée. Veuillez payer au comptoir.",
+    "errors": {
+      "forbidden": "Cette commande n'a pas pu être envoyée depuis cette page. Veuillez recharger le menu.",
+      "invalidInput": "Vérifiez vos sélections et réessayez.",
+      "invalidTable": "Ce lien QR n'est plus valide. Demandez de l'aide à un membre du personnel.",
+      "invalidItem": "Un article n'est plus disponible. Veuillez vérifier votre commande.",
+      "rateLimited": "Trop de commandes ont été envoyées récemment. Veuillez patienter.",
+      "conflict": "Cette commande a déjà été envoyée. Demandez de l'aide à un membre du personnel.",
+      "generic": "Impossible d'envoyer la commande. Veuillez réessayer."
+    }
+  },
+  "roles": {
+    "owner": "Propriétaire",
+    "manager": "Gérant",
+    "server": "Serveur",
+    "cashier": "Caissier",
+    "kitchen": "Cuisine"
+  },
+  "statuses": {
+    "draft": "Brouillon",
+    "placed": "Reçue",
+    "preparing": "En préparation",
+    "ready": "Prête",
+    "served": "Servie",
+    "paid": "Payée",
+    "cancelled": "Annulée"
+  },
+  "orderTypes": {
+    "dine_in": "Sur place",
+    "takeout": "Pour emporter",
+    "qr": "Commande QR"
+  },
+  "offline": {
+    "title": "Vous êtes hors ligne",
+    "body": "L'application n'a pas pu joindre le serveur. Vérifiez votre connexion et réessayez. Les commandes en attente seront synchronisées automatiquement.",
+    "retry": "Réessayer"
+  },
+  "setup": {
+    "title": "Connectez Supabase pour terminer la configuration",
+    "body": "Ce projet est prêt, mais il lui faut une base de données et un fournisseur d'authentification. Créez un projet Supabase gratuit, puis exécutez la migration SQL dans supabase/migrations.",
+    "steps": {
+      "one": "Créez un projet sur supabase.com",
+      "two": "Exécutez supabase/migrations/0001_init.sql dans l'éditeur SQL",
+      "three": "Copiez l'URL du projet, la clé anon et la clé service role dans .env.local",
+      "four": "Redémarrez le serveur de développement"
+    },
+    "docs": "Lire le guide de configuration"
+  }
+}

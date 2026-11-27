@@ -1,0 +1,374 @@
+{
+  "common": {
+    "appName": "Platoric",
+    "tagline": "Restaurant management built for small restaurants",
+    "loading": "Loading…",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "continue": "Continue",
+    "back": "Back",
+    "email": "Email",
+    "password": "Password",
+    "fullName": "Full name",
+    "language": "Language",
+    "english": "English",
+    "french": "French",
+    "signOut": "Sign out",
+    "online": "Online",
+    "offline": "Offline",
+    "offlineNotice": "You're offline. Orders and changes will sync when the connection returns.",
+    "setupRequired": "Supabase isn't configured yet",
+    "setupHint": "Copy .env.example to .env.local and add your Supabase project URL, anon key, and service role key.",
+    "currency": "CAD",
+    "optional": "optional",
+    "comingSoon": "Coming soon",
+    "plannedFor": "Planned for {phase}",
+    "scaffolded": "This module is scaffolded and ready for its feature work.",
+    "open": "Open",
+    "learnMore": "Learn more",
+    "viewAll": "View all"
+  },
+  "landing": {
+    "eyebrow": "For small-town restaurants",
+    "title": "Run your restaurant without the enterprise price tag",
+    "subtitle": "Orders, tables, menus, staff, and reporting in one simple web app. Built to work on the tablets and phones you already own — and to keep working when the internet doesn't.",
+    "getStarted": "Get started",
+    "signIn": "Sign in",
+    "viewDemoMenu": "View a demo menu",
+    "featuresTitle": "Everything a small restaurant needs",
+    "featureOrders": "Take staff and QR orders, track them from kitchen to counter.",
+    "featureMenu": "Keep menus and stock counts in sync in English and French.",
+    "featureTables": "Manage tables, reservations, and walk-ins without a paper book.",
+    "featureStaff": "Simple roles and PIN sign-in for shared tablets.",
+    "featureOffline": "Keep taking orders when the connection drops, then sync automatically.",
+    "featureReports": "See daily sales, top items, and low stock at a glance.",
+    "trustLine": "Cloud-hosted, multi-restaurant, and priced for small restaurants."
+  },
+  "auth": {
+    "loginTitle": "Welcome back",
+    "loginSubtitle": "Sign in to manage your restaurant.",
+    "signupTitle": "Create your restaurant",
+    "signupSubtitle": "Set up your account and get your team started in minutes.",
+    "restaurantName": "Restaurant name",
+    "restaurantSlug": "Menu link",
+    "restaurantSlugHint": "Used in your public QR menu address: /r/your-name",
+    "noAccount": "New here?",
+    "haveAccount": "Already have an account?",
+    "createAccount": "Create account",
+    "signInAction": "Sign in",
+    "creating": "Creating…",
+    "signingIn": "Signing in…",
+    "invalidCredentials": "That email and password combination doesn't match our records.",
+    "emailTaken": "An account with that email already exists.",
+    "slugTaken": "That menu link is already in use. Try another one.",
+    "genericError": "Something went wrong. Please try again.",
+    "passwordHint": "At least 8 characters.",
+    "confirmEmail": "Check your email to confirm your account, then sign in.",
+    "backToSignIn": "Back to sign in"
+  },
+  "onboarding": {
+    "title": "Create your restaurant",
+    "subtitle": "You're signed in but not attached to a restaurant yet. Create one to continue.",
+    "createRestaurant": "Create restaurant",
+    "invitedHint": "Were you invited to an existing restaurant? Ask an owner to add your email to their team.",
+    "addTitle": "Add another restaurant",
+    "addSubtitle": "Create a second restaurant. Your existing restaurants stay available in the switcher.",
+    "addRestaurant": "Add restaurant",
+    "addHint": "You can switch between your restaurants from the header at any time."
+  },
+  "switcher": {
+    "label": "Active restaurant",
+    "switch": "Switch restaurant",
+    "addRestaurant": "Add a restaurant"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "orders": "Orders",
+    "menu": "Menu",
+    "inventory": "Inventory",
+    "tables": "Tables",
+    "reservations": "Reservations",
+    "customers": "Customers",
+    "staff": "Staff",
+    "reports": "Reports",
+    "settings": "Settings",
+    "groupOperations": "Operations",
+    "groupCatalog": "Catalog",
+    "groupBusiness": "Business",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "greeting": "Good to see you, {name}.",
+    "subtitle": "Here's what's happening at {restaurant}.",
+    "todayOrders": "Orders today",
+    "todayRevenue": "Revenue today",
+    "openOrders": "Open orders",
+    "lowStock": "Low stock items",
+    "gettingStarted": "Getting started",
+    "stepMenu": "Add your first menu items",
+    "stepTables": "Set up your dining tables",
+    "stepStaff": "Invite your team",
+    "stepQr": "Print your QR menu link",
+    "recentOrders": "Recent orders",
+    "noOrders": "No orders yet. Once you start taking orders they'll appear here.",
+    "noData": "—",
+    "quickActions": "Quick actions",
+    "newOrder": "New order",
+    "addMenuItem": "Add menu item",
+    "viewReports": "View reports",
+    "orderNumber": "#",
+    "type": "Type",
+    "status": "Status",
+    "total": "Total"
+  },
+  "modules": {
+    "orders": {
+      "title": "Orders",
+      "description": "Take dine-in and takeout orders, send them to the kitchen, and take payment at the counter.",
+      "phase": "Phase 3"
+    },
+    "menu": {
+      "title": "Menu",
+      "description": "Manage categories, items, prices, modifiers, and bilingual menu content.",
+      "phase": "Phase 2"
+    },
+    "inventory": {
+      "title": "Inventory",
+      "description": "Track stock counts and get low-stock alerts before you run out.",
+      "phase": "Phase 2"
+    },
+    "tables": {
+      "title": "Tables",
+      "description": "Lay out your dining room, assign orders to tables, and generate QR codes.",
+      "phase": "Phase 3"
+    },
+    "reservations": {
+      "title": "Reservations",
+      "description": "Manage bookings, party sizes, and table availability.",
+      "phase": "Phase 3"
+    },
+    "customers": {
+      "title": "Customers",
+      "description": "Keep customer contacts and a simple loyalty points balance.",
+      "phase": "Phase 4"
+    },
+    "staff": {
+      "title": "Staff",
+      "description": "Invite team members, assign roles, and enable quick PIN sign-in on shared tablets.",
+      "phase": "Phase 4"
+    },
+    "reports": {
+      "title": "Reports",
+      "description": "Daily sales, top items, and low-stock summaries for your restaurant.",
+      "phase": "Phase 4"
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Restaurant details, currency, timezone, languages, and payment providers.",
+      "phase": "Phase 2"
+    },
+    "locked": {
+      "title": "Module not available",
+      "body": "This module isn't enabled for your role or restaurant. Ask an owner if you think it should be."
+    }
+  },
+  "orderAdmin": {
+    "title": "Orders",
+    "subtitle": "Take orders, move them through the kitchen, and record payment at the counter.",
+    "newOrder": "New order",
+    "create": "Create order",
+    "created": "Order created",
+    "orderType": "Order type",
+    "table": "Table",
+    "noTable": "No table",
+    "items": "Items",
+    "noMenuItems": "Add available menu items before creating an order.",
+    "notes": "Notes",
+    "empty": "No orders yet. Create one to get started.",
+    "orderNumber": "Order #{number}",
+    "tableLabel": "Table {table}",
+    "cashAmount": "Cash amount (CAD)",
+    "recordPayment": "Record payment",
+    "paymentSaved": "Payment recorded",
+    "moveTo": "Move to {status}",
+    "loadError": "Could not load orders. Check your connection and try again.",
+    "type": {
+      "dine_in": "Dine-in",
+      "takeout": "Takeout",
+      "qr": "QR order"
+    },
+    "status": {
+      "draft": "Draft",
+      "placed": "Placed",
+      "preparing": "Preparing",
+      "ready": "Ready",
+      "served": "Served",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
+    },
+    "errors": {
+      "invalidInput": "Choose a table or item and check the entered values.",
+      "forbidden": "You do not have permission to manage orders.",
+      "invalidTable": "Choose a table from this restaurant.",
+      "invalidItem": "One or more menu items are no longer available.",
+      "invalidStatus": "This order cannot be paid right now.",
+      "generic": "Could not save the order. Please try again."
+    }
+  },
+  "settingsAdmin": {
+    "title": "Restaurant settings",
+    "subtitle": "Update how your restaurant appears to staff and guests.",
+    "identityTitle": "Identity",
+    "localizationTitle": "Language and region",
+    "publicTitle": "Public menu",
+    "name": "Restaurant name",
+    "slug": "Menu link",
+    "slugHint": "Lowercase letters, numbers, and hyphens. Used as /r/your-name in QR links.",
+    "address": "Address",
+    "phone": "Phone",
+    "timezone": "Timezone",
+    "defaultLocale": "Default language",
+    "currency": "Currency",
+    "currencyHint": "Canadian pilots use CAD. Other currencies stay on the roadmap.",
+    "isPublished": "Publish the QR menu",
+    "publishHint": "Turn this off to hide the public menu until you are ready.",
+    "saved": "Settings saved",
+    "unpublishedNotice": "Your public QR menu is currently hidden.",
+    "errors": {
+      "invalidInput": "Check the settings and try again.",
+      "forbidden": "You do not have permission to change restaurant settings.",
+      "slugTaken": "That menu link is already in use. Try another one.",
+      "generic": "Could not save settings. Please try again."
+    }
+  },
+  "inventoryAdmin": {
+    "title": "Inventory",
+    "subtitle": "Track what you have on hand and see what needs ordering.",
+    "addItem": "Add item",
+    "name": "Item name",
+    "unit": "Unit",
+    "quantity": "Quantity on hand",
+    "lowStockThreshold": "Low-stock threshold",
+    "lowStock": "Low stock",
+    "inStock": "In stock",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Delete this inventory item?",
+    "saved": "Saved",
+    "readOnly": "You do not have permission to change inventory counts.",
+    "empty": "No inventory items yet. Add one to start tracking stock.",
+    "loadError": "Could not load inventory. Check your connection and try again.",
+    "errors": {
+      "invalidInput": "Check the item name and numeric values, then try again.",
+      "forbidden": "You do not have permission to change inventory.",
+      "generic": "Could not save. Please try again."
+    }
+  },
+  "menuAdmin": {
+    "title": "Menu builder",
+    "subtitle": "Categories and items appear on staff tablets and the public QR menu.",
+    "addCategory": "Add category",
+    "addItem": "Add item",
+    "nameEn": "Name (English)",
+    "nameFr": "Name (French)",
+    "descriptionEn": "Description (English)",
+    "descriptionFr": "Description (French)",
+    "sortOrder": "Sort order",
+    "price": "Price (CAD)",
+    "taxRate": "Tax rate (%)",
+    "category": "Category",
+    "uncategorized": "Uncategorized",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "Archived",
+    "edit": "Edit",
+    "markAvailable": "Mark available",
+    "markUnavailable": "Mark unavailable",
+    "saved": "Saved",
+    "readOnly": "You have read-only access to the menu.",
+    "emptyCategories": "No categories yet. Add one to group your items.",
+    "emptyItems": "No items in this category yet.",
+    "loadError": "Could not load the menu. Check your connection and try again.",
+    "errors": {
+      "invalidInput": "Check the highlighted fields and try again.",
+      "forbidden": "You don't have permission to edit the menu.",
+      "invalidCategory": "Choose a category from this restaurant.",
+      "generic": "Could not save. Please try again."
+    }
+  },
+  "qr": {
+    "menuTitle": "Menu",
+    "tableLabel": "Table {table}",
+    "viewMenu": "View menu",
+    "orderComingSoon": "Ordering from your phone is coming soon. For now, please order with your server.",
+    "payAtCounter": "Order here, pay at the counter.",
+    "notFound": "We couldn't find that menu.",
+    "notFoundHint": "Check the link or ask a staff member for help.",
+    "available": "Available",
+    "unavailable": "Sold out",
+    "uncategorized": "Other items",
+    "empty": "This menu doesn't have any items yet.",
+    "add": "Add",
+    "addLabel": "Add {name}",
+    "decreaseLabel": "Remove one {name}",
+    "increaseLabel": "Add one {name}",
+    "cartEmpty": "Nothing selected yet",
+    "cartCount": "{count, plural, one {# item selected} other {# items selected}}",
+    "notesLabel": "Notes for the kitchen",
+    "notesPlaceholder": "Allergies or special requests",
+    "submit": "Send order",
+    "orderPlaced": "Order #{number} sent. Please pay at the counter.",
+    "orderPlacedWithoutNumber": "Order sent. Please pay at the counter.",
+    "errors": {
+      "forbidden": "This order could not be sent from this page. Please reload the menu.",
+      "invalidInput": "Check your selections and try again.",
+      "invalidTable": "This QR link is no longer valid. Ask a staff member for help.",
+      "invalidItem": "An item is no longer available. Please review your order.",
+      "rateLimited": "Too many orders were sent recently. Please wait a moment.",
+      "conflict": "This order was already submitted. Ask a staff member if you need help.",
+      "generic": "Could not send the order. Please try again."
+    }
+  },
+  "roles": {
+    "owner": "Owner",
+    "manager": "Manager",
+    "server": "Server",
+    "cashier": "Cashier",
+    "kitchen": "Kitchen"
+  },
+  "statuses": {
+    "draft": "Draft",
+    "placed": "Placed",
+    "preparing": "Preparing",
+    "ready": "Ready",
+    "served": "Served",
+    "paid": "Paid",
+    "cancelled": "Cancelled"
+  },
+  "orderTypes": {
+    "dine_in": "Dine in",
+    "takeout": "Takeout",
+    "qr": "QR order"
+  },
+  "offline": {
+    "title": "You're offline",
+    "body": "The app couldn't reach the server. Check your connection and try again. Any queued orders will sync automatically.",
+    "retry": "Try again"
+  },
+  "setup": {
+    "title": "Connect Supabase to finish setup",
+    "body": "This project is ready, but it needs a database and auth provider. Create a free Supabase project, then run the SQL migration in supabase/migrations.",
+    "steps": {
+      "one": "Create a project at supabase.com",
+      "two": "Run supabase/migrations/0001_init.sql in the SQL editor",
+      "three": "Copy the project URL, anon key, and service role key into .env.local",
+      "four": "Restart the dev server"
+    },
+    "docs": "Read the setup guide"
+  }
+}

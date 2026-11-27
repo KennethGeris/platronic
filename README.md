@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Platoric
 
-## Getting Started
+Restaurant management for small communities — a multi-restaurant, cloud-hosted web app for orders, menus, tables, reservations, staff, loyalty, and reporting. Designed for the tablets and phones a small restaurant already owns, with bilingual English/French UI and offline-tolerant order taking.
 
-First, run the development server:
+> **Status:** Foundation in progress (Phase 1). See [`docs/progress.md`](docs/progress.md) for the live checklist and [`docs/tech-design.md`](docs/tech-design.md) for architecture decisions.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Next.js 16 (App Router) + React 19 + TypeScript |
+| Styling | Tailwind CSS v4 + small in-repo UI primitives |
+| Database / Auth | Supabase (Postgres, Auth, Realtime, Storage) |
+| Client data | TanStack Query |
+| Offline | Hand-written service worker + Dexie (IndexedDB) outbox |
+| i18n | next-intl (English + French, cookie-based locale) |
+| Payments | Cash + Stripe (Interac supported in Canada); adapter for future gateways |
+| Hosting | Vercel + Supabase Cloud |
+
+## Quick start
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in your Supabase keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>. Without Supabase credentials the landing page shows a setup checklist instead of crashing.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Full instructions: [`docs/setup.md`](docs/setup.md).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, no emit |
+| `npm test` | Vitest unit tests |
 
-To learn more about Next.js, take a look at the following resources:
+## Repository layout
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/
+  app/                 Next.js App Router routes
+  components/          Shared UI, app shell, offline banner
+  i18n/                Locale config, request config, locale action
+  lib/                 Supabase clients, auth, domain helpers
+  messages/            en.json / fr.json dictionaries
+  types/               Database and domain types
+supabase/
+  migrations/          SQL schema + RLS policies
+  seed.sql             Optional demo restaurant and menu
+docs/                  Tech design, setup, progress
+public/                Service worker, PWA icons
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Documentation
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [Tech design](docs/tech-design.md) — architecture, data model, offline strategy, security, roadmap
+- [Setup](docs/setup.md) — Supabase, environment variables, migrations, PWA testing, deployment
+- [Progress](docs/progress.md) — phase checklist and session log

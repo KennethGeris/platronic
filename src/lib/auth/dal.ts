@@ -1,0 +1,120 @@
+import "server-only";
+
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+import { getActiveRestaurantCookie } from "./tenant-cookies";
+import { selectActiveMembership } from "./tenant";
+import type {
+  MemberRole,
+  MembershipWithRestaurant,
+  RestaurantRow,
+} from "@/types/database";
+
+export type ActiveSession = {
+  user: User;
+  membership: MembershipWithRestaurant;
+  memberships: MembershipWithRestaurant[];
+  restaurant: RestaurantRow;
+  role: MemberRole;
+};
+
+/**
+ * Request-scoped auth reads. `cache` dedupes within a single render pass so a
+ * layout, page, and server component can all call these helpers cheaply.
+ */
+export const getCurrentUser = cache(async (): Promise<User | null> => {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      return null;
+    }
+    return data.user;
+  } catch {
+    // Supabase not configured, or a transient network failure.
+    return null;
+  }
+});
+
+export const getMemberships = cache(
+  async (): Promise<MembershipWithRestaurant[]> => {
+    try {
+      const supabase = await createClient();
+      const { data: rows, error } = await supabase
+        .from("memberships")
+        .select("*")
+        .eq("is_active", true)
+        .order("created_at", { ascending: true });
+
+      if (error || !rows || rows.length === 0) {
+        return [];
+      }
+
+      const restaurantIds = rows.map((row) => row.restaurant_id);
+      const { data: restaurants } = await supabase
+        .from("restaurants")
+        .select("*")
+        .in("id", restaurantIds);
+
+      const byId = new Map(
+        (restaurants ?? []).map((restaurant) => [restaurant.id, restaurant]),
+      );
+
+      return rows.map((row) => ({
+        ...row,
+        restaurants: byId.get(row.restaurant_id) ?? null,
+      }));
+    } catch {
+      return [];
+    }
+  },
+);
+
+export const getActiveSession = cache(
+  async (): Promise<ActiveSession | null> => {
+    const user = await getCurrentUser();
+    if (!user) {
+      return null;
+    }
+
+    const memberships = await getMemberships();
+    const requestedRestaurantId = await getActiveRestaurantCookie();
+    const membership = selectActiveMembership(
+      memberships,
+      requestedRestaurantId,
+    );
+
+    if (!membership || !membership.restaurants) {
+      return null;
+    }
+
+    return {
+      user,
+      membership,
+      memberships,
+      restaurant: membership.restaurants,
+      role: membership.role,
+    };
+  },
+);
+
+export async function requireUser(): Promise<User> {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  return user;
+}
+
+export async function requireSession(): Promise<ActiveSession> {
+  await requireUser();
+  const session = await getActiveSession();
+
+  if (!session) {
+    redirect("/onboarding");
+  }
+
+  return session;
+}
