@@ -369,6 +369,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 ### 2026-11-27 — Invite sign-in/sign-up return flow
 
 - Invitation cards now link to sign-in with `next=/invite/{token}` and the invited email prefilled. Login and signup carry that sanitized return path, so an already-signed-in user or a fresh signup goes back to the invitation instead of owner onboarding.
+- The invite card offers **Create account** as the primary action for people without a Supabase account and **I already have an account** for staff who do. Completing password creation returns to the invitation with the accept button enabled.
 - `/signup` in invite mode hides restaurant fields; `signUpAction` validates the token, status, and email, creates an account only, and preserves `next` in the email-confirmation callback. `signInAction` never creates an owner restaurant for an invite return, even when stale pending metadata exists.
 - Accepting an invitation sets the active restaurant cookie to the invited tenant, so users with multiple memberships land in the restaurant they just joined.
 - Added `safeAuthRedirectPath` and `inviteTokenFromPath` tests. Automated checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (22 files, 164 tests), `npm run build`. Browser verification of the new invite path is still outstanding.

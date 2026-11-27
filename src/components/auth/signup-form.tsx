@@ -20,9 +20,11 @@ export type InviteSignupDetails = {
 export function SignUpForm({
   next,
   invite,
+  defaultEmail,
 }: {
   next: string;
   invite?: InviteSignupDetails | null;
+  defaultEmail?: string | null;
 }) {
   const t = useTranslations("auth");
   const common = useTranslations("common");
@@ -71,7 +73,7 @@ export function SignUpForm({
           type="email"
           autoComplete="email"
           inputMode="email"
-          defaultValue={invite?.email ?? ""}
+          defaultValue={invite?.email ?? defaultEmail ?? ""}
           required
         />
         {state.fieldErrors?.email?.[0] ? (

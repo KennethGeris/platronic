@@ -24,7 +24,11 @@ export function LoginForm({
     signInAction,
     initialState,
   );
-  const signupHref = `/signup?next=${encodeURIComponent(next)}`;
+  const signupParams = new URLSearchParams({ next });
+  if (defaultEmail) {
+    signupParams.set("email", defaultEmail);
+  }
+  const signupHref = `/signup?${signupParams.toString()}`;
 
   return (
     <form action={formAction} className="space-y-5">

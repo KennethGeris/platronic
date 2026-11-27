@@ -644,9 +644,11 @@
     "accepting": "Joining…",
     "acceptedSuccess": "You're on the team. You can now use the restaurant dashboard.",
     "alreadyAccepted": "You had already accepted this invitation.",
-    "signInRequired": "Sign in with the invited email first.",
-    "signInPrompt": "Sign in as {email} to accept this invitation.",
-    "signInAction": "Go to sign in",
+    "signInRequired": "Sign in or create an account with the invited email first.",
+    "signInPrompt": "Use {email} to set your password or sign in, then accept this invitation.",
+    "signInAction": "Sign in",
+    "createAccountAction": "Create account",
+    "haveAccountAction": "I already have an account",
     "openDashboard": "Open dashboard",
     "emailMismatch": "You are signed in as {currentEmail}, but this invitation is for {email}. Sign in with the invited email first.",
     "invalidLinkTitle": "Invalid invitation link",
@@ -662,7 +664,7 @@
       "invalidInvite": "This invitation is invalid or no longer exists.",
       "expired": "This invitation has expired. Ask the owner for a new one.",
       "revoked": "This invitation was revoked by the owner.",
-      "signInRequired": "Sign in with the invited email first.",
+      "signInRequired": "Sign in or create an account with the invited email first.",
       "emailNotConfirmed": "Confirm your email address before accepting this invitation.",
       "emailMismatch": "This invitation is for a different email. Sign in with the invited email first."
     }

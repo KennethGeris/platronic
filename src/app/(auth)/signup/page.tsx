@@ -13,13 +13,15 @@ import { getInviteDetails } from "@/lib/staff/repository";
 export default async function SignUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; email?: string | string[] }>;
 }) {
   const t = await getTranslations("auth");
   const common = await getTranslations("common");
   const { configured } = getSupabasePublicEnv();
   const query = await searchParams;
   const next = safeAuthRedirectPath(query.next);
+  const defaultEmail =
+    typeof query.email === "string" ? query.email : (query.email?.[0] ?? null);
   const inviteToken = inviteTokenFromPath(next);
   let invite: InviteSignupDetails | null = null;
 
@@ -60,7 +62,7 @@ export default async function SignUpPage({
       ) : null}
 
       {configured ? (
-        <SignUpForm next={next} invite={invite} />
+        <SignUpForm next={next} invite={invite} defaultEmail={defaultEmail} />
       ) : (
         <Alert variant="warning">
           <p className="font-semibold">{common("setupRequired")}</p>

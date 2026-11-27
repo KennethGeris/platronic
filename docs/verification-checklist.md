@@ -35,7 +35,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 11. In `/reservations`, create, confirm, and seat a reservation; assign a table with enough seats.
 12. In `/reports`, confirm paid totals, tax, payment methods, and top items match the test order.
 13. In `/customers`, create a customer and award loyalty points; confirm the transaction appears.
-14. In `/staff`, invite a manager, copy the link, open it in a private window, and create or sign in with that email. Confirm no restaurant fields are shown for a new invite account, that an email confirmation link returns to the invitation (or sign-in returns there directly when confirmation is disabled), and that accepting lands in the invited restaurant. Confirm the role appears and that the last owner cannot be demoted.
+14. In `/staff`, invite a manager, copy the link, open it in a private window, and choose **Create account**. Confirm no restaurant fields are shown, the invited email is prefilled, password creation returns to the invitation (or the confirmation link does when email confirmation is enabled), and accepting lands in the invited restaurant. Repeat with **I already have an account** for an existing user. Confirm the role appears and that the last owner cannot be demoted.
 15. Switch restaurants and confirm no data from the other tenant is visible.
 16. Sign out and confirm IndexedDB outbox/menu snapshots are purged.
 17. Replay a QR order id whose modifier rows are missing and confirm it is refused instead of returning an empty ticket.

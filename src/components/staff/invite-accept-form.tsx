@@ -11,7 +11,7 @@ import type {
 } from "@/lib/staff/types";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const initialState: AcceptInviteActionState = {};
@@ -47,6 +47,7 @@ export function InviteAcceptForm({
     email: details.email,
   });
   const signInHref = `/login?${signInParams.toString()}`;
+  const signupHref = `/signup?${signInParams.toString()}`;
 
   const expiresAt = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -97,9 +98,14 @@ export function InviteAcceptForm({
             <p className="mt-1">
               {t("signInPrompt", { email: details.email })}
             </p>
-            <Link href={signInHref} className="mt-2 inline-block underline">
-              {t("signInAction")}
-            </Link>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Link href={signupHref} className={buttonClasses({ size: "sm" })}>
+                {t("createAccountAction")}
+              </Link>
+              <Link href={signInHref} className="text-sm font-semibold underline">
+                {t("haveAccountAction")}
+              </Link>
+            </div>
           </Alert>
         ) : null}
 
