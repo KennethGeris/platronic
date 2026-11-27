@@ -22,7 +22,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Public QR checkout collects name, email, and phone for the restaurant; staff order cards and the KDS show the contact details
 - [x] Dashboard is permission-based; reports and inventory are owner/manager only; kitchen staff see only the kitchen station and land there after sign-in
 - [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
-- [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding and land back on the invitation
+- [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding or email-rate-limit failures and land back on the invitation
 - [x] New tests: `tests/app-url.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
 - [ ] Apply migrations 0003–0009 and run `supabase/tests/two_tenant_rls.sql` manually in the Supabase SQL editor
 - [ ] Complete browser and production/PWA checks in `docs/verification-checklist.md`
@@ -370,6 +370,12 @@ Goal: close the review findings across the existing surfaces without changing pr
 
 - Invitation cards now link to sign-in with `next=/invite/{token}` and the invited email prefilled. Login and signup carry that sanitized return path, so an already-signed-in user or a fresh signup goes back to the invitation instead of owner onboarding.
 - The invite card offers **Create account** as the primary action for people without a Supabase account and **I already have an account** for staff who do. Completing password creation returns to the invitation with the accept button enabled.
-- `/signup` in invite mode hides restaurant fields; `signUpAction` validates the token, status, and email, creates an account only, and preserves `next` in the email-confirmation callback. `signInAction` never creates an owner restaurant for an invite return, even when stale pending metadata exists.
+- `/signup` in invite mode hides restaurant fields; `signUpAction` validates the token, status, and email, creates an account only, and `signInAction` never creates an owner restaurant for an invite return, even when stale pending metadata exists.
 - Accepting an invitation sets the active restaurant cookie to the invited tenant, so users with multiple memberships land in the restaurant they just joined.
 - Added `safeAuthRedirectPath` and `inviteTokenFromPath` tests. Automated checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (22 files, 164 tests), `npm run build`. Browser verification of the new invite path is still outstanding.
+
+### 2026-11-27 — Invite signup email rate limit
+
+- A real invite signup returned Supabase `over_email_send_rate_limit` (429), which the form displayed as the generic error. Invited accounts are now created with the server-side admin client: the invite token is the authorization proof and the email is checked against the invitation, so no confirmation email is needed.
+- The new account is immediately signed in and returned to the invitation. Owner signup still uses the public confirmation flow, and both paths show a specific rate-limit message instead of a generic failure.
+- Added `mapAuthError` and tests for rate-limit, duplicate-account, bad-credential, and fallback mapping.

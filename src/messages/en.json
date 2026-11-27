@@ -63,6 +63,7 @@
     "signingIn": "Signing in…",
     "invalidCredentials": "That email and password combination doesn't match our records.",
     "emailTaken": "An account with that email already exists.",
+    "rateLimited": "Too many account requests. Wait a few minutes, or ask the owner to resend the invitation.",
     "invalidInvite": "This invitation is invalid or no longer available.",
     "inviteEmailMismatch": "Use the email address on the invitation to create your account.",
     "slugTaken": "That menu link is already in use. Try another one.",

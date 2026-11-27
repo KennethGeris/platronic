@@ -138,6 +138,7 @@ Development mode does not register the service worker on purpose.
 | `Invalid API key` | Wrong anon key or URL | Re-copy from Supabase Project Settings → API |
 | Signup says email already exists | User was created in a previous attempt | Use another email or delete the user in Supabase Auth |
 | Signup says to check your email | Email confirmation is enabled (expected) | Confirm the link; the restaurant is created at first sign-in |
+| Signup says too many account requests | Supabase email rate limit was reached | Wait a few minutes; staff invite signup bypasses this limit |
 | Invite acceptance says to confirm your email | Invitations require a confirmed address | Confirm the email, then accept the invite |
 | Invite/loyalty/status/cash-payment action reports a missing function | Migration 0008 was not applied | Run `0008_db_invariants_and_rpcs.sql` in the SQL editor |
 | QR order contact fields are missing or payment controls do not save | Migration 0009 was not applied | Run `0009_order_contact_and_payment_settings.sql` in the SQL editor |

@@ -63,6 +63,7 @@
     "signingIn": "Connexion…",
     "invalidCredentials": "Cette combinaison courriel et mot de passe ne correspond à aucun compte.",
     "emailTaken": "Un compte avec ce courriel existe déjà.",
+    "rateLimited": "Trop de demandes de compte. Attendez quelques minutes ou demandez au propriétaire de renvoyer l'invitation.",
     "invalidInvite": "Cette invitation est invalide ou n'est plus disponible.",
     "inviteEmailMismatch": "Utilisez l'adresse courriel indiquée dans l'invitation pour créer votre compte.",
     "slugTaken": "Ce lien de menu est déjà utilisé. Essayez-en un autre.",

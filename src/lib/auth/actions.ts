@@ -7,6 +7,7 @@ import { getInviteDetails } from "@/lib/staff/repository";
 import { normalizeEmail } from "@/lib/staff/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { mapAuthError, type AuthFormError } from "./errors";
 import { inviteTokenFromPath, safeAuthRedirectPath } from "./redirect";
 import { createRestaurantForOwner } from "./restaurant";
 import {
@@ -21,34 +22,10 @@ import { clearActiveRestaurantCookie, setActiveRestaurantCookie } from "./tenant
 import { isValidRestaurantId } from "./tenant";
 
 export type AuthFormState = {
-  error?:
-    | "invalidCredentials"
-    | "emailTaken"
-    | "genericError"
-    | "invalidInvite"
-    | "inviteEmailMismatch";
+  error?: AuthFormError;
   fieldErrors?: Record<string, string[]>;
   checkEmail?: boolean;
 };
-
-function mapAuthError(message: string): AuthFormState["error"] {
-  const normalized = message.toLowerCase();
-  if (
-    normalized.includes("already") ||
-    normalized.includes("registered") ||
-    normalized.includes("exists")
-  ) {
-    return "emailTaken";
-  }
-  if (
-    normalized.includes("invalid") ||
-    normalized.includes("credentials") ||
-    normalized.includes("password")
-  ) {
-    return "invalidCredentials";
-  }
-  return "genericError";
-}
 
 export async function signInAction(
   _previousState: AuthFormState,
@@ -179,18 +156,47 @@ export async function signUpAction(
 
   let supabase;
   let admin;
-  let appOrigin;
   try {
     supabase = await createClient();
     admin = createAdminClient();
+  } catch {
+    return { error: "genericError" };
+  }
+
+  // Staff invitations are bound to a high-entropy token, and the email was
+  // checked against that invitation above. Creating the account directly avoids
+  // a project-wide email rate limit blocking a new hire. The invite link itself
+  // is the proof of authorization; no restaurant is created here.
+  if (inviteToken) {
+    const { error: createError } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: fullName },
+    });
+    if (createError) {
+      return { error: mapAuthError(createError.message) };
+    }
+
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (signInError) {
+      return { error: mapAuthError(signInError.message) };
+    }
+    redirect(next);
+  }
+
+  let appOrigin;
+  try {
     appOrigin = await getAppOriginFromHeaders();
   } catch {
     return { error: "genericError" };
   }
 
-  // Never auto-confirm a public signup: proving control of the address is what
-  // keeps an invite bound to its intended email. If a project disables email
-  // confirmation, Supabase returns a session and the flow continues inline.
+  // Owner signup still proves control of the address. If a project disables
+  // email confirmation, Supabase returns a session and the flow continues inline.
   const callbackUrl = new URL("/auth/callback", appOrigin);
   if (next !== "/dashboard") {
     callbackUrl.searchParams.set("next", next);
@@ -202,12 +208,8 @@ export async function signUpAction(
       emailRedirectTo: callbackUrl.toString(),
       data: {
         full_name: fullName,
-        ...(inviteToken
-          ? {}
-          : {
-              pending_restaurant_name: signUpFields.restaurantName,
-              pending_restaurant_slug: signUpFields.slug,
-            }),
+        pending_restaurant_name: signUpFields.restaurantName,
+        pending_restaurant_slug: signUpFields.slug,
       },
     },
   });
@@ -224,11 +226,6 @@ export async function signUpAction(
     return { checkEmail: true };
   }
 
-  // Invited staff never create a restaurant. Email confirmation resumes at the
-  // same invite path via /auth/callback?next=...
-  if (inviteToken) {
-    redirect(next);
-  }
   if (!signUpFields.restaurantName) {
     return { error: "genericError" };
   }
