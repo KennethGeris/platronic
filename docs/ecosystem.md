@@ -20,7 +20,7 @@ flowchart TB
     Dashboard["Authenticated app<br/>server components + actions"]
     Resolver["Tenant resolver<br/>active restaurant cookie + memberships"]
     Registry["Module registry<br/>role + enabled check"]
-    Modules["Modules<br/>menu + inventory + settings + staff orders + QR ordering live<br/>tables / billing next"]
+    Modules["Modules<br/>menu + inventory + settings + staff orders + QR + tables live<br/>offline / billing next"]
     Repos["Tenant-scoped repositories<br/>tenantId required"]
   end
 
@@ -131,7 +131,7 @@ erDiagram
 ```mermaid
 flowchart LR
   P1["Phase 1 - Foundation - done"] --> P2["Phase 2 - Menu, inventory, settings - done"]
-  P2 --> P3["Phase 3 - Staff + QR orders done<br/>tables / offline next"]
+  P2 --> P3["Phase 3 - Staff + QR orders + tables done<br/>offline next"]
   P3 --> P4["Phase 4 - Payments, loyalty, staff"]
   P4 --> P5["Phase 5 - Pilot and hardening"]
   P5 --> P6["Phase 6 - Floor plan and table service"]
@@ -147,7 +147,7 @@ flowchart LR
     A["Auth and tenants"]
     B["Staff + QR orders live"]
     C["Menu, inventory, settings live"]
-    D["Tables and reservations"]
+    D["Tables + QR sheets live"]
     E["Offline, EN/FR, CAD"]
   end
 

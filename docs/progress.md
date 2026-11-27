@@ -18,9 +18,9 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - [x] Order list with line items, table labels, and bilingual status badges; kitchen can access orders
 - [x] `tests/orders.test.ts` — 9 pricing, transition, and QR validation tests
 - [x] Anonymous QR order submission via a service-role Route Handler with idempotent client UUIDs
-- [ ] Table map and table assignment UI
+- [x] Table manager with label/seats/status, QR token regeneration, and printable QR sheets
 - [ ] Offline queue for order writes
-- [ ] Receipt/QR code generation for tables
+- [x] Table QR code generation and printable sheets
 
 ## Phase 1 checklist
 
@@ -69,7 +69,7 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - [x] `src/types/database.ts` — typed schema
 - [x] `supabase/migrations/0001_init.sql` — tables, enums, indexes, RLS helpers and policies
 - [x] `supabase/seed.sql` — demo restaurant, menu, tables
-- [ ] Two-tenant RLS isolation test (manual SQL or script) — blocked on a live Supabase project
+- [~] Two-tenant RLS isolation script added at `supabase/tests/two_tenant_rls.sql`; run it manually in the Supabase SQL editor
 
 ### Auth and onboarding
 
@@ -114,7 +114,7 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - [x] Inventory counts and low-stock alerts
 - [x] Public QR menu polished with language toggle and token-required table links
 - [x] Restaurant settings (name, slug, timezone, currency, published state)
-- [ ] Receipt/QR code generation for tables
+- [x] Table QR code generation and printable sheets
 
 ## Future backlog
 
@@ -140,7 +140,7 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - The generated `AGENTS.md` and `node_modules/next/AGENTS.md` note that Next.js 16 differs from older training data. Consult `node_modules/next/dist/docs/` before using unfamiliar APIs.
 - The service worker is not registered in development by design. Test offline behavior with `npm run build && npm run start`.
 - Authenticated pages are intentionally not cached by the service worker; shared tablets must not leak a previous user's data. Phase 3 adds a per-user cache purged on sign-out.
-- Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which validates the published slug and table token and writes with the service role. A per-instance memory rate limit is only a first guard; use a shared store before multi-instance production traffic.
+- Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which validates the published slug and table token and writes with the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
 
 ## Environment notes
 
@@ -296,3 +296,21 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - Verified end to end against a temporary production server: valid order returned `201` with an order number, the same idempotency key replay returned `200` with `replayed: true`, invalid menu items returned `400`, and the test order was deleted afterward.
 - Verified: `npm run lint`, `npm run typecheck`, `npm test` (49 tests pass), and `npm run build` all pass. Note: building while `next dev` is running can serve stale chunks; restart the dev server after builds when verifying in a browser.
 - Next: table map/assignment UI, then the Dexie offline outbox for queued order writes.
+
+### 2026-11-27 — Phase 3: table manager and QR sheets
+
+- Replaced the `/tables` placeholder with a tenant-scoped table manager: create/edit tables, set label/seats/status, regenerate QR tokens, and archive inactive tables instead of deleting rows referenced by orders.
+- Added `src/lib/tables/*` with explicit tenant ids from the active session, and `src/lib/tables/actions.ts` rechecks module access plus owner/manager permission on every mutation.
+- QR codes are generated locally with `qrcode` on the server, encoded as `{APP_URL}/r/{slug}/{qr_token}`, and rendered in a printable sheet. `NEXT_PUBLIC_APP_URL` is preferred; the request host is the fallback.
+- Added `tests/tables.test.ts` (8 tests) and EN/FR `tablesAdmin` copy.
+- Verified in an isolated worktree: lint, typecheck, 57 tests, and build all pass. Merged into the main tree and installed the new dependency there.
+- Next: offline outbox, then final docs and production verification.
+
+### 2026-11-27 — Hardening: tenant-safe data and shared rate limiting
+
+- Added `supabase/migrations/0003_composite_fks.sql`: parent uniqueness on `(id, restaurant_id)`, a backfilled `order_items.restaurant_id` with a sync trigger, and composite FKs added `NOT VALID` for legacy data with verification queries and `VALIDATE CONSTRAINT` instructions.
+- Added `supabase/migrations/0004_per_tenant_order_numbers.sql`: per-restaurant counters with a row-locked `BEFORE INSERT` trigger, `UNIQUE (restaurant_id, order_number)`, preserved historical values, and a documented rollback. Both migrations still need to be applied manually in Supabase.
+- Added `supabase/tests/two_tenant_rls.sql` for manual two-tenant isolation checks in the SQL editor.
+- Replaced the QR route's in-memory-only limiter with `src/lib/rate-limit.ts`: Upstash Redis REST via `fetch` when configured, falling back to the per-instance bucket. Added `tests/rate-limit.test.ts` (7 tests) and documented env keys in `.env.example`.
+- Verified in an isolated worktree: lint, typecheck, 56 tests, and build all pass. After merging both agent branches, the main tree passes lint/typecheck and 64 tests.
+- Next: offline outbox merge, then apply the two migrations and run the RLS script.
