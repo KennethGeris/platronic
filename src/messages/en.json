@@ -485,6 +485,7 @@
     "table": "Table",
     "noTable": "No table assigned",
     "tableOption": "Table {table} ({seats} seats)",
+    "statusLabel": "Status",
     "status": {
       "pending": "Pending",
       "confirmed": "Confirmed",

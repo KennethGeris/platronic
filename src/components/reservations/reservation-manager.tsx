@@ -197,7 +197,7 @@ function ReservationForm({
           </select>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor={`reservation-status-${key}`}>{t("status")}</Label>
+          <Label htmlFor={`reservation-status-${key}`}>{t("statusLabel")}</Label>
           <select
             id={`reservation-status-${key}`}
             name="status"

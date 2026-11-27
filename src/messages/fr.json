@@ -485,6 +485,7 @@
     "table": "Table",
     "noTable": "Aucune table assignée",
     "tableOption": "Table {table} ({seats} places)",
+    "statusLabel": "Statut",
     "status": {
       "pending": "En attente",
       "confirmed": "Confirmée",
