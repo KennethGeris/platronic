@@ -34,6 +34,10 @@ export async function updateKitchenOrderStatusAction(
   formData: FormData,
 ): Promise<KitchenActionState> {
   const session = await requireSession();
+  if (!canAccessModule(session.role, "kitchen")) {
+    return { error: "forbidden" };
+  }
+
   const parsed = kitchenTransitionSchema.safeParse({
     orderId: formData.get("orderId"),
     status: formData.get("status"),
