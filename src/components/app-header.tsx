@@ -4,19 +4,22 @@ import { RestaurantSwitcher } from "@/components/restaurant-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import type { ActiveSession } from "@/lib/auth/dal";
+import { uniqueRestaurantOptions } from "@/lib/auth/restaurant-options";
 
 export async function AppHeader({ session }: { session: ActiveSession }) {
   const roles = await getTranslations("roles");
-  const options = session.memberships.flatMap((membership) =>
-    membership.restaurants
-      ? [
-          {
-            id: membership.restaurant_id,
-            name: membership.restaurants.name,
-            role: membership.role,
-          },
-        ]
-      : [],
+  const options = uniqueRestaurantOptions(
+    session.memberships.flatMap((membership) =>
+      membership.restaurants
+        ? [
+            {
+              id: membership.restaurant_id,
+              name: membership.restaurants.name,
+              role: membership.role,
+            },
+          ]
+        : [],
+    ),
   );
 
   return (

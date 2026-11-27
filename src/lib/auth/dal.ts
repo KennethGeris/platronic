@@ -41,10 +41,18 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 export const getMemberships = cache(
   async (): Promise<MembershipWithRestaurant[]> => {
     try {
+      // Do not rely on RLS alone here: an unscoped read would let another
+      // tenant's membership become the active role when the cookie is stale.
+      const user = await getCurrentUser();
+      if (!user) {
+        return [];
+      }
+
       const supabase = await createClient();
       const { data: rows, error } = await supabase
         .from("memberships")
         .select("*")
+        .eq("user_id", user.id)
         .eq("is_active", true)
         .order("created_at", { ascending: true });
 

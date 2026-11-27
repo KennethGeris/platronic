@@ -42,7 +42,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 18. Submit the same cash payment id twice and confirm only one payment is recorded; confirm generic status buttons cannot mark an order paid.
 19. Open a disabled module route and its API route and confirm both return 404; try an overlapping reservation on the same active table and confirm it is rejected.
 20. Visit `/r/demo-bistro/t1`, leave one contact field blank, and confirm the QR form blocks submission; submit a complete order and confirm the name/email/phone appear on the staff order card and the kitchen ticket.
-21. Sign in as a server and cashier: confirm they see no revenue, reports, low-stock card, inventory link, or payment-integration controls. Sign in as kitchen: confirm only the kitchen screen is reachable and sign-in lands there.
+21. Sign in as a server and cashier: confirm they see no revenue, reports, low-stock card, inventory, staff, settings link, or payment-integration controls, and that opening those URLs directly returns 404. Confirm the restaurant switcher shows each restaurant once with no duplicate-key warning. Sign in as kitchen: confirm only the kitchen screen is reachable and sign-in lands there.
 22. As an owner, open `/settings`, toggle Interac off and on, confirm the card option is disabled when Stripe is absent, and confirm export mode is disabled when `POS_ADAPTER`/`POS_EXPORT_URL` are absent.
 23. As a manager, confirm `/settings` payment controls are read-only and a direct POST to the action is refused; confirm no Stripe key or export URL is visible anywhere in the page source.
 

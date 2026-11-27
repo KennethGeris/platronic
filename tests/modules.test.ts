@@ -16,6 +16,7 @@ describe("module registry", () => {
     expect(serverModules).not.toContain("staff");
     expect(serverModules).not.toContain("reports");
     expect(serverModules).not.toContain("settings");
+    expect(serverModules).not.toContain("inventory");
 
     // Kitchen staff get a single-station view, not a back-office dashboard.
     const kitchenModules = modulesForRole("kitchen").map((module) => module.id);

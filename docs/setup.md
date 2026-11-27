@@ -147,6 +147,7 @@ Development mode does not register the service worker on purpose.
 | Redirected to `/onboarding` after login | User has no active membership | Create a restaurant, or ask an owner to invite you |
 | Invite sign-in lands on onboarding | Invitation return path was lost or a stale owner signup remains | Reopen the original invite link; it carries the return path and skips owner creation |
 | Invite signup asks for a restaurant name | Signup page was opened without the invitation token | Open the invite link again; staff signup hides restaurant fields |
+| Server sees owner-only screens or a duplicate React key | Active tenant fallback picked another membership row | Clear site cookies, sign in again, and reopen the invitation link; memberships are now filtered by signed-in user and deduplicated |
 | Data looks empty for a signed-in user | RLS is working and the user is not a member | Check the `memberships` table |
 | Service worker not active | Running in dev, or build not served | Use `npm run build && npm run start` |
 | Node engine warnings | Node 20.10 vs packages requiring 22 | Upgrade to Node 22 LTS |

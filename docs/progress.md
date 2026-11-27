@@ -20,7 +20,8 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] POS demo mode exports no real data; Stripe statuses and hashed idempotency keys are hardened; server-only boundaries and generated `OrderItemRow.restaurant_id` are in place
 - [x] SQL review fixes: atomic `record_cash_payment` RPC with row lock/idempotency/overpayment rejection, immutable UTC reservation exclusion with fail-loud legacy check, `accepted_by` column for invitation replay, zero-total promotion, append-only tender and loyalty audit grants
 - [x] Public QR checkout collects name, email, and phone for the restaurant; staff order cards and the KDS show the contact details
-- [x] Dashboard is permission-based; reports and inventory are owner/manager only; kitchen staff see only the kitchen station and land there after sign-in
+- [x] Dashboard is permission-based; reports, inventory, and settings are owner/manager only; staff is owner-only; kitchen staff see only the kitchen station and land there after sign-in
+- [x] Memberships are explicitly scoped to the signed-in user and restaurant options are deduplicated, preventing cross-tenant role fallback and duplicate React keys
 - [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
 - [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding or email-rate-limit failures and land back on the invitation
 - [x] New tests: `tests/app-url.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
@@ -379,3 +380,9 @@ Goal: close the review findings across the existing surfaces without changing pr
 - A real invite signup returned Supabase `over_email_send_rate_limit` (429), which the form displayed as the generic error. Invited accounts are now created with the server-side admin client: the invite token is the authorization proof and the email is checked against the invitation, so no confirmation email is needed.
 - The new account is immediately signed in and returned to the invitation. Owner signup still uses the public confirmation flow, and both paths show a specific rate-limit message instead of a generic failure.
 - Added `mapAuthError` and tests for rate-limit, duplicate-account, bad-credential, and fallback mapping.
+
+### 2026-11-27 — Membership scoping and role navigation
+
+- `getMemberships()` now filters by the signed-in user id in addition to RLS. Without that filter, a stale active-restaurant cookie could fall back to another user's owner membership and expose Settings/Reports/Staff/Inventory to a server.
+- The restaurant switcher deduplicates options by restaurant id. This removes the React duplicate-key warning caused by multiple membership rows for the same tenant.
+- `/staff` now checks the module registry as well as `canManageStaff`, and `/reports` checks `canViewReports` as well as `canAccessModule`. Added tests for server module exclusions and option deduplication.

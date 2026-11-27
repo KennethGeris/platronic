@@ -4,13 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { switchRestaurantAction } from "@/lib/auth/actions";
-import type { MemberRole } from "@/types/database";
-
-export type RestaurantOption = {
-  id: string;
-  name: string;
-  role: MemberRole;
-};
+import type { RestaurantOption } from "@/lib/auth/restaurant-options";
 
 export function RestaurantSwitcher({
   items,

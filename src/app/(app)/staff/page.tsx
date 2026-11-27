@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/dal";
 import { canManageStaff } from "@/lib/auth/roles";
+import { canAccessModule } from "@/lib/modules/access";
 import {
   listStaffInvitations,
   listStaffMembers,
@@ -34,7 +35,7 @@ async function resolveAppUrl(): Promise<string> {
 
 export default async function StaffPage() {
   const session = await requireSession();
-  if (!canManageStaff(session.role)) {
+  if (!canAccessModule(session.role, "staff") || !canManageStaff(session.role)) {
     notFound();
   }
 

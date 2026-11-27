@@ -3,6 +3,7 @@ import { ReportsDashboard } from "@/components/reports/reports-dashboard";
 import { Alert } from "@/components/ui/alert";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/dal";
+import { canViewReports } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { aggregateReport } from "@/lib/reports/aggregate";
 import { loadReportData } from "@/lib/reports/repository";
@@ -15,7 +16,7 @@ type PageProps = {
 export default async function ReportsPage({ searchParams }: PageProps) {
   const session = await requireSession();
 
-  if (!canAccessModule(session.role, "reports")) {
+  if (!canAccessModule(session.role, "reports") || !canViewReports(session.role)) {
     notFound();
   }
 
