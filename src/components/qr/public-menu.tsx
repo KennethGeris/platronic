@@ -253,52 +253,70 @@ export function PublicMenu({
   }
 
   return (
-    <>
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <ShoppingBasket className="size-3.5" aria-hidden="true" />
-          {t("menuTitle")}
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="min-w-0">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <ShoppingBasket className="size-3.5" aria-hidden="true" />
+            {t("menuTitle")}
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight">{restaurantName}</h1>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <Badge variant="primary">
+              {t("tableLabel", { table: tableLabel })}
+            </Badge>
+            <span>{t("payAtCounter")}</span>
+          </div>
         </div>
-        <h1 className="text-3xl font-bold tracking-tight">{restaurantName}</h1>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <Badge variant="primary">
-            {t("tableLabel", { table: tableLabel })}
-          </Badge>
-          <span>{t("payAtCounter")}</span>
-        </div>
-      </div>
 
-      {status === "success" ? (
-        <Alert variant="success" className="mt-6">
-          {orderNumber === null
-            ? t("orderPlacedWithoutNumber")
-            : t("orderPlaced", { number: orderNumber })}
-        </Alert>
-      ) : null}
-      {status === "error" && errorCode ? (
-        <Alert variant="danger" className="mt-6">
-          {errors(errorCode)}
-        </Alert>
-      ) : null}
+        {status === "success" ? (
+          <Alert variant="success" className="mt-6">
+            {orderNumber === null
+              ? t("orderPlacedWithoutNumber")
+              : t("orderPlaced", { number: orderNumber })}
+          </Alert>
+        ) : null}
+        {status === "error" && errorCode ? (
+          <Alert variant="danger" className="mt-6">
+            {errors(errorCode)}
+          </Alert>
+        ) : null}
 
-      {items.length === 0 ? (
-        <p className="mt-10 rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-          {t("empty")}
-        </p>
-      ) : (
-        <div className="mt-8 space-y-8">
-          {categories.map((category) => {
-            const categoryItems = itemsByCategory.get(category.id) ?? [];
-            if (categoryItems.length === 0) {
-              return null;
-            }
-            return (
-              <section key={category.id} className="space-y-3">
-                <h2 className="text-lg font-semibold">
-                  {isFr ? category.nameFr : category.nameEn}
-                </h2>
+        {items.length === 0 ? (
+          <p className="mt-10 rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
+            {t("empty")}
+          </p>
+        ) : (
+          <div className="mt-8 space-y-8">
+            {categories.map((category) => {
+              const categoryItems = itemsByCategory.get(category.id) ?? [];
+              if (categoryItems.length === 0) {
+                return null;
+              }
+              return (
+                <section key={category.id} className="space-y-3">
+                  <h2 className="text-lg font-semibold">
+                    {isFr ? category.nameFr : category.nameEn}
+                  </h2>
+                  <MenuList
+                    items={categoryItems}
+                    modifiers={modifiers}
+                    isFr={isFr}
+                    moneyLocale={moneyLocale}
+                    quantities={quantities}
+                    selectedModifierIds={selectedModifiers}
+                    t={t}
+                    onChangeQuantity={changeQuantity}
+                    onToggleModifier={toggleModifier}
+                  />
+                </section>
+              );
+            })}
+            {uncategorized.length > 0 ? (
+              <section className="space-y-3">
+                <h2 className="text-lg font-semibold">{t("uncategorized")}</h2>
                 <MenuList
-                  items={categoryItems}
+                  items={uncategorized}
                   modifiers={modifiers}
                   isFr={isFr}
                   moneyLocale={moneyLocale}
@@ -309,126 +327,120 @@ export function PublicMenu({
                   onToggleModifier={toggleModifier}
                 />
               </section>
-            );
-          })}
-          {uncategorized.length > 0 ? (
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">{t("uncategorized")}</h2>
-              <MenuList
-                items={uncategorized}
-                modifiers={modifiers}
-                isFr={isFr}
-                moneyLocale={moneyLocale}
-                quantities={quantities}
-                selectedModifierIds={selectedModifiers}
-                t={t}
-                onChangeQuantity={changeQuantity}
-                onToggleModifier={toggleModifier}
-              />
-            </section>
-          ) : null}
-        </div>
-      )}
+            ) : null}
+          </div>
+        )}
+
+        <p className="mt-8 text-center text-xs text-muted-foreground">
+          {common("appName")} · {common("tagline")}
+        </p>
+      </div>
 
       {items.length > 0 ? (
-        <form
-          className="sticky bottom-0 -mx-4 mt-10 border-t border-border bg-card/95 px-4 py-4 backdrop-blur"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submitOrder();
-          }}
-        >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold">
-                {selectedCount === 0
-                  ? t("cartEmpty")
-                  : t("cartCount", { count: selectedCount })}
-              </p>
-              <p className="text-lg font-bold tabular-nums">
-                {formatCurrency(totalCents, moneyLocale)}
-              </p>
-            </div>
-
-            <fieldset className="space-y-3 rounded-lg border border-border p-3">
-              <legend className="px-1 text-sm font-semibold">
-                {t("contactTitle")}
-              </legend>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="qr-customer-name">{t("guestNameLabel")}</Label>
-                  <Input
-                    id="qr-customer-name"
-                    name="customerName"
-                    autoComplete="name"
-                    value={customerName}
-                    onChange={(event) => setCustomerName(event.target.value)}
-                    maxLength={120}
-                    placeholder={t("guestNamePlaceholder")}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="qr-customer-phone">{t("guestPhoneLabel")}</Label>
-                  <Input
-                    id="qr-customer-phone"
-                    name="customerPhone"
-                    type="tel"
-                    autoComplete="tel"
-                    value={customerPhone}
-                    onChange={(event) => setCustomerPhone(event.target.value)}
-                    maxLength={40}
-                    placeholder={t("guestPhonePlaceholder")}
-                    required
-                  />
-                </div>
+        <div className="contents lg:sticky lg:top-4 lg:block lg:h-fit lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:self-start">
+          <form
+            className="sticky bottom-0 -mx-4 mt-10 border-t border-border bg-card/95 px-4 py-4 backdrop-blur lg:static lg:mx-0 lg:mt-0 lg:rounded-lg lg:border lg:p-5 lg:shadow-sm lg:backdrop-blur-none"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitOrder();
+            }}
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold">
+                  {selectedCount === 0
+                    ? t("cartEmpty")
+                    : t("cartCount", { count: selectedCount })}
+                </p>
+                <p className="text-lg font-bold tabular-nums">
+                  {formatCurrency(totalCents, moneyLocale)}
+                </p>
               </div>
+
+              <fieldset className="space-y-3 rounded-lg border border-border p-3">
+                <legend className="px-1 text-sm font-semibold">
+                  {t("contactTitle")}
+                </legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qr-customer-name">
+                      {t("guestNameLabel")}
+                    </Label>
+                    <Input
+                      id="qr-customer-name"
+                      name="customerName"
+                      autoComplete="name"
+                      value={customerName}
+                      onChange={(event) => setCustomerName(event.target.value)}
+                      maxLength={120}
+                      placeholder={t("guestNamePlaceholder")}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qr-customer-phone">
+                      {t("guestPhoneLabel")}
+                    </Label>
+                    <Input
+                      id="qr-customer-phone"
+                      name="customerPhone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={customerPhone}
+                      onChange={(event) => setCustomerPhone(event.target.value)}
+                      maxLength={40}
+                      placeholder={t("guestPhonePlaceholder")}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="qr-customer-email">
+                    {t("guestEmailLabel")}
+                  </Label>
+                  <Input
+                    id="qr-customer-email"
+                    name="customerEmail"
+                    type="email"
+                    autoComplete="email"
+                    value={customerEmail}
+                    onChange={(event) => setCustomerEmail(event.target.value)}
+                    maxLength={254}
+                    placeholder={t("guestEmailPlaceholder")}
+                    required
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("contactHint")}
+                </p>
+              </fieldset>
+
               <div className="space-y-1.5">
-                <Label htmlFor="qr-customer-email">{t("guestEmailLabel")}</Label>
+                <Label htmlFor="qr-notes">{t("notesLabel")}</Label>
                 <Input
-                  id="qr-customer-email"
-                  name="customerEmail"
-                  type="email"
-                  autoComplete="email"
-                  value={customerEmail}
-                  onChange={(event) => setCustomerEmail(event.target.value)}
-                  maxLength={254}
-                  placeholder={t("guestEmailPlaceholder")}
-                  required
+                  id="qr-notes"
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  maxLength={500}
+                  placeholder={t("notesPlaceholder")}
                 />
               </div>
-              <p className="text-xs text-muted-foreground">{t("contactHint")}</p>
-            </fieldset>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="qr-notes">{t("notesLabel")}</Label>
-              <Input
-                id="qr-notes"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                maxLength={500}
-                placeholder={t("notesPlaceholder")}
-              />
+              <Button
+                type="submit"
+                className="w-full"
+                size="lg"
+                disabled={selectedCount === 0 || status === "submitting"}
+              >
+                {status === "submitting" ? common("saving") : t("submit")}
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                {t("payAtCounter")}
+              </p>
             </div>
-            <Button
-              type="submit"
-              className="w-full"
-              size="lg"
-              disabled={selectedCount === 0 || status === "submitting"}
-            >
-              {status === "submitting" ? common("saving") : t("submit")}
-            </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              {t("payAtCounter")}
-            </p>
-          </div>
-        </form>
+          </form>
+        </div>
       ) : null}
-
-      <p className="mt-8 text-center text-xs text-muted-foreground">
-        {common("appName")} · {common("tagline")}
-      </p>
-    </>
+    </div>
   );
 }
 

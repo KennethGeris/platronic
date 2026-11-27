@@ -50,6 +50,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 25. Open the QR menu and confirm the Order tab is active with a Book tab beside it. Follow Book, confirm the table token is preserved so Order works again, and confirm all 14 day chips wrap inside the card rather than scrolling off-screen. Choose a party/day/time, submit contact details, and confirm a reference card appears and the reservation is visible in `/reservations`.
 26. In `/tables`, mark the booked table `occupied` or `reserved`, then reload the guest Book tab. Confirm the table's slots become unavailable within the 20-second refresh window and return to `available` when staff restore the status. Try a full slot and confirm the guest is asked to pick another time instead of creating a duplicate booking.
 27. Replay the same booking request id twice and confirm only one reservation exists. Confirm a foreign `Origin` POST is rejected and that an unknown client IP is rejected in production.
+28. On a desktop viewport, confirm the QR order menu fills the wider page and the basket/contact form stays in a sticky right panel while scrolling. On a phone viewport, confirm the same form returns to the bottom sticky checkout and all fields remain reachable.
 
 ## Offline / PWA production test
 

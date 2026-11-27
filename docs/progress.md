@@ -28,6 +28,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Public promotion page no longer offers sign-in/sign-up; optional `NEXT_PUBLIC_PORTAL_URL` host gate keeps staff routes on a separate subdomain while public QR routes stay available
 - [x] Guided `/quick-start` flow takes a new owner from signup to first item, table, QR menu, and real test order; the dashboard links to it and its checklist checks live data
 - [x] Platepoint-inspired guest shell: Order/Book tabs on the QR menu, `/r/[slug]/book`, party stepper, 14-day chips, 30-minute time chips, contact form, confirmation card, and `slotUnavailable` recovery
+- [x] Guest order screen uses a wide two-column desktop layout: the menu fills the page while basket and customer details sit in a sticky side panel; phones keep the bottom sticky checkout
 - [x] Live guest availability polls a service-role RPC; staff `dining_tables.status` changes and active reservations both remove slots, and the Book tab keeps the table token so guests can return to Order
 - [x] Public booking writes use UUID idempotency, same-origin/trusted-IP checks, rate limits, restaurant-timezone validation, and an atomic `create_public_booking` RPC with row locking and replay; no anon base-table access to table tokens, reservations, or guest phone numbers
 - [x] Live availability reads use a separate scoped 30/minute bucket instead of the strict 5/minute write bucket, so 20-second polling and quick day/party changes no longer look like outages; rate-limited reads show a specific message
@@ -448,3 +449,11 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Guest reads now surface the specific rate-limit message instead of the generic outage text, while other availability failures keep the existing error.
 - Changed the day picker from a 14-chip horizontal scroll strip to a responsive 4/7-column grid so all dates stay inside the card on phones.
 - Added rate-limit tests for custom limits, scoped bucket separation, and scoped Upstash keys. Full checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (29 files, 195 tests), `npm run build`.
+
+### 2026-11-27 — Wider guest order layout with side basket
+
+- Widened the public QR page from `max-w-2xl` to `max-w-6xl` for the header, tabs, menu, and footer.
+- Moved the basket total and customer/contact form into a sticky right-hand panel on desktop. The menu column now uses the remaining width instead of being squeezed by a bottom checkout bar.
+- Kept the existing sticky bottom checkout on phones by using a `display: contents` wrapper below the desktop breakpoint, with one form and no duplicate input ids.
+- The side panel is height-capped and scrollable so long contact forms remain usable on shorter screens.
+- Production render smoke check confirmed the wide layout, two-column grid, sticky panel, and contact form all render on `/r/demo-bistro/t1`.

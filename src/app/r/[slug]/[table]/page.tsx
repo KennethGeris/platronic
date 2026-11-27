@@ -105,12 +105,12 @@ export default async function PublicMenuPage({ params }: PageParams) {
   return (
     <div className="min-h-dvh bg-background">
       <header className="border-b border-border/70 bg-card/60">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3">
           <Brand compact />
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-16 pt-8">
+      <main className="mx-auto w-full max-w-6xl space-y-5 px-4 pb-16 pt-8">
         <GuestTabs
           active="order"
           orderHref={`/r/${encodedSlug}/${encodedTable}`}
@@ -127,7 +127,7 @@ export default async function PublicMenuPage({ params }: PageParams) {
       </main>
 
       <footer className="border-t border-border/70 bg-card/40">
-        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-5">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-5">
           <Link
             href="/"
             className="text-xs font-semibold text-primary hover:underline"

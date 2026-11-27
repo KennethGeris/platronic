@@ -15,7 +15,7 @@ flowchart TB
 
   subgraph Edge["Vercel - Next.js 16"]
     Proxy["proxy.ts<br/>session refresh"]
-    Public["Guest shell<br/>Order + Book tabs<br/>service-role read + live token"]
+    Public["Guest shell<br/>Order + Book tabs<br/>wide menu + side cart<br/>service-role read + live token"]
     QRRoute["POST /api/public/orders<br/>same-origin + trusted IP + guest contact"]
     BookingRoute["GET/POST /api/public/bookings<br/>live slots + idempotent confirmation"]
     Dashboard["Authenticated app<br/>permission-based UI + actions"]
