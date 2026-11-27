@@ -1,0 +1,290 @@
+"use client";
+
+import { useActionState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { canTakeOrders } from "@/lib/auth/roles";
+import {
+  createOrderAction,
+  recordCashPaymentAction,
+  updateOrderStatusAction,
+  type OrderFormState,
+} from "@/lib/orders/actions";
+import { nextOrderStatuses } from "@/lib/orders/permissions";
+import { centsToInput, formatCurrency } from "@/lib/money";
+import type {
+  DiningTableRow,
+  MemberRole,
+  OrderStatus,
+} from "@/types/database";
+import type { OrderWithItems, OrderableItem } from "@/lib/orders/types";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+type Props = {
+  orders: OrderWithItems[];
+  items: OrderableItem[];
+  tables: DiningTableRow[];
+  role: MemberRole;
+};
+
+const initialState: OrderFormState = {};
+
+const statusVariant: Record<
+  OrderStatus,
+  "neutral" | "primary" | "success" | "warning" | "danger"
+> = {
+  draft: "neutral",
+  placed: "primary",
+  preparing: "warning",
+  ready: "success",
+  served: "primary",
+  paid: "success",
+  cancelled: "danger",
+};
+
+function CreateOrderForm({
+  items,
+  tables,
+}: {
+  items: OrderableItem[];
+  tables: DiningTableRow[];
+}) {
+  const t = useTranslations("orderAdmin");
+  const types = useTranslations("orderAdmin.type");
+  const errors = useTranslations("orderAdmin.errors");
+  const common = useTranslations("common");
+  const locale = useLocale();
+  const isFrench = locale.startsWith("fr");
+  const [state, formAction, pending] = useActionState(
+    createOrderAction,
+    initialState,
+  );
+
+  return (
+    <form action={formAction} className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+      {state.error ? <Alert variant="danger">{errors(state.error)}</Alert> : null}
+      {state.success ? <Alert variant="success">{t("created")}</Alert> : null}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="order-type">{t("orderType")}</Label>
+          <select
+            id="order-type"
+            name="orderType"
+            className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
+          >
+            <option value="dine_in">{types("dine_in")}</option>
+            <option value="takeout">{types("takeout")}</option>
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="order-table">{t("table")}</Label>
+          <select
+            id="order-table"
+            name="tableId"
+            className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
+          >
+            <option value="">{t("noTable")}</option>
+            {tables.map((table) => (
+              <option key={table.id} value={table.id}>
+                {table.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-semibold">{t("items")}</p>
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("noMenuItems")}</p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {items.map((item) => (
+              <label
+                key={item.id}
+                className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2 text-sm"
+              >
+                <span className="min-w-0 truncate">
+                  {isFrench ? item.name_fr : item.name_en}
+                </span>
+                <Input
+                  type="number"
+                  name={`item-${item.id}`}
+                  min={0}
+                  max={99}
+                  defaultValue={0}
+                  className="h-9 w-16 px-2 text-center"
+                  aria-label={item.name_en}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="order-notes">{t("notes")}</Label>
+        <Input id="order-notes" name="notes" maxLength={500} />
+      </div>
+
+      <Button type="submit" disabled={pending || items.length === 0}>
+        {pending ? common("saving") : t("create")}
+      </Button>
+    </form>
+  );
+}
+
+function PaymentForm({
+  orderId,
+  amountCents,
+}: {
+  orderId: string;
+  amountCents: number;
+}) {
+  const t = useTranslations("orderAdmin");
+  const errors = useTranslations("orderAdmin.errors");
+  const common = useTranslations("common");
+  const [state, formAction, pending] = useActionState(
+    recordCashPaymentAction,
+    initialState,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-2">
+      {state.error ? <Alert variant="danger">{errors(state.error)}</Alert> : null}
+      {state.success ? <Alert variant="success">{t("paymentSaved")}</Alert> : null}
+      <input type="hidden" name="orderId" value={orderId} />
+      <div className="space-y-1.5">
+        <Label htmlFor={`pay-${orderId}`}>{t("cashAmount")}</Label>
+        <Input
+          id={`pay-${orderId}`}
+          name="amount"
+          inputMode="decimal"
+          defaultValue={centsToInput(amountCents)}
+          className="w-32"
+        />
+      </div>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? common("saving") : t("recordPayment")}
+      </Button>
+    </form>
+  );
+}
+
+export function OrderManager({ orders, items, tables, role }: Props) {
+  const t = useTranslations("orderAdmin");
+  const statuses = useTranslations("orderAdmin.status");
+  const types = useTranslations("orderAdmin.type");
+  const locale = useLocale();
+  const moneyLocale = locale.startsWith("fr") ? "fr-CA" : "en-CA";
+  const isFrench = locale.startsWith("fr");
+  const tableLabels = new Map(tables.map((table) => [table.id, table.label]));
+
+  return (
+    <div className="space-y-8">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+        {canTakeOrders(role) ? (
+          <details className="w-full max-w-xl">
+            <summary className={buttonClasses({ size: "sm" })}>{t("newOrder")}</summary>
+            <div className="mt-3">
+              <CreateOrderForm items={items} tables={tables} />
+            </div>
+          </details>
+        ) : null}
+      </header>
+
+      {orders.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-sm text-muted-foreground">
+            {t("empty")}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {orders.map((order) => {
+            const transitions = nextOrderStatuses(role, order.status).filter(
+              (status) => status !== "paid",
+            );
+            return (
+              <Card key={order.id}>
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle className="text-base">
+                      {t("orderNumber", { number: order.order_number })}
+                    </CardTitle>
+                    <Badge variant={statusVariant[order.status]}>
+                      {statuses(order.status)}
+                    </Badge>
+                    <Badge variant="neutral">{types(order.order_type)}</Badge>
+                    {order.table_id ? (
+                      <Badge variant="primary">
+                        {t("tableLabel", {
+                          table: tableLabels.get(order.table_id) ?? "—",
+                        })}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="font-semibold tabular-nums">
+                    {formatCurrency(order.total_cents, moneyLocale)}
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {order.items.length > 0 ? (
+                    <ul className="divide-y divide-border rounded-md border border-border">
+                      {order.items.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex items-start justify-between gap-3 px-3 py-2 text-sm"
+                        >
+                          <span>
+                            {item.quantity} ×{" "}
+                            {isFrench ? item.name_fr : item.name_en}
+                          </span>
+                          <span className="tabular-nums">
+                            {formatCurrency(item.line_total_cents, moneyLocale)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {order.notes ? (
+                    <p className="text-sm text-muted-foreground">{order.notes}</p>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {transitions.map((status) => (
+                      <form key={status} action={updateOrderStatusAction}>
+                        <input type="hidden" name="id" value={order.id} />
+                        <input type="hidden" name="status" value={status} />
+                        <Button type="submit" size="sm" variant="outline">
+                          {t("moveTo", { status: statuses(status) })}
+                        </Button>
+                      </form>
+                    ))}
+                  </div>
+                  {(order.status === "served" || order.status === "ready") &&
+                  canTakeOrders(role) ? (
+                    <PaymentForm orderId={order.id} amountCents={order.total_cents} />
+                  ) : null}
+                  {order.status === "paid" ? (
+                    <p className="text-sm font-semibold text-green-800">
+                      {statuses("paid")}
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

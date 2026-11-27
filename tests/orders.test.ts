@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { calculateOrderTotals } from "@/lib/orders/pricing";
+import { canTransitionOrder, nextOrderStatuses } from "@/lib/orders/permissions";
+import { qrOrderSchema } from "@/lib/orders/schemas";
+
+describe("calculateOrderTotals", () => {
+  it("computes subtotal, tax, and total from server-side prices", () => {
+    const totals = calculateOrderTotals([
+      { unitPriceCents: 1000, taxRateBps: 500, quantity: 2 },
+      { unitPriceCents: 425, taxRateBps: 500, quantity: 1 },
+    ]);
+
+    expect(totals).toEqual({
+      subtotalCents: 2425,
+      taxCents: 121,
+      totalCents: 2546,
+    });
+  });
+
+  it("returns zero totals for no lines", () => {
+    expect(calculateOrderTotals([])).toEqual({
+      subtotalCents: 0,
+      taxCents: 0,
+      totalCents: 0,
+    });
+  });
+});
+
+describe("order status transitions", () => {
+  it("lets kitchen move placed orders toward ready", () => {
+    expect(canTransitionOrder("kitchen", "placed", "preparing")).toBe(true);
+    expect(canTransitionOrder("kitchen", "preparing", "ready")).toBe(true);
+    expect(canTransitionOrder("kitchen", "ready", "served")).toBe(false);
+  });
+
+  it("lets servers serve but not take payment", () => {
+    expect(canTransitionOrder("server", "ready", "served")).toBe(true);
+    expect(canTransitionOrder("server", "served", "paid")).toBe(false);
+  });
+
+  it("lets cashiers take payment", () => {
+    expect(canTransitionOrder("cashier", "served", "paid")).toBe(true);
+  });
+
+  it("restricts cancellation to managers and rejects terminal states", () => {
+    expect(canTransitionOrder("owner", "placed", "cancelled")).toBe(true);
+    expect(canTransitionOrder("server", "placed", "cancelled")).toBe(false);
+    expect(canTransitionOrder("owner", "paid", "cancelled")).toBe(false);
+    expect(nextOrderStatuses("kitchen", "paid")).toEqual([]);
+  });
+});
+
+describe("qrOrderSchema", () => {
+  const itemId = "b4f0e490-b0d2-4f3f-a8b2-24b37a9a39d1";
+  const baseInput = {
+    slug: "demo-bistro",
+    tableToken: "t1",
+    orderId: "7b731ba7-a8f3-40f1-b3f8-6f4b2bfd7f62",
+    items: [{ menuItemId: itemId, quantity: 2 }],
+  };
+
+  it("accepts a valid QR order and defaults notes", () => {
+    const parsed = qrOrderSchema.safeParse(baseInput);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.notes).toBe("");
+    }
+  });
+
+  it("rejects duplicate menu items and invalid tokens", () => {
+    expect(
+      qrOrderSchema.safeParse({
+        ...baseInput,
+        items: [
+          { menuItemId: itemId, quantity: 1 },
+          { menuItemId: itemId, quantity: 2 },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      qrOrderSchema.safeParse({ ...baseInput, tableToken: "not valid!" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects empty carts and zero quantities", () => {
+    expect(qrOrderSchema.safeParse({ ...baseInput, items: [] }).success).toBe(false);
+    expect(
+      qrOrderSchema.safeParse({
+        ...baseInput,
+        items: [{ menuItemId: itemId, quantity: 0 }],
+      }).success,
+    ).toBe(false);
+  });
+});
