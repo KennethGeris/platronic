@@ -123,10 +123,6 @@ export function AppNav({
             </div>
           ))}
         </nav>
-
-        <div className="border-t border-border px-5 py-3 text-[11px] text-muted-foreground">
-          Offline-ready · EN / FR · CAD
-        </div>
       </aside>
 
       <nav

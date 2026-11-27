@@ -22,6 +22,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Public QR checkout collects name, email, and phone for the restaurant; staff order cards and the KDS show the contact details
 - [x] Dashboard is permission-based; reports, inventory, and settings are owner/manager only; staff is owner-only; kitchen staff see only the kitchen station and land there after sign-in
 - [x] Memberships are explicitly scoped to the signed-in user and restaurant options are deduplicated, preventing cross-tenant role fallback and duplicate React keys
+- [x] The sidebar footer and global language toggle are removed; signed-in users choose English or French on the new `/profile` screen, which also syncs `profiles.locale`
 - [x] Owners manage per-restaurant accepted payment methods and POS mode; Stripe keys and the export URL stay in server env and are shown only as configured/unconfigured status
 - [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding or email-rate-limit failures and land back on the invitation
 - [x] New tests: `tests/app-url.test.ts`, `tests/public-request.test.ts`, expanded order/payment/reservation/role/module tests
@@ -386,3 +387,9 @@ Goal: close the review findings across the existing surfaces without changing pr
 - `getMemberships()` now filters by the signed-in user id in addition to RLS. Without that filter, a stale active-restaurant cookie could fall back to another user's owner membership and expose Settings/Reports/Staff/Inventory to a server.
 - The restaurant switcher deduplicates options by restaurant id. This removes the React duplicate-key warning caused by multiple membership rows for the same tenant.
 - `/staff` now checks the module registry as well as `canManageStaff`, and `/reports` checks `canViewReports` as well as `canAccessModule`. Added tests for server module exclusions and option deduplication.
+
+### 2026-11-27 — Profile language preference
+
+- Removed the `Offline-ready · EN / FR · CAD` sidebar footer and the global language switcher from the authenticated header. The header now links to `/profile` from both mobile and desktop.
+- Added `/profile` with account details and an English/French switcher. `setLocale` still sets `NEXT_LOCALE` for the device and now also syncs `profiles.locale` for signed-in users; public QR pages keep a switcher for anonymous visitors.
+- Added an English/French message-key parity test so future profile or navigation copy stays translated.

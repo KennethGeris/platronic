@@ -1,12 +1,13 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { LocaleSwitcher } from "@/components/locale-switcher";
+import { UserRound } from "lucide-react";
 import { RestaurantSwitcher } from "@/components/restaurant-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
-import { Badge } from "@/components/ui/badge";
 import type { ActiveSession } from "@/lib/auth/dal";
 import { uniqueRestaurantOptions } from "@/lib/auth/restaurant-options";
 
 export async function AppHeader({ session }: { session: ActiveSession }) {
+  const common = await getTranslations("common");
   const roles = await getTranslations("roles");
   const options = uniqueRestaurantOptions(
     session.memberships.flatMap((membership) =>
@@ -44,13 +45,20 @@ export async function AppHeader({ session }: { session: ActiveSession }) {
             {roles(session.role)}
           </p>
         </div>
-        <Badge variant="neutral" className="hidden max-w-48 truncate md:inline-flex">
-          {session.user.email}
-        </Badge>
+        <Link
+          href="/profile"
+          aria-label={common("profile")}
+          title={common("profile")}
+          className="inline-flex max-w-48 items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <UserRound className="size-4 shrink-0" aria-hidden="true" />
+          <span className="hidden truncate md:inline">
+            {session.user.email ?? common("profile")}
+          </span>
+        </Link>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <LocaleSwitcher />
         <SignOutButton />
       </div>
     </header>

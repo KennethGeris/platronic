@@ -27,7 +27,17 @@
     "scaffolded": "Ce module est en place et prêt pour ses fonctionnalités.",
     "open": "Ouvrir",
     "learnMore": "En savoir plus",
-    "viewAll": "Tout voir"
+    "viewAll": "Tout voir",
+    "profile": "Profil"
+  },
+  "profile": {
+    "title": "Votre profil",
+    "subtitle": "Détails du compte et préférences personnelles.",
+    "accountTitle": "Compte",
+    "nameLabel": "Nom complet",
+    "emailLabel": "Courriel",
+    "languageTitle": "Langue",
+    "languageHint": "Choisissez la langue utilisée dans Platoric. Cela ne modifie pas la langue par défaut de votre restaurant."
   },
   "landing": {
     "eyebrow": "Pour les restaurants de quartier",

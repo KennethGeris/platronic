@@ -268,7 +268,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 ## 7. Internationalization
 
 - Locales: `en`, `fr`; default `en`.
-- Locale stored in the `NEXT_LOCALE` cookie; switched via a Server Action that sets the cookie and revalidates the layout.
+- Locale stored in the `NEXT_LOCALE` cookie; switched via a Server Action that sets the cookie, syncs `profiles.locale` for signed-in users, and revalidates the layout. Authenticated users change it on `/profile`; the public QR menu keeps its own toggle.
 - UI strings live in `src/messages/{en,fr}.json`.
 - Menu content is bilingual in the database (`name_en`, `name_fr`, `description_en`, `description_fr`).
 - Currency and dates use `Intl` with `en-CA` / `fr-CA` and `CAD`.

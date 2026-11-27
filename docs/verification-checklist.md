@@ -45,6 +45,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 21. Sign in as a server and cashier: confirm they see no revenue, reports, low-stock card, inventory, staff, settings link, or payment-integration controls, and that opening those URLs directly returns 404. Confirm the restaurant switcher shows each restaurant once with no duplicate-key warning. Sign in as kitchen: confirm only the kitchen screen is reachable and sign-in lands there.
 22. As an owner, open `/settings`, toggle Interac off and on, confirm the card option is disabled when Stripe is absent, and confirm export mode is disabled when `POS_ADAPTER`/`POS_EXPORT_URL` are absent.
 23. As a manager, confirm `/settings` payment controls are read-only and a direct POST to the action is refused; confirm no Stripe key or export URL is visible anywhere in the page source.
+24. Confirm the sidebar footer no longer shows `Offline-ready · EN / FR · CAD` and there is no language toggle in the authenticated header. Open `/profile`, switch to French, confirm the whole app (including the public QR menu) changes language, sign out and back in, and confirm the choice persists via `profiles.locale`.
 
 ## Offline / PWA production test
 

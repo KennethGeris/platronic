@@ -27,7 +27,17 @@
     "scaffolded": "This module is scaffolded and ready for its feature work.",
     "open": "Open",
     "learnMore": "Learn more",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "profile": "Profile"
+  },
+  "profile": {
+    "title": "Your profile",
+    "subtitle": "Account details and personal preferences.",
+    "accountTitle": "Account",
+    "nameLabel": "Full name",
+    "emailLabel": "Email",
+    "languageTitle": "Language",
+    "languageHint": "Choose the language used across Platoric. This does not change your restaurant's default language."
   },
   "landing": {
     "eyebrow": "For neighbourhood restaurants",
