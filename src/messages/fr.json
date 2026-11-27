@@ -1,7 +1,7 @@
 {
   "common": {
     "appName": "Platoric",
-    "tagline": "Gestion de restaurant conçue pour les petits restaurants",
+    "tagline": "Gestion de restaurant simplifiée",
     "loading": "Chargement…",
     "save": "Enregistrer",
     "saving": "Enregistrement…",
@@ -30,20 +30,20 @@
     "viewAll": "Tout voir"
   },
   "landing": {
-    "eyebrow": "Pour les restaurants de petites villes",
+    "eyebrow": "Pour les restaurants de quartier",
     "title": "Gérez votre restaurant sans les coûts d'une grande chaîne",
     "subtitle": "Commandes, tables, menus, personnel et rapports dans une seule application web simple. Conçue pour les tablettes et téléphones que vous possédez déjà — et pour continuer à fonctionner quand Internet ne fonctionne pas.",
     "getStarted": "Commencer",
     "signIn": "Se connecter",
     "viewDemoMenu": "Voir un menu de démonstration",
-    "featuresTitle": "Tout ce dont un petit restaurant a besoin",
+    "featuresTitle": "Tout ce dont votre restaurant a besoin",
     "featureOrders": "Prenez des commandes au comptoir ou par QR, suivez-les de la cuisine au comptoir.",
     "featureMenu": "Gardez les menus et les stocks synchronisés en anglais et en français.",
     "featureTables": "Gérez les tables, les réservations et les clients sans cahier papier.",
     "featureStaff": "Des rôles simples et une connexion par NIP pour les tablettes partagées.",
     "featureOffline": "Continuez à prendre des commandes quand la connexion tombe, puis synchronisez automatiquement.",
     "featureReports": "Consultez les ventes du jour, les articles populaires et les stocks faibles en un coup d'œil.",
-    "trustLine": "Hébergé dans le nuage, multi-restaurant, et abordable pour les entreprises communautaires."
+    "trustLine": "Hébergé dans le nuage, multi-restaurant, et à tarification simple."
   },
   "auth": {
     "loginTitle": "Bon retour",

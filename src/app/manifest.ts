@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Platoric",
     short_name: "Platoric",
     description:
-      "Restaurant management built for small restaurants. Orders, menus, tables, staff, and reporting in one simple web app.",
+      "Simple restaurant management for orders, menus, tables, staff, and reporting in one web app.",
     start_url: "/",
     scope: "/",
     display: "standalone",

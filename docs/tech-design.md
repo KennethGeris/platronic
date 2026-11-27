@@ -6,7 +6,7 @@ Visual index: [`docs/ecosystem.md`](./ecosystem.md) — Mermaid diagrams for the
 
 ## 1. Product context
 
-Platoric is a multi-tenant SaaS for small restaurants. Each restaurant is an isolated tenant. The first release targets **Canada**, with **English and French** UI and **CAD** currency. Staff use the app on low-cost tablets and phones; customers can scan a table QR code to browse a localized menu and place an order, then **pay at the counter**.
+Platoric is a multi-tenant SaaS for restaurants. Each restaurant is an isolated tenant. The first release targets **Canada**, with **English and French** UI and **CAD** currency. Staff use the app on low-cost tablets and phones; customers can scan a table QR code to browse a localized menu and place an order, then **pay at the counter**.
 
 ### MVP goals
 
@@ -96,7 +96,7 @@ Supabase was compared against other managed databases and BaaS options before co
 
 The product is meant to be sold to many restaurants, so tenancy is first-class rather than a single-restaurant deployment.
 
-**Chosen pattern: pooled multi-tenancy with RLS, silo-ready.** All tenants share one database and schema, with `restaurant_id` on every tenant table and RLS as the enforcement boundary (AWS SaaS Lens calls this the *pool* model). It is the cheapest to operate and migrate and comfortably handles thousands of small restaurants. *Bridge* (schema per tenant) and *silo* (database per tenant) remain options for chains or compliance-sensitive customers; they are not built now.
+**Chosen pattern: pooled multi-tenancy with RLS, silo-ready.** All tenants share one database and schema, with `restaurant_id` on every tenant table and RLS as the enforcement boundary (AWS SaaS Lens calls this the *pool* model). It is the cheapest to operate and migrate and comfortably handles thousands of restaurants. *Bridge* (schema per tenant) and *silo* (database per tenant) remain options for chains or compliance-sensitive customers; they are not built now.
 
 **Request flow.** Every request resolves a tenant context, then passes it explicitly through the data layer:
 
@@ -326,7 +326,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 9 | Pooled multi-tenancy with RLS, silo-ready tenant boundary | Accepted |
 | 10 | Keep Supabase for the MVP; Neon/Aurora is the escape hatch | Accepted — revisit if pricing, residency, or lock-in changes |
 | 11 | Single-plan floor layout + table sessions (seat counts, occupancy, running bills, checkout-chosen splits) | Proposed — post-MVP |
-| 12 | Affordable small-restaurant positioning; build/defer/partner split from the all-in-one benchmark | Accepted — see `product-strategy.md` |
+| 12 | Affordable restaurant positioning; build/defer/partner split from the all-in-one benchmark | Accepted — see `product-strategy.md` |
 | 13 | "Keep your POS" wedge with a common `PosAdapter` interface; no rip-and-replace | Accepted |
 | 14 | Server-side entitlements so restaurants pick only the modules they pay for | Accepted — implement before selling add-ons |
 | 15 | Buy/partner for payments, SMS, delivery, and AI phone; never own logistics or telecom | Accepted |

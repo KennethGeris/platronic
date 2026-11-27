@@ -158,7 +158,7 @@ flowchart LR
 
 ## 5. Product surface map — build, defer, partner
 
-Benchmarked against an all-in-one suite feature list, adapted for small restaurants. Full rationale in `product-strategy.md`.
+Benchmarked against an all-in-one suite feature list, adapted for restaurant operations. Full rationale in `product-strategy.md`.
 
 ```mermaid
 flowchart LR

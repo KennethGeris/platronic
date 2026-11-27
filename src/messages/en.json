@@ -1,7 +1,7 @@
 {
   "common": {
     "appName": "Platoric",
-    "tagline": "Restaurant management built for small restaurants",
+    "tagline": "Restaurant management made simple",
     "loading": "Loading…",
     "save": "Save",
     "saving": "Saving…",
@@ -30,20 +30,20 @@
     "viewAll": "View all"
   },
   "landing": {
-    "eyebrow": "For small-town restaurants",
+    "eyebrow": "For neighbourhood restaurants",
     "title": "Run your restaurant without the enterprise price tag",
     "subtitle": "Orders, tables, menus, staff, and reporting in one simple web app. Built to work on the tablets and phones you already own — and to keep working when the internet doesn't.",
     "getStarted": "Get started",
     "signIn": "Sign in",
     "viewDemoMenu": "View a demo menu",
-    "featuresTitle": "Everything a small restaurant needs",
+    "featuresTitle": "Everything your restaurant needs",
     "featureOrders": "Take staff and QR orders, track them from kitchen to counter.",
     "featureMenu": "Keep menus and stock counts in sync in English and French.",
     "featureTables": "Manage tables, reservations, and walk-ins without a paper book.",
     "featureStaff": "Simple roles and PIN sign-in for shared tablets.",
     "featureOffline": "Keep taking orders when the connection drops, then sync automatically.",
     "featureReports": "See daily sales, top items, and low stock at a glance.",
-    "trustLine": "Cloud-hosted, multi-restaurant, and priced for small restaurants."
+    "trustLine": "Cloud-hosted, multi-restaurant, and simply priced."
   },
   "auth": {
     "loginTitle": "Welcome back",

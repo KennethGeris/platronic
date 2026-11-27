@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s · Platoric",
   },
   description:
-    "Restaurant management built for small restaurants. Orders, menus, tables, staff, and reporting in one simple web app.",
+    "Simple restaurant management for orders, menus, tables, staff, and reporting in one web app.",
   applicationName: "Platoric",
   icons: {
     apple: "/icons/apple-touch-icon.png",

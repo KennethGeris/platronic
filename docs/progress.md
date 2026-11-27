@@ -225,7 +225,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 ### 2026-11-27 — Product positioning against all-in-one suites
 
 - Captured the Platepoint-style feature benchmark supplied by the user in a new `docs/product-strategy.md`: online ordering, AI phone, POS, KDS, delivery, bookings, loyalty, guest experience, back office, marketing, POS integration, and branded website.
-- Positioning: affordable small-restaurant stack (~$29–79/month hypothesis), "keep your POS" wedge, cheap hardware, offline-tolerant, EN/FR and CAD. Competitor pricing could not be verified publicly, so pricing is explicitly a hypothesis to validate.
+- Positioning: affordable restaurant stack (~$29–79/month hypothesis), "keep your POS" wedge, cheap hardware, offline-tolerant, EN/FR and CAD. Competitor pricing could not be verified publicly, so pricing is explicitly a hypothesis to validate.
 - Classified every benchmark feature as build now, build later, buy/partner, or defer. Deferred: AI phone agent, driver app, 30+ website templates, gift-card liability, in-house delivery tracking. Bought/partnered: Stripe, Twilio, Uber Direct/DoorDash, POS adapters.
 - Added architecture implications: server-side entitlements for pick-only-what-you-need billing, `PosAdapter` interface, domain event outbox for integrations, and a clear buy boundary.
 - Added a product surface Mermaid diagram to `docs/ecosystem.md` §5 and linked `product-strategy.md` from `tech-design.md`, `ecosystem.md`, and this file.

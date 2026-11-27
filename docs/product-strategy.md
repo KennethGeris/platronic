@@ -1,10 +1,10 @@
-# Product strategy — the affordable small-restaurant stack
+# Product strategy — the affordable restaurant stack
 
 Last updated: 2026-11-27
 
 ## Positioning
 
-**Platoric: everything a small restaurant runs on — but only pay for what you use.** The benchmark is an all-in-one suite like Platepoint, but the target customer is a one- or two-location family restaurant that cannot justify enterprise pricing or a rip-and-replace POS migration.
+**Platoric: everything a restaurant runs on — but only pay for what you use.** The benchmark is an all-in-one suite like Platepoint, but the target customer is a one- or two-location family restaurant that cannot justify enterprise pricing or a rip-and-replace POS migration.
 
 Three promises:
 
@@ -27,7 +27,7 @@ Platepoint's current pricing could not be verified from public sources during th
 | Pillar | Benchmark feature | Our stance | Phase | Build / buy / partner |
 | --- | --- | --- | --- | --- |
 | Online ordering | Branded ordering site, pickup/delivery, online card payments | QR menu + pay at counter first; hosted ordering page next; online card payment after Stripe is wired | 3–4 | Build UX, buy Stripe |
-| AI phone agent | Answers calls, takes orders and bookings | **Defer.** High cost, accuracy risk, and low trust for small restaurants; partner later only if pilots demand it | Partner | Partner |
+| AI phone agent | Answers calls, takes orders and bookings | **Defer.** High cost, accuracy risk, and low trust for restaurants; partner later only if pilots demand it | Partner | Partner |
 | POS | Floor plan, tabs, split bills, debit, cash, Z report | Build floor plan, table sessions, running bills, checkout-chosen splits, cash; debit/Z report via Stripe Terminal later | 3–4 | Build + buy terminal |
 | Kitchen display | Tickets by station, timers, recall, live updates | Build realtime KDS; station routing and timers next | 3–4 | Build |
 | Delivery and drivers | Driver app, dispatch, live tracking, Uber Direct/DoorDash fallback | **No own driver app.** Integrate aggregators when a customer asks | 5+ | Partner |
@@ -62,7 +62,7 @@ Everything else is a gated module or a partner integration. **Success metric:** 
 | Add-ons | $10–20/mo each | SMS marketing, delivery integration, POS sync, AI phone (partner cost passed through) |
 | Pilot | Free for 60 days | Full Growth features for two design-partner restaurants |
 
-Validate before committing: interview 10 small restaurants on current monthly spend and switching appetite, then run two 4-week pilots. If Supabase/Vercel costs plus support push margins too thin, raise the Starter floor to $39 or price per additional location.
+Validate before committing: interview 10 restaurants on current monthly spend and switching appetite, then run two 4-week pilots. If Supabase/Vercel costs plus support push margins too thin, raise the Starter floor to $39 or price per additional location.
 
 ## Architecture consequences
 
@@ -76,7 +76,7 @@ These extend the pooled, RLS-backed modular monolith in `tech-design.md`:
 
 ## Validation plan
 
-1. Interview 10 small restaurants: current tools, monthly spend, worst workflow pain, and which POS they refuse to replace.
+1. Interview 10 restaurants: current tools, monthly spend, worst workflow pain, and which POS they refuse to replace.
 2. Run two 4-week pilots; measure orders/day, offline incidents, training time, and support tickets.
 3. Build a POS connector only when 2+ pilots use that POS. Build SMS marketing only after consent flows are reviewed for CASL.
 4. Revisit pricing after pilots; do not pre-commit to a price that cannot cover support.
