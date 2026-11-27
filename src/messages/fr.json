@@ -417,5 +417,40 @@
       "invalidTable": "Choisissez une table de ce restaurant.",
       "generic": "Impossible d'enregistrer la table. Veuillez réessayer."
     }
+  },
+  "customersUi": {
+    "title": "Clients",
+    "subtitle": "Conservez les coordonnées et les soldes de fidélité au même endroit.",
+    "addCustomer": "Ajouter un client",
+    "edit": "Modifier",
+    "name": "Nom",
+    "email": "Courriel",
+    "phone": "Téléphone",
+    "notes": "Notes",
+    "balance": "{count, plural, one {# point} other {# points}}",
+    "recentActivity": "Activité récente des points",
+    "noActivity": "Aucune activité de points pour le moment.",
+    "adjustPoints": "Ajuster les points",
+    "pointsDelta": "Points (+ ou -)",
+    "reason": "Motif",
+    "reasonPlaceholder": "p. ex. achat en magasin",
+    "manualCorrection": "Correction manuelle (permet un solde négatif)",
+    "manualCorrectionHint": "Seuls les propriétaires et les gestionnaires peuvent créer un solde négatif.",
+    "saved": "Enregistré",
+    "pointsSaved": "Points mis à jour",
+    "readOnly": "Vous avez un accès en lecture seule aux clients.",
+    "empty": "Aucun client pour le moment. Ajoutez votre premier client.",
+    "noResults": "Aucun client ne correspond à votre recherche.",
+    "loadError": "Impossible de charger les clients. Vérifiez votre connexion et réessayez.",
+    "searchLabel": "Rechercher un client",
+    "searchPlaceholder": "Nom, courriel ou téléphone",
+    "errors": {
+      "invalidInput": "Vérifiez les renseignements du client, puis réessayez.",
+      "forbidden": "Vous n'avez pas la permission de gérer les clients.",
+      "invalidCustomer": "Choisissez un client de ce restaurant.",
+      "negativeBalance": "Cet ajustement rendrait le solde négatif. La correction manuelle est réservée aux propriétaires et gestionnaires.",
+      "manualCorrectionForbidden": "Seuls les propriétaires et les gestionnaires peuvent appliquer une correction manuelle.",
+      "generic": "Impossible d'enregistrer. Veuillez réessayer."
+    }
   }
 }

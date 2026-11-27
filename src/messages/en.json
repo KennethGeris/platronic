@@ -417,5 +417,40 @@
       "invalidTable": "Choose a table from this restaurant.",
       "generic": "Could not save the table. Please try again."
     }
+  },
+  "customersUi": {
+    "title": "Customers",
+    "subtitle": "Keep contact details and loyalty balances in one place.",
+    "addCustomer": "Add customer",
+    "edit": "Edit",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "notes": "Notes",
+    "balance": "{count, plural, one {# point} other {# points}}",
+    "recentActivity": "Recent point activity",
+    "noActivity": "No point activity yet.",
+    "adjustPoints": "Adjust points",
+    "pointsDelta": "Points (+ or -)",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. In-store purchase",
+    "manualCorrection": "Manual correction (allows a negative balance)",
+    "manualCorrectionHint": "Only owners and managers can create a negative balance.",
+    "saved": "Saved",
+    "pointsSaved": "Points updated",
+    "readOnly": "You have read-only access to customers.",
+    "empty": "No customers yet. Add your first customer.",
+    "noResults": "No customers match your search.",
+    "loadError": "Could not load customers. Check your connection and try again.",
+    "searchLabel": "Search customers",
+    "searchPlaceholder": "Name, email, or phone",
+    "errors": {
+      "invalidInput": "Check the customer details and try again.",
+      "forbidden": "You don't have permission to manage customers.",
+      "invalidCustomer": "Choose a customer from this restaurant.",
+      "negativeBalance": "This adjustment would make the balance negative. Manual correction is limited to owners and managers.",
+      "manualCorrectionForbidden": "Only owners and managers can apply a manual correction.",
+      "generic": "Could not save. Please try again."
+    }
   }
 }
