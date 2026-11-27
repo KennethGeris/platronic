@@ -13,6 +13,7 @@ import {
   type BillSplitMode,
 } from "@/lib/bills/split";
 import type { BillDetail, BillFormState } from "@/lib/bills/types";
+import { localizedText } from "@/lib/i18n/localized";
 import { centsToInput, formatCurrency } from "@/lib/money";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -238,7 +239,11 @@ function BillPanelContent({
                 ) : (
                   <ul className="space-y-2">
                     {items.map((item) => {
-                      const label = isFrench ? item.name_fr : item.name_en;
+                      const label = localizedText(
+                        item.name_en,
+                        item.name_fr,
+                        isFrench,
+                      );
                       return (
                         <li
                           key={item.id}

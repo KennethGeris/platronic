@@ -48,7 +48,7 @@ async function requireMenuEditor(): Promise<ActiveSession | null> {
 function formValues(formData: FormData) {
   return {
     nameEn: formData.get("nameEn"),
-    nameFr: formData.get("nameFr"),
+    nameFr: formData.get("nameFr") ?? "",
     sortOrder: formData.get("sortOrder") ?? 0,
     categoryId: formData.get("categoryId") ?? "",
     descriptionEn: formData.get("descriptionEn") ?? "",
@@ -228,7 +228,7 @@ export async function toggleMenuItemAction(formData: FormData): Promise<void> {
 function modifierValues(formData: FormData) {
   return {
     nameEn: formData.get("nameEn"),
-    nameFr: formData.get("nameFr"),
+    nameFr: formData.get("nameFr") ?? "",
     priceDeltaCents: formData.get("priceDelta") ?? "0",
   };
 }

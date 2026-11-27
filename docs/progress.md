@@ -10,7 +10,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` not started
 
 **Phase 6 — Floor plan and table service**
 
-Goal: turn the static table list into a live floor with seat-count layout, table sessions, running bills, and checkout splits. **Phase 6 is complete and committed** in `e72ec66` and `3e244d1`; lint, typecheck, 32 files / 246 tests, and build pass on `3e244d1`. Only the manual Supabase, browser/PWA, and production checks below remain.
+Goal: turn the static table list into a live floor with seat-count layout, table sessions, running bills, and checkout splits. **Phase 6 is complete and committed** in `e72ec66` and `3e244d1`; lint, typecheck, 32 files / 246 tests, and build passed on `3e244d1`. Only the manual Supabase, browser/PWA, and production checks below remain.
 
 - [x] `supabase/migrations/0011_floor_plan_and_sessions.sql` adds one floor plan per restaurant, sections, table layout columns, table sessions, session links, bill splits/items, tenant-bound FKs, triggers, status reconciliation, role-gated RPCs, RLS, grants, and audit entries
 - [x] `supabase/migrations/0012_floor_realtime.sql` publishes `table_sessions` and `bill_splits` with FULL replica identity using the 0006 publication guard
@@ -491,3 +491,11 @@ Goal: turn the static table list into a live floor with seat-count layout, table
 - Added the research-backed next bets to `product-strategy.md` and a matching product-surface/roadmap view to `ecosystem.md`: waiter call/bill request, KDS station routing/timers, receipts/closeout, waitlist/reminders, guest profiles, menu operations, POS adapters, and entitlements.
 - Research sources reviewed: Toast full-service POS and 2026 POS guide, GustoQR flat-fee QR ordering, and Resos no-show/reminder data. All are vendor sources and are treated as signals to validate with pilots, not neutral benchmarks.
 - No code changed in this pass; `git` commit records the documentation update separately from the Phase 6 implementation.
+
+### 2026-11-27 — Optional French menu copy and menu-item report metrics
+
+- Made French category names, item names/descriptions, and modifier names optional in the menu builder. Blank French values now fall back to the English value at save time, so public QR menus, staff order entry, KDS, bills, and order snapshots never show an empty localized label.
+- Added `localizedText()` as a shared display fallback and applied it to the public menu DTO, QR menu, order manager, kitchen board, bill panel, and reports. Legacy rows with empty French values render English without another migration.
+- Added full menu-item metrics to Reports: units sold, paid-order count, and revenue for every sold item, with links to sort by best/lowest revenue, most/least ordered, or name. The range selector preserves the active sort.
+- Added tests for French fallback in menu/modifier schemas, the shared localized helper, report sort parsing, and item-metric sorting/order counts. Current tree: 33 files / 254 tests.
+- Full local checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`. Manual Supabase SQL, browser/PWA, and production config items remain unchanged.

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { aggregateReport } from "@/lib/reports/aggregate";
-import { parseReportRange, reportWindow } from "@/lib/reports/schemas";
+import {
+  parseReportRange,
+  parseReportSort,
+  reportWindow,
+} from "@/lib/reports/schemas";
 import type { ReportSource, ReportWindow } from "@/lib/reports/types";
 
 const window: ReportWindow = {
@@ -144,6 +148,12 @@ describe("report ranges", () => {
     expect(parseReportRange(undefined)).toBe("today");
   });
 
+  it("falls back from unknown menu item sorts to best sellers", () => {
+    expect(parseReportSort("quantity-asc")).toBe("quantity-asc");
+    expect(parseReportSort("all")).toBe("revenue-desc");
+    expect(parseReportSort(undefined)).toBe("revenue-desc");
+  });
+
   it("uses UTC day boundaries and ends at the current instant", () => {
     const now = new Date("2026-11-27T18:45:00.000Z");
     expect(reportWindow("today", now)).toEqual({
@@ -197,6 +207,7 @@ describe("aggregateReport", () => {
         nameFr: "Pizza",
         quantity: 3,
         revenueCents: 1800,
+        orderCount: 2,
       },
       {
         id: "item-b",
@@ -204,8 +215,30 @@ describe("aggregateReport", () => {
         nameFr: "Café",
         quantity: 3,
         revenueCents: 900,
+        orderCount: 1,
       },
     ]);
+  });
+
+  it("exposes all item metrics and sorts them by the requested field", () => {
+    const report = aggregateReport(source, window);
+
+    expect(report.menuItemMetrics).toEqual(report.topItems);
+    expect(
+      aggregateReport(source, window, "revenue-asc").menuItemMetrics.map(
+        (item) => item.id,
+      ),
+    ).toEqual(["item-b", "item-a"]);
+    expect(
+      aggregateReport(source, window, "quantity-asc").menuItemMetrics.map(
+        (item) => item.id,
+      ),
+    ).toEqual(["item-b", "item-a"]);
+    expect(
+      aggregateReport(source, window, "name-asc").menuItemMetrics.map(
+        (item) => item.id,
+      ),
+    ).toEqual(["item-b", "item-a"]);
   });
 
   it("summarizes low stock using the shared threshold rule", () => {
@@ -224,6 +257,7 @@ describe("aggregateReport", () => {
     expect(report.grossSalesCents).toBe(0);
     expect(report.taxCollectedCents).toBe(0);
     expect(report.topItems).toEqual([]);
+    expect(report.menuItemMetrics).toEqual([]);
     expect(report.lowStock).toEqual([]);
   });
 });

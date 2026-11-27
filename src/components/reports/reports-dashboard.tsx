@@ -3,12 +3,20 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { localizedText } from "@/lib/i18n/localized";
 import { formatCurrency } from "@/lib/money";
-import { REPORT_RANGES, type ReportRange, type ReportSummary } from "@/lib/reports/types";
+import {
+  REPORT_RANGES,
+  REPORT_SORTS,
+  type ReportRange,
+  type ReportSort,
+  type ReportSummary,
+} from "@/lib/reports/types";
 
 type Props = {
   summary: ReportSummary;
   range: ReportRange;
+  sort: ReportSort;
   locale: string;
 };
 
@@ -20,9 +28,10 @@ function formatDateRange(from: string, to: string, locale: string): string {
   return `${formatter.format(new Date(from))} – ${formatter.format(new Date(to))}`;
 }
 
-export function ReportsDashboard({ summary, range, locale }: Props) {
+export function ReportsDashboard({ summary, range, sort, locale }: Props) {
   const t = useTranslations("reportsUi");
   const rangeT = useTranslations("reportsUi.ranges");
+  const sortT = useTranslations("reportsUi.sorts");
   const methodT = useTranslations("reportsUi.methods");
 
   const money = (cents: number) =>
@@ -42,7 +51,7 @@ export function ReportsDashboard({ summary, range, locale }: Props) {
           {REPORT_RANGES.map((option) => (
             <Link
               key={option}
-              href={`/reports?range=${option}`}
+              href={`/reports?range=${option}&sort=${sort}`}
               aria-current={option === range ? "page" : undefined}
               className={`rounded px-3 py-1.5 text-sm font-medium transition-colors ${
                 option === range
@@ -93,7 +102,7 @@ export function ReportsDashboard({ summary, range, locale }: Props) {
         </Card>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section className="space-y-4">
         <Card>
           <CardHeader>
             <CardTitle>{t("salesByMethod")}</CardTitle>
@@ -120,33 +129,77 @@ export function ReportsDashboard({ summary, range, locale }: Props) {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>{t("topItems")}</CardTitle>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle>{t("menuItemMetrics")}</CardTitle>
+            <nav
+              aria-label={t("sortLabel")}
+              className="flex flex-wrap gap-1 rounded-md border border-border bg-muted p-1"
+            >
+              {REPORT_SORTS.map((option) => (
+                <Link
+                  key={option}
+                  href={`/reports?range=${range}&sort=${option}`}
+                  aria-current={option === sort ? "page" : undefined}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    option === sort
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {sortT(option)}
+                </Link>
+              ))}
+            </nav>
           </CardHeader>
           <CardContent>
-            {summary.topItems.length === 0 ? (
+            {summary.menuItemMetrics.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noTopItems")}</p>
             ) : (
-              <ul className="divide-y divide-border text-sm">
-                {summary.topItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-center justify-between gap-4 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">
-                        {locale === "fr" ? item.nameFr : item.nameEn}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {t("items", { count: item.quantity })}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-semibold tabular-nums">
-                      {money(item.revenueCents)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                      <th className="pb-2 pr-4 font-medium">{t("itemColumn")}</th>
+                      <th className="pb-2 pr-4 text-right font-medium">
+                        {t("soldColumn")}
+                      </th>
+                      <th className="pb-2 pr-4 text-right font-medium">
+                        {t("ordersColumn")}
+                      </th>
+                      <th className="pb-2 text-right font-medium">
+                        {t("revenueColumn")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.menuItemMetrics.map((item, index) => (
+                      <tr key={item.id} className="border-t border-border">
+                        <td className="py-2 pr-4">
+                          <span className="mr-2 text-muted-foreground">
+                            #{index + 1}
+                          </span>
+                          <span className="font-medium">
+                            {localizedText(
+                              item.nameEn,
+                              item.nameFr,
+                              locale === "fr",
+                            )}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-4 text-right tabular-nums">
+                          {item.quantity}
+                        </td>
+                        <td className="py-2 pr-4 text-right tabular-nums">
+                          {item.orderCount}
+                        </td>
+                        <td className="py-2 text-right font-semibold tabular-nums">
+                          {money(item.revenueCents)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </CardContent>
         </Card>

@@ -5,6 +5,7 @@ import { GuestTabs } from "@/components/bookings/guest-tabs";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { PublicMenu } from "@/components/qr/public-menu";
+import { localizedText } from "@/lib/i18n/localized";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   PublicMenuCategory,
@@ -65,16 +66,16 @@ async function loadMenu(slug: string, tableToken: string) {
     (category) => ({
       id: category.id,
       nameEn: category.name_en,
-      nameFr: category.name_fr,
+      nameFr: localizedText(category.name_en, category.name_fr, true),
     }),
   );
   const items: PublicMenuItem[] = (itemsResult.data ?? []).map((item) => ({
     id: item.id,
     categoryId: item.category_id,
     nameEn: item.name_en,
-    nameFr: item.name_fr,
+    nameFr: localizedText(item.name_en, item.name_fr, true),
     descriptionEn: item.description_en,
-    descriptionFr: item.description_fr,
+    descriptionFr: localizedText(item.description_en, item.description_fr, true),
     priceCents: item.price_cents,
     isAvailable: item.is_available,
   }));

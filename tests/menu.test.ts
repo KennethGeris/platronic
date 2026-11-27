@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { categorySchema, menuItemSchema } from "@/lib/menu/schemas";
+import {
+  categorySchema,
+  menuItemSchema,
+  modifierSchema,
+} from "@/lib/menu/schemas";
 
 const itemInput = {
   categoryId: "",
@@ -30,10 +34,21 @@ describe("categorySchema", () => {
     });
   });
 
-  it("rejects an empty localized name", () => {
+  it("rejects an empty English name", () => {
     expect(
       categorySchema.safeParse({ nameEn: "", nameFr: "Plats" }).success,
     ).toBe(false);
+  });
+
+  it("uses the English name when the French name is blank", () => {
+    const parsed = categorySchema.safeParse({
+      nameEn: "  Mains  ",
+      nameFr: "",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.nameFr).toBe("Mains");
   });
 });
 
@@ -63,6 +78,19 @@ describe("menuItemSchema", () => {
     expect(parsed.data.priceCents).toBe(825);
   });
 
+  it("uses English name and description when the French fields are blank", () => {
+    const parsed = menuItemSchema.safeParse({
+      ...itemInput,
+      nameFr: "",
+      descriptionFr: "",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.nameFr).toBe("Poutine");
+    expect(parsed.data.descriptionFr).toBe("Gravy and cheese curds");
+  });
+
   it("rejects invalid category ids and prices", () => {
     expect(
       menuItemSchema.safeParse({
@@ -73,5 +101,19 @@ describe("menuItemSchema", () => {
     expect(
       menuItemSchema.safeParse({ ...itemInput, priceCents: "-1" }).success,
     ).toBe(false);
+  });
+});
+
+describe("modifierSchema", () => {
+  it("uses the English name when the French name is blank", () => {
+    const parsed = modifierSchema.safeParse({
+      nameEn: "Extra cheese",
+      nameFr: "",
+      priceDeltaCents: "1.50",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.nameFr).toBe("Extra cheese");
   });
 });

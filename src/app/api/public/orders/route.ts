@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
+import { localizedText } from "@/lib/i18n/localized";
 import type { ErrorCode } from "@/lib/orders/public-errors";
 import { isOrderComplete } from "@/lib/orders/integrity";
 import {
@@ -55,7 +56,7 @@ function toPublicModifier(modifier: ServerMenuModifier): PublicMenuModifier {
     id: modifier.id,
     menuItemId: modifier.menu_item_id,
     nameEn: modifier.name_en,
-    nameFr: modifier.name_fr,
+    nameFr: localizedText(modifier.name_en, modifier.name_fr, true),
     priceDeltaCents: modifier.price_delta_cents,
   };
 }
@@ -303,7 +304,11 @@ async function placeQrOrder(
         order_id: order.id,
         menu_item_id: line.menuItem.id,
         name_en: line.menuItem.name_en,
-        name_fr: line.menuItem.name_fr,
+        name_fr: localizedText(
+          line.menuItem.name_en,
+          line.menuItem.name_fr,
+          true,
+        ),
         unit_price_cents: line.unitPriceCents,
         quantity: line.quantity,
         line_total_cents: line.unitPriceCents * line.quantity,
@@ -330,7 +335,7 @@ async function placeQrOrder(
         order_item_id: orderItemId,
         menu_modifier_id: modifier.id,
         name_en: modifier.name_en,
-        name_fr: modifier.name_fr,
+        name_fr: localizedText(modifier.name_en, modifier.name_fr, true),
         price_delta_cents: modifier.price_delta_cents,
       })),
   );

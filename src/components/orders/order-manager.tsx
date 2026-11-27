@@ -21,6 +21,7 @@ import {
   sumModifierDeltaCents,
 } from "@/lib/orders/pricing";
 import { encodeOrderItemRef } from "@/lib/orders/schemas";
+import { localizedText } from "@/lib/i18n/localized";
 import { centsToInput, formatCurrency } from "@/lib/money";
 import type {
   DiningTableRow,
@@ -269,7 +270,7 @@ function CreateOrderForm({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="min-w-0 truncate">
-                      {isFrench ? item.name_fr : item.name_en}
+                      {localizedText(item.name_en, item.name_fr, isFrench)}
                     </span>
                     <Input
                       type="number"
@@ -279,7 +280,7 @@ function CreateOrderForm({
                       defaultValue={0}
                       className="h-9 w-16 px-2 text-center"
                       aria-label={t("quantityAria", {
-                        item: isFrench ? item.name_fr : item.name_en,
+                        item: localizedText(item.name_en, item.name_fr, isFrench),
                       })}
                     />
                   </div>
@@ -301,7 +302,11 @@ function CreateOrderForm({
                               className="size-4"
                             />
                             <span>
-                              {isFrench ? modifier.nameFr : modifier.nameEn}
+                              {localizedText(
+                                modifier.nameEn,
+                                modifier.nameFr,
+                                isFrench,
+                              )}
                             </span>
                           </label>
                           {selectedIds.includes(modifier.id) ? (
@@ -553,7 +558,7 @@ export function OrderManager({
                         >
                           <span>
                             {item.quantity} ×{" "}
-                            {isFrench ? item.name_fr : item.name_en}
+                            {localizedText(item.name_en, item.name_fr, isFrench)}
                             {item.notes ? (
                               <span className="block text-xs text-muted-foreground">
                                 {item.notes}

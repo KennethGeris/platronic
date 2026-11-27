@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { REPORT_RANGES, type ReportRange, type ReportWindow } from "./types";
+import {
+  REPORT_RANGES,
+  REPORT_SORTS,
+  type ReportRange,
+  type ReportSort,
+  type ReportWindow,
+} from "./types";
 
 export const reportRangeSchema = z.enum(REPORT_RANGES);
 
@@ -7,6 +13,12 @@ export const reportRangeSchema = z.enum(REPORT_RANGES);
 export function parseReportRange(value: unknown): ReportRange {
   const parsed = reportRangeSchema.safeParse(value);
   return parsed.success ? parsed.data : "today";
+}
+
+/** Unknown sort values fall back to best sellers instead of failing the page. */
+export function parseReportSort(value: unknown): ReportSort {
+  const parsed = z.enum(REPORT_SORTS).safeParse(value);
+  return parsed.success ? parsed.data : "revenue-desc";
 }
 
 const RANGE_DAYS: Record<ReportRange, number> = {

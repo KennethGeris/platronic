@@ -7,7 +7,11 @@ import { canViewReports } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { aggregateReport } from "@/lib/reports/aggregate";
 import { loadReportData } from "@/lib/reports/repository";
-import { parseReportRange, reportWindow } from "@/lib/reports/schemas";
+import {
+  parseReportRange,
+  parseReportSort,
+  reportWindow,
+} from "@/lib/reports/schemas";
 
 type PageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -25,6 +29,8 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const requested = Array.isArray(params.range) ? params.range[0] : params.range;
   const range = parseReportRange(requested);
+  const requestedSort = Array.isArray(params.sort) ? params.sort[0] : params.sort;
+  const sort = parseReportSort(requestedSort);
   const window = reportWindow(
     range,
     new Date(),
@@ -34,10 +40,17 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   let summary;
   try {
     const source = await loadReportData(session.restaurant.id, window);
-    summary = aggregateReport(source, window);
+    summary = aggregateReport(source, window, sort);
   } catch {
     return <Alert variant="danger">{t("loadError")}</Alert>;
   }
 
-  return <ReportsDashboard summary={summary} range={range} locale={locale} />;
+  return (
+    <ReportsDashboard
+      summary={summary}
+      range={range}
+      sort={sort}
+      locale={locale}
+    />
+  );
 }

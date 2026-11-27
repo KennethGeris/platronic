@@ -24,6 +24,7 @@ import type {
   KitchenSnapshot,
   KitchenTargetStatus,
 } from "@/lib/kitchen/types";
+import { localizedText } from "@/lib/i18n/localized";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { MemberRole } from "@/types/database";
@@ -354,7 +355,7 @@ export function KitchenBoard({
                             <span className="mr-2 rounded-md bg-slate-900 px-2 py-0.5 text-base font-black text-white">
                               {item.quantity}×
                             </span>
-                            {isFrench ? item.name_fr : item.name_en}
+                            {localizedText(item.name_en, item.name_fr, isFrench)}
                           </span>
                           {item.notes ? (
                             <span className="text-sm font-bold text-amber-900">

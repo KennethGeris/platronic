@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ShoppingBasket } from "lucide-react";
+import { localizedText } from "@/lib/i18n/localized";
 import { formatCurrency } from "@/lib/money";
 import {
   effectiveUnitPriceCents,
@@ -296,7 +297,7 @@ export function PublicMenu({
               return (
                 <section key={category.id} className="space-y-3">
                   <h2 className="text-lg font-semibold">
-                    {isFr ? category.nameFr : category.nameEn}
+                    {localizedText(category.nameEn, category.nameFr, isFr)}
                   </h2>
                   <MenuList
                     items={categoryItems}
@@ -472,8 +473,12 @@ function MenuList({
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
       {items.map((item) => {
-        const name = isFr ? item.nameFr : item.nameEn;
-        const description = isFr ? item.descriptionFr : item.descriptionEn;
+        const name = localizedText(item.nameEn, item.nameFr, isFr);
+        const description = localizedText(
+          item.descriptionEn,
+          item.descriptionFr,
+          isFr,
+        );
         const quantity = quantities[item.id] ?? 0;
         const itemModifiers = modifiers.filter(
           (modifier) => modifier.menuItemId === item.id,
@@ -518,7 +523,13 @@ function MenuList({
                           onChange={() => onToggleModifier(item.id, modifier.id)}
                           className="size-4"
                         />
-                        <span>{isFr ? modifier.nameFr : modifier.nameEn}</span>
+                        <span>
+                          {localizedText(
+                            modifier.nameEn,
+                            modifier.nameFr,
+                            isFr,
+                          )}
+                        </span>
                       </span>
                       <span className="tabular-nums text-muted-foreground">
                         {deltaLabel(modifier.priceDeltaCents, moneyLocale)}

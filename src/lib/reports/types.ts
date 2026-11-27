@@ -11,6 +11,15 @@ import type {
 export const REPORT_RANGES = ["today", "7d", "30d"] as const;
 export type ReportRange = (typeof REPORT_RANGES)[number];
 
+export const REPORT_SORTS = [
+  "revenue-desc",
+  "revenue-asc",
+  "quantity-desc",
+  "quantity-asc",
+  "name-asc",
+] as const;
+export type ReportSort = (typeof REPORT_SORTS)[number];
+
 export const PAYMENT_METHODS = ["cash", "card", "interac", "other"] as const;
 
 export type ReportWindow = { from: Date; to: Date };
@@ -51,13 +60,16 @@ export type SalesByMethod = {
   amountCents: number;
 };
 
-export type TopMenuItem = {
+export type MenuItemMetric = {
   id: string;
   nameEn: string;
   nameFr: string;
   quantity: number;
   revenueCents: number;
+  orderCount: number;
 };
+
+export type TopMenuItem = MenuItemMetric;
 
 export type LowStockItem = ReportInventoryItem;
 
@@ -67,6 +79,7 @@ export type ReportSummary = {
   taxCollectedCents: number;
   salesByMethod: SalesByMethod[];
   topItems: TopMenuItem[];
+  menuItemMetrics: MenuItemMetric[];
   lowStock: LowStockItem[];
   from: string;
   to: string;

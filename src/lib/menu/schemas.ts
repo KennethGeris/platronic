@@ -4,11 +4,19 @@ import { parseAmountToCents } from "@/lib/money";
 const localizedName = (label: string) =>
   z.string().trim().min(1, `${label} is required`).max(80);
 
-export const categorySchema = z.object({
-  nameEn: localizedName("English name"),
-  nameFr: localizedName("French name"),
-  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
-});
+/** French names are optional; the English name is used when they are blank. */
+const optionalLocalizedName = () => z.string().trim().max(80).default("");
+
+export const categorySchema = z
+  .object({
+    nameEn: localizedName("English name"),
+    nameFr: optionalLocalizedName(),
+    sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  })
+  .transform((value) => ({
+    ...value,
+    nameFr: value.nameFr || value.nameEn,
+  }));
 
 const optionalCategoryId = z
   .union([z.string().uuid(), z.literal("")])
@@ -20,17 +28,23 @@ const priceCents = z
   .refine((value) => parseAmountToCents(value) !== null, "Invalid price")
   .transform((value) => parseAmountToCents(value) as number);
 
-export const menuItemSchema = z.object({
-  categoryId: optionalCategoryId,
-  nameEn: localizedName("English name"),
-  nameFr: localizedName("French name"),
-  descriptionEn: z.string().trim().max(500).default(""),
-  descriptionFr: z.string().trim().max(500).default(""),
-  priceCents,
-  taxRateBps: z.coerce.number().int().min(0).max(3000).default(500),
-  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
-  isAvailable: z.boolean(),
-});
+export const menuItemSchema = z
+  .object({
+    categoryId: optionalCategoryId,
+    nameEn: localizedName("English name"),
+    nameFr: optionalLocalizedName(),
+    descriptionEn: z.string().trim().max(500).default(""),
+    descriptionFr: z.string().trim().max(500).default(""),
+    priceCents,
+    taxRateBps: z.coerce.number().int().min(0).max(3000).default(500),
+    sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+    isAvailable: z.boolean(),
+  })
+  .transform((value) => ({
+    ...value,
+    nameFr: value.nameFr || value.nameEn,
+    descriptionFr: value.descriptionFr || value.descriptionEn,
+  }));
 
 export const menuIdSchema = z.string().uuid();
 
@@ -56,11 +70,16 @@ const priceDeltaCents = z
     "Price delta out of range",
   );
 
-export const modifierSchema = z.object({
-  nameEn: localizedName("English name"),
-  nameFr: localizedName("French name"),
-  priceDeltaCents,
-});
+export const modifierSchema = z
+  .object({
+    nameEn: localizedName("English name"),
+    nameFr: optionalLocalizedName(),
+    priceDeltaCents,
+  })
+  .transform((value) => ({
+    ...value,
+    nameFr: value.nameFr || value.nameEn,
+  }));
 
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type MenuItemInput = z.infer<typeof menuItemSchema>;

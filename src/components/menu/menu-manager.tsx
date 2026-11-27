@@ -16,6 +16,7 @@ import {
   updateMenuItemAction,
   type MenuFormState,
 } from "@/lib/menu/actions";
+import { localizedText } from "@/lib/i18n/localized";
 import { centsToInput, formatCurrency } from "@/lib/money";
 import type {
   MenuCategoryRow,
@@ -109,7 +110,6 @@ function ModifierForm({
             id={`modifier-nameFr-${key}`}
             name="nameFr"
             defaultValue={modifier?.name_fr ?? ""}
-            required
             maxLength={80}
           />
         </div>
@@ -158,7 +158,6 @@ function ModifierPanel({
       (a, b) =>
         a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
     );
-  const localized = (en: string, fr: string) => (isFrench ? fr || en : en);
   const deltaLabel = (cents: number) =>
     `${cents > 0 ? "+" : ""}${formatCurrency(cents, moneyLocale)}`;
 
@@ -207,7 +206,7 @@ function ModifierPanel({
               >
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="font-medium">
-                    {localized(modifier.name_en, modifier.name_fr)}
+                    {localizedText(modifier.name_en, modifier.name_fr, isFrench)}
                   </span>
                   <span className="tabular-nums text-muted-foreground">
                     {deltaLabel(modifier.price_delta_cents)}
@@ -308,7 +307,6 @@ function CategoryForm({
             id={`nameFr-${category?.id ?? "new"}`}
             name="nameFr"
             defaultValue={category?.name_fr ?? ""}
-            required
             maxLength={80}
           />
         </div>
@@ -382,7 +380,6 @@ function ItemForm({
             id={`item-nameFr-${key}`}
             name="nameFr"
             defaultValue={item?.name_fr ?? ""}
-            required
             maxLength={80}
           />
         </div>
@@ -522,8 +519,6 @@ export function MenuManager({ categories, items, modifiers, canEdit }: Props) {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
 
-  const localized = (en: string, fr: string | null) =>
-    isFrench ? fr || en : en;
   const moneyLocale = isFrench ? "fr-CA" : "en-CA";
   const money = (cents: number) => formatCurrency(cents, moneyLocale);
 
@@ -545,13 +540,15 @@ export function MenuManager({ categories, items, modifiers, canEdit }: Props) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-medium">{localized(item.name_en, item.name_fr)}</p>
+              <p className="font-medium">
+                {localizedText(item.name_en, item.name_fr, isFrench)}
+              </p>
               {!item.is_active ? <Badge>{t("archived")}</Badge> : null}
               {!item.is_available ? <Badge>{t("unavailable")}</Badge> : null}
             </div>
             {item.description_en || item.description_fr ? (
               <p className="text-sm text-muted-foreground">
-                {localized(item.description_en ?? "", item.description_fr)}
+                {localizedText(item.description_en, item.description_fr, isFrench)}
               </p>
             ) : null}
             <p className="text-sm font-semibold">{money(item.price_cents)}</p>
@@ -645,7 +642,7 @@ export function MenuManager({ categories, items, modifiers, canEdit }: Props) {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CardTitle className="text-lg">
-                  {localized(category.name_en, category.name_fr)}
+                  {localizedText(category.name_en, category.name_fr, isFrench)}
                 </CardTitle>
                 {!category.is_active ? <Badge>{t("archived")}</Badge> : null}
               </div>

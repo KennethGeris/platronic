@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth/dal";
 import { canRecordPayments, canTakeOrders } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
+import { localizedText } from "@/lib/i18n/localized";
 import { listActiveMenuModifiers, listMenu } from "@/lib/menu/repository";
 import {
   calculateOrderTotals,
@@ -420,7 +421,11 @@ export async function createOrderAction(
           order_id: orderId,
           menu_item_id: line.menuItem.id,
           name_en: line.menuItem.name_en,
-          name_fr: line.menuItem.name_fr,
+          name_fr: localizedText(
+            line.menuItem.name_en,
+            line.menuItem.name_fr,
+            true,
+          ),
           unit_price_cents: line.unitPriceCents,
           quantity: line.quantity,
           line_total_cents: line.unitPriceCents * line.quantity,
@@ -448,7 +453,7 @@ export async function createOrderAction(
           order_item_id: orderItemId,
           menu_modifier_id: modifier.id,
           name_en: modifier.name_en,
-          name_fr: modifier.name_fr,
+          name_fr: localizedText(modifier.name_en, modifier.name_fr, true),
           price_delta_cents: modifier.price_delta_cents,
         })),
     );
@@ -606,7 +611,7 @@ export async function fetchActiveModifiersAction(): Promise<PublicMenuModifier[]
     id: modifier.id,
     menuItemId: modifier.menu_item_id,
     nameEn: modifier.name_en,
-    nameFr: modifier.name_fr,
+    nameFr: localizedText(modifier.name_en, modifier.name_fr, true),
     priceDeltaCents: modifier.price_delta_cents,
   }));
 }
