@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Brand } from "@/components/brand";
-import { LocaleSwitcher } from "@/components/locale-switcher";
 import { buttonClasses } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
 
@@ -15,7 +14,6 @@ export async function SiteHeader() {
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Brand />
         <div className="flex items-center gap-2">
-          <LocaleSwitcher />
           <Link
             href={user ? "/dashboard" : "/login"}
             className={buttonClasses({ size: "sm" })}

@@ -11,6 +11,7 @@ import {
   UtensilsCrossed,
   WifiOff,
 } from "lucide-react";
+import { LocaleSwitcher } from "@/components/locale-switcher";
 import { SetupPanel } from "@/components/setup-panel";
 import { SiteHeader } from "@/components/site-header";
 import { buttonClasses } from "@/components/ui/button";
@@ -38,6 +39,52 @@ export default async function HomePage() {
     { icon: Users, text: t("featureStaff") },
     { icon: WifiOff, text: t("featureOffline") },
     { icon: BarChart3, text: t("featureReports") },
+  ];
+
+  const flowSteps = [
+    {
+      icon: ShoppingCart,
+      title: t("flowOrderTitle"),
+      body: t("flowOrderBody"),
+    },
+    {
+      icon: UtensilsCrossed,
+      title: t("flowKitchenTitle"),
+      body: t("flowKitchenBody"),
+    },
+    {
+      icon: Armchair,
+      title: t("flowCounterTitle"),
+      body: t("flowCounterBody"),
+    },
+    {
+      icon: BarChart3,
+      title: t("flowReportsTitle"),
+      body: t("flowReportsBody"),
+    },
+  ];
+
+  const values = [
+    {
+      icon: ArrowRight,
+      title: t("valuePosTitle"),
+      body: t("valuePosBody"),
+    },
+    {
+      icon: Check,
+      title: t("valueFeeTitle"),
+      body: t("valueFeeBody"),
+    },
+    {
+      icon: Users,
+      title: t("valueSetupTitle"),
+      body: t("valueSetupBody"),
+    },
+    {
+      icon: WifiOff,
+      title: t("valueOfflineTitle"),
+      body: t("valueOfflineBody"),
+    },
   ];
 
   return (
@@ -84,16 +131,18 @@ export default async function HomePage() {
                 </div>
               ) : null}
 
-              <ul className="grid gap-2 pt-2 text-sm text-muted-foreground sm:grid-cols-2">
-                {[t("featureOrders"), t("featureOffline")].map((line) => (
-                  <li key={line} className="flex items-start gap-2">
-                    <Check
-                      className="mt-0.5 size-4 shrink-0 text-accent"
-                      aria-hidden="true"
-                    />
-                    <span>{line}</span>
-                  </li>
-                ))}
+              <ul className="grid gap-2 pt-2 text-sm text-muted-foreground sm:grid-cols-3">
+                {[t("valuePosTitle"), t("valueFeeTitle"), t("valueSetupTitle")].map(
+                  (line) => (
+                    <li key={line} className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 size-4 shrink-0 text-accent"
+                        aria-hidden="true"
+                      />
+                      <span>{line}</span>
+                    </li>
+                  ),
+                )}
               </ul>
             </div>
 
@@ -145,19 +194,133 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6">
-          <p className="mx-auto max-w-2xl text-center text-sm font-medium text-muted-foreground">
+        <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+              {t("flowEyebrow")}
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              {t("flowTitle")}
+            </h2>
+            <p className="text-lg leading-relaxed text-muted-foreground">
+              {t("flowBody")}
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-4 md:grid-cols-4">
+            {flowSteps.map(({ icon: Icon, title, body }, index) => (
+              <Card
+                key={title}
+                className="border-border/70 bg-card/70 shadow-sm"
+              >
+                <CardContent className="space-y-3 p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold tracking-widest text-muted-foreground/70">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="grid size-9 place-items-center rounded-md bg-primary-soft text-amber-900">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <h3 className="text-base font-semibold">{title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {body}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        <section className="border-y border-border/60 bg-card/40">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                {common("tagline")}
+              </p>
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                {t("valueTitle")}
+              </h2>
+              <p className="text-lg leading-relaxed text-muted-foreground">
+                {t("valueBody")}
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {values.map(({ icon: Icon, title, body }) => (
+                <div
+                  key={title}
+                  className="flex gap-3 rounded-lg border border-border/70 bg-background/70 p-4"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="font-semibold">{title}</h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {body}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
+          <Card className="relative overflow-hidden border-primary/20 bg-primary text-primary-foreground">
+            <CardContent className="flex flex-col gap-6 p-8 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-xl space-y-2">
+                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                  {t("ctaTitle")}
+                </h2>
+                <p className="text-sm leading-relaxed text-primary-foreground/80">
+                  {t("ctaBody")}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {configured ? (
+                  <Link
+                    href="/signup"
+                    className={buttonClasses({
+                      variant: "outline",
+                      size: "lg",
+                      className: "border-primary-foreground/40 bg-card text-foreground hover:bg-card/90",
+                    })}
+                  >
+                    {t("getStarted")}
+                  </Link>
+                ) : null}
+                <Link
+                  href="/r/demo-bistro/t1"
+                  className={buttonClasses({
+                    variant: "outline",
+                    size: "lg",
+                    className: "border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground",
+                  })}
+                >
+                  {t("viewDemoMenu")}
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+          <p className="mt-6 text-center text-sm text-muted-foreground">
             {t("trustLine")}
           </p>
         </section>
       </main>
 
       <footer className="border-t border-border/70 bg-card/50">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>
-            © {new Date().getFullYear()} {common("appName")}
-          </span>
-          <span>{common("tagline")}</span>
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">
+              {common("appName")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              © {new Date().getFullYear()} {common("appName")} ·{" "}
+              {t("footerPromise")}
+            </p>
+          </div>
+          <LocaleSwitcher />
         </div>
       </footer>
     </div>
