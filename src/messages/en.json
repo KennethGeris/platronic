@@ -417,5 +417,27 @@
       "invalidTable": "Choose a table from this restaurant.",
       "generic": "Could not save the table. Please try again."
     }
+  },
+  "paymentsUi": {
+    "title": "Payments and POS",
+    "subtitle": "Status of server-side payment adapters and the POS pilot adapter. Values come from server environment only.",
+    "providersTitle": "Payment providers",
+    "providers": {
+      "cash": "Cash (counter)",
+      "interac": "Interac (counter)",
+      "stripe": "Stripe (card gateway)"
+    },
+    "counter": "Counter payment",
+    "gateway": "Gateway",
+    "configured": "Configured",
+    "notConfigured": "Not configured",
+    "posTitle": "POS adapter",
+    "posMode": "Mode",
+    "posModeDemo": "Demo (no-op)",
+    "posModeExport": "JSON/CSV export",
+    "exportDestination": "Pilot export destination",
+    "exportDestinationConfigured": "Configured",
+    "exportDestinationMissing": "Not set",
+    "counterOnlyHint": "Guests still pay at the counter. Online card checkout is not enabled in the guest cart."
   }
 }

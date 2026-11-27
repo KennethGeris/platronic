@@ -3,8 +3,14 @@ import { requireSession } from "@/lib/auth/dal";
 import { canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { SettingsForm } from "@/components/settings/settings-form";
+import { PaymentPosStatusPanel } from "@/components/settings/payment-pos-status";
 import { ModuleLocked } from "@/components/module-locked";
 import { Alert } from "@/components/ui/alert";
+import { listPaymentProviders } from "@/lib/payments/provider";
+import {
+  getPosAdapterMode,
+  isPosExportUrlConfigured,
+} from "@/lib/pos/adapter";
 
 export default async function SettingsPage() {
   const session = await requireSession();
@@ -17,6 +23,9 @@ export default async function SettingsPage() {
   }
 
   const t = await getTranslations("settingsAdmin");
+  const paymentProviders = listPaymentProviders();
+  const posMode = getPosAdapterMode();
+  const posExportConfigured = isPosExportUrlConfigured();
 
   return (
     <div className="space-y-6">
@@ -28,6 +37,11 @@ export default async function SettingsPage() {
         <Alert>{t("unpublishedNotice")}</Alert>
       ) : null}
       <SettingsForm restaurant={session.restaurant} />
+      <PaymentPosStatusPanel
+        providers={paymentProviders}
+        posMode={posMode}
+        posExportConfigured={posExportConfigured}
+      />
     </div>
   );
 }
