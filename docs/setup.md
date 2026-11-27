@@ -1,0 +1,135 @@
+# Setup
+
+## Prerequisites
+
+- Node.js 20.10+ (22 LTS recommended)
+- npm 10+
+- A free [Supabase](https://supabase.com) account
+- Optional: Vercel account for deployment
+
+## 1. Install dependencies
+
+```bash
+npm install
+```
+
+## 2. Create a Supabase project
+
+1. Go to <https://supabase.com/dashboard> and create a new project.
+2. Choose a region close to your restaurants (for Canada, `ca-central-1` or `us-east-1`).
+3. Save the database password somewhere safe.
+
+## 3. Run the database migration
+
+In the Supabase dashboard, open **SQL Editor** and run the contents of:
+
+```
+supabase/migrations/0001_init.sql
+supabase/migrations/0002_service_role_grants.sql
+```
+
+The first file creates the enums, tables, indexes, RLS helper functions, and policies. The second grants the service role the PostgreSQL privileges it needs for signup and controlled public flows (RLS bypass alone is not enough). Run both files in order.
+
+Optionally, run `supabase/seed.sql` to add a demo restaurant with a bilingual menu and tables. The demo is published, so you can visit `/r/demo-bistro/t1` without signing in.
+
+> The Supabase CLI is not installed in the current environment. Once available, `supabase db push` can apply the same files. Until then, paste the SQL into the SQL editor.
+
+## 4. Configure environment variables
+
+Copy the example file:
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in the values from **Project Settings → API**:
+
+| Variable | Where to find it | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL | Safe in the browser |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (newer projects) | Safe in the browser; RLS protects data |
+| `SUPABASE_SECRET_KEY` | Secret key (newer projects) | **Server-only. Never expose or commit.** |
+| `NEXT_PUBLIC_APP_URL` | Your app URL | `http://localhost:3000` in development |
+
+Older Supabase projects use `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead of the publishable key and `SUPABASE_SERVICE_ROLE_KEY` instead of the secret key. Both naming conventions are supported; if both are set, the legacy name wins. The server also accepts CLI-style `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`, but **browser variables must have the `NEXT_PUBLIC_` prefix** — add public aliases to `.env.local` (the app cannot expose a non-prefixed variable to the browser).
+
+On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`. The secret/service-role key is required for local signup too — the signup action creates the user through the Supabase admin API. **A database password (`NEXT_DB_PASSWORD`) is not an API key** and cannot be used here; copy the secret key from Supabase **Project Settings → API** instead. Stripe and Sentry values can stay blank for now.
+
+Also configure Supabase **Authentication → URL Configuration**: set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to Redirect URLs. Restart the dev server after changing env files.
+
+## 5. Run the app
+
+```bash
+npm run dev
+```
+
+Open <http://localhost:3000>.
+
+If Supabase is not configured, the landing page shows a setup checklist instead of failing.
+
+## 6. First-run flow
+
+1. Click **Get started**.
+2. Enter a restaurant name, menu slug, owner name, email, and password.
+3. The app creates a confirmed user, the restaurant, and an owner membership, then signs you in.
+4. You land on the dashboard.
+
+Sign out and sign back in to verify the email/password flow.
+
+## 7. Verify tenant isolation (recommended)
+
+After creating two restaurants with two different users, run this in the SQL editor while impersonating each user (or use the app):
+
+```sql
+-- As user A, this should only return restaurant A's rows.
+select id, name from restaurants;
+select id, restaurant_id, name_en from menu_items;
+```
+
+RLS policies should prevent cross-tenant reads even if a client sends another restaurant's ID.
+
+## 8. Test the PWA and offline shell
+
+```bash
+npm run build
+npm run start
+```
+
+Then in Chrome DevTools:
+
+1. Application → Service Workers: confirm `/sw.js` is active.
+2. Network → **Offline**.
+3. Reload a page. The cached shell or `/offline` fallback should appear, and the offline banner should show.
+
+Development mode does not register the service worker on purpose.
+
+## 9. Deploy to Vercel
+
+1. Push the repository to GitHub.
+2. Import the project in Vercel.
+3. Add the same environment variables (Production and Preview).
+4. Deploy.
+5. In Supabase **Authentication → URL Configuration**, add your Vercel domain and `https://your-domain/auth/callback` as a redirect URL.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| Landing page shows the setup checklist | Env vars missing or dev server not restarted | Fill `.env.local`, restart `npm run dev` |
+| `Invalid API key` | Wrong anon key or URL | Re-copy from Supabase Project Settings → API |
+| Signup says email already exists | User was created in a previous attempt | Use another email or delete the user in Supabase Auth |
+| Redirected to `/onboarding` after login | User has no active membership | Create a restaurant, or ask an owner to invite you |
+| Data looks empty for a signed-in user | RLS is working and the user is not a member | Check the `memberships` table |
+| Service worker not active | Running in dev, or build not served | Use `npm run build && npm run start` |
+| Node engine warnings | Node 20.10 vs packages requiring 22 | Upgrade to Node 22 LTS |
+
+## Useful commands
+
+```bash
+npm run dev        # development
+npm run build      # production build
+npm run start      # serve production build
+npm run lint       # ESLint
+npm run typecheck  # tsc --noEmit
+npm test           # Vitest
+```

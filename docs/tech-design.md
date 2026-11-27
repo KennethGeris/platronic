@@ -1,0 +1,448 @@
+# Platoric — Technical Design
+
+Last updated: 2026-11-27
+
+Visual index: [`docs/ecosystem.md`](./ecosystem.md) — Mermaid diagrams for the system, tenant resolution flow, data model, roadmap, and product surface. Product scope and pricing: [`docs/product-strategy.md`](./product-strategy.md).
+
+## 1. Product context
+
+Platoric is a multi-tenant SaaS for small restaurants. Each restaurant is an isolated tenant. The first release targets **Canada**, with **English and French** UI and **CAD** currency. Staff use the app on low-cost tablets and phones; customers can scan a table QR code to browse a localized menu and place an order, then **pay at the counter**.
+
+### MVP goals
+
+- One web app that works on desktop, tablet, and phone browsers.
+- Staff can take dine-in and takeout orders and move them through a kitchen workflow.
+- Customers can scan a table QR code, browse the menu, and place an order (no online payment in the MVP).
+- Menus, basic inventory, tables, and reservations are manageable without spreadsheets.
+- Owners can invite staff with simple roles and PIN sign-in on shared tablets.
+- Basic loyalty (points/visits), cash/Stripe payment recording, and daily reporting.
+- Offline-tolerant: cache reads and queue critical writes when the connection drops.
+- Simple enough for non-technical staff, with a short training guide.
+
+### Non-goals for the MVP
+
+- Full offline POS that runs indefinitely without a connection.
+- Recipe-level ingredient costing and automated purchasing.
+- Advanced loyalty tiers, campaigns, or marketing automation.
+- Payroll, accounting integrations, or multi-currency.
+- Native iOS/Android apps.
+- Online card payment inside the customer QR flow (deferred; pay at counter).
+
+## 2. Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Browser (desktop / tablet / phone)                          │
+│  Next.js App Router UI  ·  TanStack Query  ·  Dexie outbox  │
+│  Service worker: app shell + offline fallback               │
+└───────────────▲───────────────────────────┬─────────────────┘
+                │ HTTPS / RSC / Server Actions│
+┌───────────────┴───────────────────────────▼─────────────────┐
+│ Next.js on Vercel                                           │
+│  Server Components · Server Actions · Route Handlers        │
+│  Supabase SSR client (cookie session) · Stripe adapter      │
+└───────────────▲───────────────────────────┬─────────────────┘
+                │ PostgREST / Realtime        │
+┌───────────────┴───────────────────────────▼─────────────────┐
+│ Supabase                                                    │
+│  Postgres + RLS · Auth · Realtime · Storage                 │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Stack decisions
+
+| Decision | Choice | Rationale |
+| --- | --- | --- |
+| Framework | Next.js 16 App Router | One codebase for server-rendered pages, server actions, and a PWA-friendly client; fast to ship. |
+| Language | TypeScript strict | Safer refactors across a multi-tenant schema. |
+| Database | Supabase Postgres | Managed Postgres with row-level security, auth, and realtime built in; low starting cost. |
+| Multi-tenancy | Shared schema + `restaurant_id` + RLS | Simple to operate and migrate; strong isolation enforced in the database. |
+| Auth | Supabase Auth (email + password) | No custom password handling; sessions via secure cookies with `@supabase/ssr`. |
+| Client data | TanStack Query | Caching, optimistic updates, and retry behavior that pairs with an offline outbox. |
+| Offline | Service worker + Dexie outbox | Meets the "keep taking orders" need without building a full sync engine. |
+| i18n | next-intl, cookie-based locale | Bilingual UI without locale-prefixed URLs; public QR menu can still choose a language. |
+| Payments | Cash + Stripe, behind an adapter | Stripe covers cards and Interac in Canada; adapter keeps a local gateway possible later. |
+| UI | Tailwind v4 + in-repo primitives | Touch-friendly, consistent, no heavy component library lock-in. |
+| Hosting | Vercel + Supabase Cloud | Managed deployments and backups; minimal ops for a lean team. |
+
+### Why cookie-based locale instead of `/[locale]`
+
+The app is an operational dashboard, not an SEO surface. Cookie-based locale keeps every route path stable (important for QR links and bookmarks), avoids locale-prefixed redirects in the proxy, and still lets next-intl translate server and client components. The public QR page reads the same cookie and defaults to English.
+
+### Database alternatives considered
+
+Supabase was compared against other managed databases and BaaS options before committing. The criteria: Postgres (for RLS and reporting), built-in auth, realtime, offline-sync compatibility, Canadian data residency, and low ops cost for a small team.
+
+| Option | Engine | Auth | RLS / tenancy | Realtime | Offline sync | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Supabase** | Postgres | Built in | Native RLS | Built in | Via PowerSync/Electric | **Chosen** — best all-in-one for the MVP |
+| Neon | Postgres | No | Native RLS | No | Via PowerSync/Electric | Strongest "own the stack" fallback; pair with Better Auth/Clerk + Drizzle |
+| Nhost | Postgres | Built in | Hasura permissions + RLS | GraphQL subscriptions | No | Closest Supabase alternative; smaller ecosystem |
+| Appwrite | MariaDB | Built in | Collection permissions | Built in | No | Not Postgres; loses RLS and SQL reporting |
+| PocketBase | SQLite | Built in | Access rules (app-level) | Built in | No | Great for one restaurant; weak for pooled SaaS |
+| Turso | libSQL/SQLite | No | Database-per-tenant silo | No | Embedded replicas | Fits a silo model; loses cross-tenant reporting |
+| PlanetScale | MySQL | No | App-level only | No | No | No RLS; tenant filtering becomes application code |
+| Firebase | Firestore (NoSQL) | Built in | Security rules | Built in | Built-in SDK | Wrong model for relational orders and reporting |
+| AWS Aurora / Cloud SQL | Postgres/MySQL | Separate (Cognito/IAM) | RLS if Postgres | No | No | Graduation path for scale/enterprise; high ops burden |
+| Self-hosted Supabase | Postgres | Built in | Native RLS | Built in | Via PowerSync/Electric | Same stack without vendor; you run Docker and upgrades |
+
+**Decision:** keep Supabase for the MVP. One project pools all restaurants, so cost tracks data volume rather than tenant count; the free tier covers the pilot and Pro is roughly the price of one small subscription per month.
+
+**Escape hatch:** the schema and RLS policies are plain Postgres and survive any provider change. If Supabase pricing, residency, or lock-in becomes a problem, the migration is Neon (or Aurora) plus a replacement for auth and session handling. Only `src/lib/supabase/*`, `src/proxy.ts`, and the auth actions are provider-specific. Moving to MySQL or NoSQL would mean re-implementing tenancy in the application layer and losing RLS — treated as a regression, not an option.
+
+**Offline is a separate layer.** PowerSync (Postgres ↔ device SQLite with per-tenant sync rules) or ElectricSQL can sit in front of Supabase, Neon, or Aurora. Dexie remains the local cache and outbox; a sync engine is only needed if offline ordering becomes a core differentiator.
+
+### Commercial multi-tenant model
+
+The product is meant to be sold to many restaurants, so tenancy is first-class rather than a single-restaurant deployment.
+
+**Chosen pattern: pooled multi-tenancy with RLS, silo-ready.** All tenants share one database and schema, with `restaurant_id` on every tenant table and RLS as the enforcement boundary (AWS SaaS Lens calls this the *pool* model). It is the cheapest to operate and migrate and comfortably handles thousands of small restaurants. *Bridge* (schema per tenant) and *silo* (database per tenant) remain options for chains or compliance-sensitive customers; they are not built now.
+
+**Request flow.** Every request resolves a tenant context, then passes it explicitly through the data layer:
+
+```
+Request → tenant resolver → tenant context (restaurantId, userId, role)
+        → module service → repository(tenantId) → Postgres RLS
+```
+
+- The tenant always comes from the session or the public slug, never from a client-supplied `restaurant_id`.
+- Repository functions require a tenant argument, so forgetting it is a type error.
+- RLS is the backstop for direct PostgREST calls, future mobile clients, and application mistakes.
+
+**Selling layer.** Plans and entitlements are modelled per restaurant, not hardcoded: `restaurant_subscriptions` (plan, status, trial dates, Stripe IDs), an entitlements module (`can(restaurantId, "multi_location")`, seat/usage quotas), and a lifecycle of trial → active → past_due → suspended (read-only) → cancelled (export window, then cascade delete). Stripe handles CAD billing and GST/QST via Stripe Tax; webhooks update the subscription row.
+
+**Routing.** The MVP uses one app domain with the active restaurant stored in an `HttpOnly` cookie validated against `memberships`; public menus use `/r/[slug]/[table]`. Custom domains (`menu.chezmarie.ca`) come later via a `domains` table and the host's domain API.
+
+**Tenant switching implemented 2026-11-27.** The resolver validates an `HttpOnly` cookie against live memberships in `src/lib/auth/tenant.ts`; the header switcher sets it through a membership-checked server action, and `/onboarding` adds another restaurant. RLS remains the enforcement backstop.
+
+**Follow-ups before onboarding multiple paying restaurants:**
+
+- Staff invitations that create `memberships` rows.
+- Two-tenant RLS isolation test.
+- Per-tenant order numbers (the current `order_number` identity is global).
+- Composite foreign keys `(restaurant_id, ...)` so cross-tenant references are impossible.
+- Per-tenant export/deletion for PIPEDA requests.
+
+## 3. Multi-tenancy and security
+
+### Tenant isolation
+
+Every tenant-owned table carries `restaurant_id`. RLS policies call two `SECURITY DEFINER` helpers:
+
+- `is_member(restaurant_id)` — the current `auth.uid()` has an active membership.
+- `has_role(restaurant_id, roles[])` — the current user has one of the allowed roles.
+
+Policies are deny-by-default: no policy means no access. The service role bypasses RLS and is used only in server-side onboarding and controlled public flows.
+
+### Roles
+
+| Role | Typical access |
+| --- | --- |
+| Owner | Everything, including restaurant settings, staff, and payments. |
+| Manager | Operations, menu, inventory, staff scheduling, reports. |
+| Server | Orders, tables, reservations, customer lookup. |
+| Cashier | Orders, payments, receipts. |
+| Kitchen | Order queue and item status. |
+
+Role checks exist in the UI for clarity and are re-checked in every Server Action and Route Handler. The UI is never the security boundary.
+
+### Module registry
+
+`src/lib/modules/registry.ts` is the single list of product modules (id, route, nav label, group, allowed roles, phase). `src/lib/modules/access.ts` answers `canAccessModule(role, moduleId, enabledIds?)` and `modulesForRole(role, enabledIds?)`. The app shell builds the sidebar and mobile nav from that list, and `ModulePlaceholder` gates each placeholder page server-side.
+
+This is intentionally the simplest version: all current modules are enabled by default and there is no `restaurant_modules` table yet. The optional `enabledIds` argument is the seam for future per-tenant switches and plan entitlements — pass rows from a database table into the same helpers without changing callers. Core modules such as the dashboard cannot be disabled. Authenticated features call `canAccessModule` inside their Server Actions as well as on the page; hiding the nav link is not authorization. Public Route Handlers use a different boundary: published slug + table token validation and a service-role write, never a module cookie. The menu, inventory, and settings modules are the first examples: their actions recheck module access and their own permission helpers (`canEditMenu`, `canManageInventory`, `canManageRestaurant` for inventory deletes and settings), and their repositories take an explicit tenant id from the active session.
+
+### Shared tablets
+
+Staff sign in with email/password once, then use a short PIN for quick re-entry on a shared device (Phase 4). PINs are hashed (never stored in plain text), scoped to a restaurant membership, and rate-limited. The full session is still a Supabase session; the PIN is a convenience unlock, not a replacement for authentication.
+
+### Public QR access
+
+Anonymous visitors may read:
+
+- a published restaurant (`restaurants.is_published = true`),
+- its active menu categories and items.
+
+Anonymous ordering does **not** insert directly into `orders`. `POST /api/public/orders` checks same-origin, requires a published slug and a table QR token, re-reads and re-prices menu items from the tenant catalog, and writes `order_type = 'qr'` / `status = 'placed'` with the service role. Client-generated `orders.id` UUIDs make retries idempotent: replays return the existing order number instead of creating a duplicate, and a cross-tenant replay is rejected. A per-instance IP/table rate limit is the first spam guard; use a shared store before multi-instance production. No anonymous INSERT policy was added.
+
+### Payment data
+
+No card numbers or CVCs are stored. Stripe handles card data; we store only a provider reference, amount, method, and status. Cash payments are recorded manually.
+
+### Audit trail
+
+`audit_logs` records sensitive mutations (payments, order status changes, staff/role changes, settings) with actor, entity, and metadata.
+
+## 4. Data model
+
+All IDs are UUIDs except where noted. All tenant tables include `restaurant_id` and `created_at`; mutable tables include `updated_at`.
+
+### Core
+
+- **profiles** — `id` (= `auth.users.id`), `full_name`, `locale`, timestamps.
+- **restaurants** — `id`, `name`, `slug` (unique), `currency` (default `CAD`), `timezone` (default `America/Toronto`), `default_locale`, `address`, `phone`, `is_published`, timestamps.
+- **memberships** — `id`, `restaurant_id`, `user_id`, `role`, `pin_hash`, `is_active`, timestamps; unique `(restaurant_id, user_id)`.
+
+### Catalog and stock
+
+- **menu_categories** — `id`, `restaurant_id`, `name_en`, `name_fr`, `sort_order`, `is_active`.
+- **menu_items** — `id`, `restaurant_id`, `category_id`, bilingual name/description, `price_cents`, `tax_rate_bps`, `is_active`, `is_available`, `image_url`, `sort_order`.
+- **menu_modifiers** — `id`, `restaurant_id`, `menu_item_id`, bilingual name, `price_delta_cents`, `is_active` (Phase 2).
+- **inventory_items** — `id`, `restaurant_id`, `name`, `unit`, `quantity`, `low_stock_threshold`, timestamps.
+
+### Service
+
+- **dining_tables** — `id`, `restaurant_id`, `label`, `seats`, `status`, `qr_token` (unique), timestamps.
+- **customers** — `id`, `restaurant_id`, `name`, `email`, `phone`, `notes`, `loyalty_points`, timestamps.
+- **reservations** — `id`, `restaurant_id`, `table_id`, customer name/phone, `party_size`, `reserved_at`, `duration_minutes`, `status`, `notes`.
+
+### Sales
+
+- **orders** — `id` (client-generated UUID for offline dedupe), `restaurant_id`, `order_number` (per-restaurant display sequence), `table_id`, `customer_id`, `order_type` (`dine_in` / `takeout` / `qr`), `status`, money totals in cents, `notes`, `created_by`, `client_created_at`, timestamps.
+- **order_items** — `id`, `order_id`, `menu_item_id`, name snapshot (EN/FR), `unit_price_cents`, `quantity`, `notes`, `line_total_cents`.
+- **payments** — `id`, `restaurant_id`, `order_id`, `method` (`cash` / `card` / `interac` / `other`), `amount_cents`, `status`, `provider_ref`, `created_by`, timestamps.
+- **loyalty_transactions** — `id`, `restaurant_id`, `customer_id`, `order_id`, `points_delta`, `reason`, timestamps.
+
+### Platform
+
+- **audit_logs** — `id`, `restaurant_id`, `actor_id`, `action`, `entity`, `entity_id`, `metadata` (jsonb), `created_at`.
+
+### Order status flow
+
+```
+draft → placed → preparing → ready → served → paid
+                 └──────────────→ cancelled
+```
+
+QR orders enter at `placed`. Kitchen sees `placed` and `preparing`. Cashier sees `ready`/`served` and records payment.
+
+## 5. Authentication and onboarding
+
+1. `/signup` collects restaurant name, slug, owner name, email, password.
+2. A Server Action uses the **service-role** client to create a confirmed Supabase user, insert the restaurant, profile, and owner membership, then signs the user in with the password client.
+3. `/login` uses email/password and redirects to `/dashboard`.
+4. `(app)/layout.tsx` calls `requireMembership()`; users without a membership are sent to `/onboarding`.
+5. `/onboarding` lets a signed-in user create a restaurant (owner).
+6. `/auth/callback` supports email confirmation and future OAuth providers.
+
+Server Actions re-read the session before every mutation. The proxy refreshes Supabase cookies so sessions stay valid across server renders.
+
+## 6. Offline strategy
+
+**Chosen level:** cached reads + queued writes. Not a full offline POS.
+
+### Read cache
+
+- The service worker caches the app shell, static assets, and an `/offline` fallback page.
+- TanStack Query keeps menu/table data in memory; Dexie can persist menu snapshots per restaurant for cold starts (Phase 3).
+- Navigation while offline falls back to the cached shell and shows an offline banner.
+
+### Write queue (outbox)
+
+- Critical mutations (create order, add item, update status, create reservation) are written to a Dexie `outbox` table with:
+  - client-generated UUID,
+  - operation type,
+  - payload,
+  - `restaurant_id`,
+  - `created_at`,
+  - `attempts`,
+  - `last_error`.
+- A sync worker drains the outbox when online:
+  - sends operations sequentially,
+  - relies on idempotent server handlers keyed by client UUID,
+  - removes successful entries,
+  - retries with backoff,
+  - surfaces failures in the UI instead of silently dropping them.
+- Server-side dedupe: `orders.id` is the client UUID; `INSERT ... ON CONFLICT DO NOTHING` makes retries safe.
+
+### Conflict policy
+
+- Orders are append-mostly; the server is authoritative for status transitions.
+- If a queued status update conflicts with a newer server status, the server wins and the client shows a notice.
+- Inventory decrements are applied server-side in a transaction, not from stale client values.
+
+## 7. Internationalization
+
+- Locales: `en`, `fr`; default `en`.
+- Locale stored in the `NEXT_LOCALE` cookie; switched via a Server Action that sets the cookie and revalidates the layout.
+- UI strings live in `src/messages/{en,fr}.json`.
+- Menu content is bilingual in the database (`name_en`, `name_fr`, `description_en`, `description_fr`).
+- Currency and dates use `Intl` with `en-CA` / `fr-CA` and `CAD`.
+- The public QR menu respects the cookie, with a language toggle.
+
+## 8. Payments
+
+- **Cash:** staff records amount and method; the order is marked paid.
+- **Stripe:** PaymentIntents or Terminal depending on hardware; Interac debit is supported in Canada.
+- **Adapter interface:** `createPayment`, `refund`, `getStatus`, so a local gateway can be added without rewriting order code.
+- No card data touches our database or logs.
+- Receipts: browser print CSS for low-cost printers; ESC/POS bridge later if needed.
+
+## 9. Performance and low-cost hardware
+
+- Server-rendered pages with small client bundles; icons via `lucide-react`.
+- Touch targets at least 44px; high-contrast palette; large primary actions.
+- Avoid heavy chart libraries in the MVP; use simple tables and summary cards.
+- Test on a mid-range Android tablet and a 5-year-old laptop as reference devices.
+- PWA install prompt and standalone display for tablets.
+
+## 10. Testing and observability
+
+- **Unit:** Vitest for money formatting, role/permission helpers, slug generation, outbox reducers.
+- **E2E (Phase 3+):** Playwright for signup → menu → order → payment and QR ordering.
+- **CI:** GitHub Actions running lint, typecheck, unit tests, and build.
+- **Errors:** Sentry (Phase 5).
+- **Database:** RLS tests with two tenants to prove isolation.
+
+## 11. Deployment and environments
+
+| Environment | Purpose |
+| --- | --- |
+| Local | Next.js dev + a Supabase project (or local Supabase CLI later) |
+| Preview | Vercel preview per PR, pointed at a staging Supabase project |
+| Production | Vercel production + Supabase production |
+
+- Secrets live in Vercel/Supabase environment settings, never in git.
+- Migrations are versioned SQL files in `supabase/migrations/`.
+- Backups: Supabase daily backups on paid plans; document a restore drill.
+
+## 12. Decision log
+
+| # | Decision | Status |
+| --- | --- | --- |
+| 1 | Next.js 16 + Supabase + Vercel | Accepted |
+| 2 | Shared schema multi-tenancy with RLS | Accepted |
+| 3 | Cookie-based locale (no `/[locale]` prefix) | Accepted |
+| 4 | Staff + customer QR ordering; pay at counter in MVP | Accepted |
+| 5 | Cached reads + queued writes, not full offline POS | Accepted |
+| 6 | Cash + Stripe behind an adapter | Accepted |
+| 7 | Disable Next.js `cacheComponents` for the dashboard | Accepted — simpler dynamic auth/data reads; offline handled by Dexie, not Next cache |
+| 8 | Email/password auth for MVP; PIN unlock in Phase 4 | Accepted |
+| 9 | Pooled multi-tenancy with RLS, silo-ready tenant boundary | Accepted |
+| 10 | Keep Supabase for the MVP; Neon/Aurora is the escape hatch | Accepted — revisit if pricing, residency, or lock-in changes |
+| 11 | Single-plan floor layout + table sessions (seat counts, occupancy, running bills, checkout-chosen splits) | Proposed — post-MVP |
+| 12 | Affordable small-restaurant positioning; build/defer/partner split from the all-in-one benchmark | Accepted — see `product-strategy.md` |
+| 13 | "Keep your POS" wedge with a common `PosAdapter` interface; no rip-and-replace | Accepted |
+| 14 | Server-side entitlements so restaurants pick only the modules they pay for | Accepted — implement before selling add-ons |
+| 15 | Buy/partner for payments, SMS, delivery, and AI phone; never own logistics or telecom | Accepted |
+| 16 | Static module registry with role gating now; per-tenant module switches later | Accepted — keep the first version simple |
+| 17 | Public QR writes go through a service-role Route Handler with published-slug/token checks and idempotent client UUIDs; no anonymous INSERT policy | Accepted — shared rate limiter required before multi-instance production |
+
+## 13. Risks and mitigations
+
+| Risk | Mitigation |
+| --- | --- |
+| Scope creep from QR ordering | Pay-at-counter, no online payment, simple session dedupe. |
+| Offline conflicts | Client UUIDs, idempotent inserts, server-authoritative status. |
+| RLS mistakes leaking tenant data | Helper functions, deny-by-default policies, two-tenant tests. |
+| Service-role key exposure | Server-only module, never imported into client code, env-scoped. |
+| Staff struggle with technology | Role-based simplified UI, large touch targets, one-page guides. |
+| Stripe unavailable for some owners | Cash-first flow; adapter leaves room for another gateway. |
+| Free-tier limits during pilot | Monitor usage; upgrade Supabase/Vercel before onboarding multiple restaurants. |
+| Pooled schema grows with many tenants | Tenant-leading indexes, plan quotas/rate limits, per-tenant export; promote large or compliance-sensitive customers to a silo. |
+| Stale active-restaurant cookie after role or membership changes | Cookie is validated against live memberships on every request; changes take effect on next reload. |
+| All-in-one feature list overwhelms the 12-week plan | Product-strategy tiers, explicit anti-goals, and gated modules; validate with pilots before expanding. |
+| POS integrations multiply support burden | One `PosAdapter` interface; build a connector only when 2+ pilots use that POS. |
+| Low monthly price cannot cover support | Validate pricing with 10 interviews and 2 pilots; raise the floor or price per location if margins fail. |
+| Hidden nav link mistaken for authorization | `canAccessModule` is called server-side in `ModulePlaceholder`; future actions and handlers must call it too. |
+
+## 14. Roadmap
+
+| Phase | Weeks | Deliverables |
+| --- | --- | --- |
+| 1. Foundation | 1–2 | Repo, config, i18n, Supabase clients, schema + RLS, auth, onboarding, app shell, PWA shell, docs |
+| 2. Menu, inventory, settings | 3–4 | Menu/category/modifier CRUD, bilingual content, stock counts, low-stock alerts, public QR menu, restaurant settings |
+| 3. Orders, tables, reservations, offline | 5–7 | Staff and QR ordering, kitchen display (Realtime), table assignment, reservations, Dexie outbox + sync, offline testing |
+| 4. Payments, loyalty, staff, reports | 8–10 | Cash/Stripe payments, loyalty points, roles + PIN login, daily sales/top items/low stock reports |
+| 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot |
+| 6. Floor plan & table service (post-MVP) | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
+
+As of 2026-11-27, Phases 1–2 are code-complete. Phase 3 staff order intake and anonymous QR ordering are done; table assignment, reservations, realtime kitchen display, and the Dexie outbox are still pending.
+
+Phase scope follows the tiers in `product-strategy.md`: the 12-week plan is the narrow wedge (orders, QR, menu, tables, KDS, offline, EN/FR, CAD). Delivery, AI phone, gift cards, SMS marketing, and a website builder are add-ons or partners, not MVP deliverables.
+
+## 15. Future considerations — floor plan and table service
+
+Captured 2026-11-27 for a post-MVP phase. The MVP keeps a simple table list; this describes the configurable layout and table-session tracking we want next.
+
+**Decided 2026-11-27:** seat counts only (no individual chairs), one floor plan per restaurant, and the server chooses the bill-split mode at checkout.
+
+### Goals
+
+- Draw one restaurant layout per restaurant (optional sections) with tables; chairs are drawn from each table's seat count.
+- Show which tables are free, seated, reserved, or inactive, updating in real time.
+- Track the open visit per table: party size, orders placed, running bill, and payments.
+- Restrict layout editing and bill/overview visibility to owner/manager ("admin") roles.
+
+### Data model
+
+| Table | Key fields | Notes |
+| --- | --- | --- |
+| `floor_plans` | `restaurant_id`, `name`, `width`, `height`, `grid_size`, `is_active` | Exactly one per restaurant for now (`unique (restaurant_id)`); drop the constraint later for multi-floor. Coordinates are plan units. |
+| `floor_sections` | `floor_plan_id`, `restaurant_id`, `name`, `color`, `sort_order` | Optional zones such as patio or bar. |
+| `dining_tables` (extend) | `floor_plan_id`, `section_id`, `x`, `y`, `width`, `height`, `shape`, `rotation`, `is_active` | Existing `label`, `seats`, and `qr_token` remain. `seats` drives how many chairs are drawn. |
+| `table_sessions` | `restaurant_id`, `table_id`, `party_size`, `status` (open/closed/merged), `opened_at`, `closed_at`, `opened_by`, `customer_id`, `merged_into` | The visit. One open session per table. |
+| `orders` (extend) | `table_session_id` | Groups multiple orders (drinks, mains, dessert) into one visit. |
+| `reservations` (extend) | `table_session_id` | Set when a reservation is seated. |
+
+**Seats, not individual chairs.** v1 stores only `dining_tables.seats` and draws that many chairs around the shape. No `table_seats` table yet; add it only if per-seat ordering or seat-assigned bills become a requirement.
+
+**Status is derived, not stored.** `occupied` = an open session; `reserved` = a reservation inside the seating window; otherwise `available`; `inactive` stays manual. This avoids a stale `status` column drifting from reality.
+
+**Constraints and indexes.**
+
+- Unique partial index on `table_sessions (table_id) where closed_at is null` — prevents double-seating from two devices.
+- Indexes on `(restaurant_id, status)` and `(restaurant_id, opened_at)`; `orders (table_session_id)`.
+- Composite FKs `(restaurant_id, table_id)` as with the rest of the schema.
+
+**Bill.** Session total = sum of its orders; paid = sum of completed payments; balance = total − paid. Merge tables, transfer a session, and comps/discounts come after the basics. Expose a `table_bills` view with `security_invoker` so RLS applies, or compute server-side.
+
+**Bill splitting — the server chooses at checkout.** The mode is not fixed when the visit opens; the server picks it when the table is ready to pay:
+
+| Mode | Behaviour |
+| --- | --- |
+| Even split | Divide the balance by N guests; the remainder goes to the last split. |
+| By item | Assign each order item (or quantity) to a split. |
+| By guest | Assign items to guest 1…N at checkout. Works with seat counts only — no pre-assigned seats needed. |
+
+Persist splits so receipts and audits are reproducible:
+
+- `bill_splits` — `restaurant_id`, `table_session_id`, `label`, `amount_cents`, `status` (open/paid/void), `created_by`.
+- `bill_split_items` — `bill_split_id`, `order_item_id`, `quantity`, `amount_cents`.
+- `payments` extended with `table_session_id` and `bill_split_id`, so partial payments attach to a split.
+
+Splits can be recalculated freely until the first payment. After a partial payment, changing the split must keep paid amounts consistent — recompute the open balance and write an audit entry rather than silently rewriting history.
+
+### Permissions
+
+| Capability | Owner | Manager | Server | Cashier | Kitchen |
+| --- | --- | --- | --- | --- | --- |
+| Edit floor plan | ✅ | ✅ | — | — | — |
+| See live floor | ✅ | ✅ | ✅ | ✅ | — |
+| Open/close a session | ✅ | ✅ | ✅ | ✅ | — |
+| See all bills | ✅ | ✅ | own tables | payment only | — |
+| Revenue reports | ✅ | ✅ | — | — | — |
+
+"Admin only" is interpreted as **owner/manager** for layout editing and all-bill visibility. Servers still need table status to serve, and cashiers need the bill to take payment — hiding those would break service. Confirm before building.
+
+### UX
+
+- **Settings → Floor plan:** drag-and-drop editor (SVG or Konva; dnd-kit for dragging) for a single plan: snap-to-grid, resize/rotate, add tables with seat counts, optional sections, zoom, and print QR codes per table.
+- **Floor view:** colour-coded tiles (free / seated / reserved / seated too long), tap a table for session details, orders, bill, and actions (seat, add order, transfer, merge, close, print bill).
+- **Realtime:** Supabase Realtime on sessions, orders, and payments, filtered by `restaurant_id` and RLS-aware; polling fallback.
+
+### Offline
+
+- Cache the layout and table list in Dexie (read-only).
+- Queue session open/close and orders with client UUIDs; the server is authoritative on conflicts.
+- Do not settle payments offline in the first iteration — queue and reconcile when online.
+
+### Rollout
+
+Phase 3 keeps the simple table list and QR tokens. Post-MVP: table sessions + live floor first, then the drag-and-drop editor, then checkout-chosen bill splits plus merge/transfer.
+
+### Open questions
+
+- Does "admin only" include servers seeing table status? (Recommended: status yes, layout and bill totals no.)
+- Should a split lock after the first partial payment, or stay editable with an audit trail? (Recommended: editable with audit.)
+- Do we need visual sections (patio/bar) inside the single plan in v1, or just one open canvas?
