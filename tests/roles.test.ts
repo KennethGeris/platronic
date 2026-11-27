@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   atLeastRole,
+  canEditBillSplits,
+  canEditFloorPlan,
   canEditMenu,
   canManageInventory,
   canManageStaff,
+  canManageTableSession,
   canRecordPayments,
   canTakeOrders,
+  canViewBillTotals,
+  canViewLiveFloor,
   canViewReports,
   isMemberRole,
   landingPathForRole,
@@ -63,5 +68,47 @@ describe("permissions", () => {
     for (const role of ["owner", "manager", "server", "cashier"] as const) {
       expect(landingPathForRole(role)).toBe("/dashboard");
     }
+  });
+});
+
+describe("floor and bill permissions", () => {
+  it("only owners and managers edit the floor plan", () => {
+    expect(canEditFloorPlan("owner")).toBe(true);
+    expect(canEditFloorPlan("manager")).toBe(true);
+    expect(canEditFloorPlan("server")).toBe(false);
+    expect(canEditFloorPlan("cashier")).toBe(false);
+    expect(canEditFloorPlan("kitchen")).toBe(false);
+  });
+
+  it("lets front-of-house staff view the live floor", () => {
+    expect(canViewLiveFloor("owner")).toBe(true);
+    expect(canViewLiveFloor("manager")).toBe(true);
+    expect(canViewLiveFloor("server")).toBe(true);
+    expect(canViewLiveFloor("cashier")).toBe(true);
+    expect(canViewLiveFloor("kitchen")).toBe(false);
+  });
+
+  it("lets front-of-house staff manage table sessions", () => {
+    expect(canManageTableSession("owner")).toBe(true);
+    expect(canManageTableSession("manager")).toBe(true);
+    expect(canManageTableSession("server")).toBe(true);
+    expect(canManageTableSession("cashier")).toBe(true);
+    expect(canManageTableSession("kitchen")).toBe(false);
+  });
+
+  it("hides bill totals from servers and kitchen staff", () => {
+    expect(canViewBillTotals("owner")).toBe(true);
+    expect(canViewBillTotals("manager")).toBe(true);
+    expect(canViewBillTotals("cashier")).toBe(true);
+    expect(canViewBillTotals("server")).toBe(false);
+    expect(canViewBillTotals("kitchen")).toBe(false);
+  });
+
+  it("lets front-of-house staff edit bill splits", () => {
+    expect(canEditBillSplits("owner")).toBe(true);
+    expect(canEditBillSplits("manager")).toBe(true);
+    expect(canEditBillSplits("server")).toBe(true);
+    expect(canEditBillSplits("cashier")).toBe(true);
+    expect(canEditBillSplits("kitchen")).toBe(false);
   });
 });

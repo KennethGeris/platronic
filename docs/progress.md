@@ -8,9 +8,26 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` not started
 
 ## Current phase
 
-**Phase 5 — Hardening and pilot (review pass)**
+**Phase 6 — Floor plan and table service**
 
-Goal: close the review findings across the existing surfaces without changing product scope. Phases 1–4 and this hardening pass are committed on `master`.
+Goal: turn the static table list into a live floor with seat-count layout, table sessions, running bills, and checkout splits. Phases 1–5 are committed on `master`; this phase is uncommitted until its checks pass.
+
+- [x] `supabase/migrations/0011_floor_plan_and_sessions.sql` adds one floor plan per restaurant, sections, table layout columns, table sessions, session links, bill splits/items, tenant-bound FKs, triggers, status reconciliation, role-gated RPCs, RLS, grants, and audit entries
+- [x] `supabase/migrations/0012_floor_realtime.sql` publishes `table_sessions` and `bill_splits` with FULL replica identity using the 0006 publication guard
+- [x] Trusted RPCs open/close/transfer/merge sessions with row locks and client-UUID idempotency; split recalculation preserves paid history; split-aware counter payments reject overpayment
+- [x] `dining_tables.status` stays authoritative for the 0010 public availability query: open sessions and active reservations remove tables from guest booking
+- [x] Role helpers, module registry, and navigation add `floorPlan` (owner/manager) and `floor` (owner/manager/server/cashier); kitchen remains kitchen-only
+- [x] EN/FR catalogs add complete `floorPlanAdmin`, `floorView`, `tableSessions`, and `billAdmin` namespaces with parity tests
+- [x] `/floor-plan` editor: drag/snap layout, sections, seat-count chairs, add/archive tables, zoom, read-only mode, and QR print link
+- [x] `/floor` live view: tenant-filtered Realtime, polling fallback, status legend, long-stay indicator, seat/reserve/transfer/merge/close/link-order actions, and bill panel
+- [x] Bill panel: even/by-item/by-guest split preview and persistence, plus cash/Interac counter payment with no online card data
+- [x] Dexie v2 adds `floorSnapshots` and queues open/close session writes with operation-aware idempotency; payments are never settled offline
+- [x] New pure tests cover bill math, floor geometry, session schemas, roles, modules, messages, and outbox dedupe/sorting
+- [x] 0010 is present in the live project (read-only service-key probe); the SQL editor still needs 0011/0012 plus the 0003/0006 confirmations and two-tenant RLS script
+- [ ] Apply 0011/0012, confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
+- [ ] Complete browser and production/PWA checks, including floor/session/bill flows, in `docs/verification-checklist.md`
+
+### Phase 5 — Hardening and pilot (review pass, committed)
 
 - [x] Public QR writes require a confirmed same-origin `Origin` and a proxy-trusted IP; reads reject foreign origins and inactive tables
 - [x] Replays check the active table/live token before disclosing an order and verify item/modifier row counts; QR menu reads use the service role
@@ -34,9 +51,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Live availability reads use a separate scoped 30/minute bucket instead of the strict 5/minute write bucket, so 20-second polling and quick day/party changes no longer look like outages; rate-limited reads show a specific message
 - [x] The 14-day picker wraps into a responsive grid inside the booking card instead of a single horizontal scroll strip
 - [x] New tests: `tests/app-url.test.ts`, `tests/portal.test.ts`, `tests/public-request.test.ts`, `tests/quick-start.test.ts`, `tests/booking-dates.test.ts`, `tests/booking-schemas.test.ts`, expanded order/payment/reservation/role/module tests
-- [x] Manual Supabase updates now include 0004/0005/0007/0008/0009 objects, confirmed by read-only probes; 0010 is added for guest bookings and still needs manual application
-- [ ] Apply `supabase/migrations/0010_public_table_bookings.sql`, confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
-- [ ] Complete browser and production/PWA checks, including the guest booking flow, in `docs/verification-checklist.md`
+- [x] Manual Supabase updates now include 0004/0005/0007/0008/0009/0010 objects, confirmed by read-only probes or a service-key RPC check
 
 ### Phase 3 delivered checklist
 
@@ -167,9 +182,9 @@ Goal: close the review findings across the existing surfaces without changing pr
 - `npm audit` reports 3 vulnerabilities (1 moderate, 2 critical) from transitive dev dependencies. Review before production; do not run `npm audit fix --force` blindly.
 - The generated `AGENTS.md` and `node_modules/next/AGENTS.md` note that Next.js 16 differs from older training data. Consult `node_modules/next/dist/docs/` before using unfamiliar APIs.
 - The service worker is not registered in development by design. Test offline behavior with `npm run build && npm run start`.
-- Authenticated pages are intentionally not cached by the service worker; shared tablets must not leak a previous user's data. Staff order writes and menu snapshots live in per-browser Dexie storage and are purged on sign-out.
+- Authenticated pages are intentionally not cached by the service worker; shared tablets must not leak a previous user's data. Staff order writes, floor snapshots, and menu snapshots live in per-browser Dexie storage and are purged on sign-out. Session open/close can queue offline; payments cannot.
 - Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which now requires a same-origin write, a proxy-trusted IP (fail-closed in production), a published slug, a live table token, and complete replay rows before using the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
-- Migrations `0003`–`0010` and `supabase/tests/two_tenant_rls.sql` still need manual application by the user in the Supabase SQL editor; `0008`, `0009`, and `0010` are not confirmed applied. The RPC-backed invite, loyalty, order-status, and cash-payment flows depend on `0008`; contact fields and owner payment controls depend on `0009`; guest availability and booking depend on `0010`.
+- Migrations `0003` and `0006` still need confirmation, `0011` and `0012` need manual application, and `supabase/tests/two_tenant_rls.sql` still needs to be run by the user in the Supabase SQL editor. `0008`, `0009`, and `0010` are present in the live project; `0010` RPCs were confirmed by a read-only service-key probe. The RPC-backed invite, loyalty, order-status, cash-payment, guest-booking, and floor-session flows depend on those migrations being applied in order.
 - `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs; the app-origin helper rejects request-derived origins there.
 - Automated checks pass on this working tree (`lint`, `typecheck`, 29 test files / 195 tests, `build`); no Supabase migration was applied, and no browser, guest-booking, or production PWA check was completed in this pass.
 
@@ -457,3 +472,13 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Kept the existing sticky bottom checkout on phones by using a `display: contents` wrapper below the desktop breakpoint, with one form and no duplicate input ids.
 - The side panel is height-capped and scrollable so long contact forms remain usable on shorter screens.
 - Production render smoke check confirmed the wide layout, two-column grid, sticky panel, and contact form all render on `/r/demo-bistro/t1`.
+
+### 2026-11-27 — Phase 6: floor plan and table service
+
+- Added migrations `0011_floor_plan_and_sessions.sql` and `0012_floor_realtime.sql`: one plan per restaurant, sections, layout columns, table sessions, session-linked orders/reservations/payments, bill splits/items, composite tenant FKs, triggers, indexes, RLS, grants, publication, and audit logging.
+- Trusted RPCs open/close/transfer/merge sessions and recalculate splits with row locks, client-UUID replay, tenant/role checks, and paid-split preservation. Counter payments can attach to a session/split without changing the original `record_cash_payment` RPC and reject overpayment per order and per split.
+- Status reconciliation keeps `dining_tables.status` authoritative so the existing 0010 guest availability query removes tables with an open session or active reservation.
+- Added `/floor-plan` and `/floor`: seat-count chairs, snap/clamp layout editing, live tenant-filtered updates, polling fallback, session actions, transfer/merge, and a checkout bill panel with even/by-item/by-guest splits and cash/Interac payment.
+- Added role helpers and module/nav entries for owner/manager layout editing and owner/manager/server/cashier live-floor access; kitchen stays kitchen-only. Added complete EN/FR copy for the four new UI namespaces.
+- Extended Dexie to v2 with `floorSnapshots` and queued open/close session writes; replay reuses the same server actions with idempotent client UUIDs. Offline payments are never settled.
+- Added pure tests for bill math, floor geometry/clamping/chairs, session schemas, roles, modules, message parity, and operation-aware outbox dedupe/sorting.

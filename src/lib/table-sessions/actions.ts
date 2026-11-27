@@ -1,0 +1,267 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireSession } from "@/lib/auth/dal";
+import {
+  canManageTableSession,
+  canViewBillTotals,
+} from "@/lib/auth/roles";
+import { canAccessModule } from "@/lib/modules/access";
+import { tableBelongsToTenant } from "@/lib/tables/repository";
+import { getReservation } from "@/lib/reservations/repository";
+import {
+  closeSessionSchema,
+  mergeSessionSchema,
+  openSessionSchema,
+  transferSessionSchema,
+} from "./schemas";
+import {
+  closeTableSession,
+  getSessionDetail,
+  linkOrderToSession,
+  mergeTableSession,
+  openTableSession,
+  transferTableSession,
+} from "./repository";
+import type { SessionFormState, SessionRpcResult } from "./types";
+
+function text(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+function optionalText(formData: FormData, key: string): string | null {
+  const value = text(formData, key);
+  return value === "" ? null : value;
+}
+
+function numberOrNull(value: string): number | null {
+  if (value.trim() === "") {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function mapError(result: SessionRpcResult): SessionFormState {
+  if (result.ok) {
+    return { success: true };
+  }
+  const raw = (result.error ?? "").toLowerCase();
+  if (raw.includes("forbidden")) {
+    return { error: "forbidden" };
+  }
+  if (raw.includes("unpaid") || raw.includes("balance")) {
+    return { error: "unpaidBalance" };
+  }
+  if (raw.includes("closed")) {
+    return { error: "alreadyClosed" };
+  }
+  if (raw.includes("invalidtable") || raw.includes("inactive")) {
+    return { error: "invalidTable" };
+  }
+  if (raw.includes("conflict") || raw.includes("occupied") || raw.includes("double")) {
+    return { error: "conflict" };
+  }
+  if (raw.includes("invalid") || raw.includes("slot")) {
+    return { error: "invalidInput" };
+  }
+  return { error: "generic" };
+}
+
+function revalidateFloorPaths(): void {
+  revalidatePath("/floor");
+  revalidatePath("/floor-plan");
+  revalidatePath("/tables");
+  revalidatePath("/orders");
+}
+
+async function requireSessionActor() {
+  const session = await requireSession();
+  if (
+    !canAccessModule(session.role, "floor") ||
+    !canManageTableSession(session.role)
+  ) {
+    return null;
+  }
+  return session;
+}
+
+export async function openTableSessionAction(
+  _previous: SessionFormState,
+  formData: FormData,
+): Promise<SessionFormState> {
+  const session = await requireSessionActor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const sessionId = text(formData, "sessionId") || randomUUID();
+  const parsed = openSessionSchema.safeParse({
+    sessionId,
+    tableId: text(formData, "tableId"),
+    partySize: numberOrNull(text(formData, "partySize")),
+    clientCreatedAt: text(formData, "clientCreatedAt") || new Date().toISOString(),
+    customerId: optionalText(formData, "customerId"),
+    reservationId: optionalText(formData, "reservationId"),
+  });
+  if (!parsed.success) {
+    return { error: "invalidInput" };
+  }
+  if (!(await tableBelongsToTenant(session.restaurant.id, parsed.data.tableId))) {
+    return { error: "invalidTable" };
+  }
+  if (
+    parsed.data.reservationId &&
+    !(await getReservation(session.restaurant.id, parsed.data.reservationId))
+  ) {
+    return { error: "invalidInput" };
+  }
+
+  const result = await openTableSession(parsed.data);
+  const state = mapError(result);
+  if (state.success) {
+    revalidateFloorPaths();
+  }
+  return state;
+}
+
+export async function closeTableSessionAction(
+  _previous: SessionFormState,
+  formData: FormData,
+): Promise<SessionFormState> {
+  const session = await requireSessionActor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const parsed = closeSessionSchema.safeParse({
+    sessionId: text(formData, "sessionId"),
+    clientCreatedAt: text(formData, "clientCreatedAt") || new Date().toISOString(),
+  });
+  if (!parsed.success) {
+    return { error: "invalidInput" };
+  }
+
+  const result = await closeTableSession(parsed.data);
+  const state = mapError(result);
+  if (state.success) {
+    revalidateFloorPaths();
+  }
+  return state;
+}
+
+export async function transferTableSessionAction(
+  _previous: SessionFormState,
+  formData: FormData,
+): Promise<SessionFormState> {
+  const session = await requireSessionActor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const parsed = transferSessionSchema.safeParse({
+    sessionId: text(formData, "sessionId"),
+    toTableId: text(formData, "toTableId"),
+  });
+  if (!parsed.success) {
+    return { error: "invalidInput" };
+  }
+  if (!(await tableBelongsToTenant(session.restaurant.id, parsed.data.toTableId))) {
+    return { error: "invalidTable" };
+  }
+
+  const result = await transferTableSession(parsed.data);
+  const state = mapError(result);
+  if (state.success) {
+    revalidateFloorPaths();
+  }
+  return state;
+}
+
+export async function mergeTableSessionAction(
+  _previous: SessionFormState,
+  formData: FormData,
+): Promise<SessionFormState> {
+  const session = await requireSessionActor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const parsed = mergeSessionSchema.safeParse({
+    sessionId: text(formData, "sessionId"),
+    targetSessionId: text(formData, "targetSessionId"),
+  });
+  if (!parsed.success || parsed.data.sessionId === parsed.data.targetSessionId) {
+    return { error: "invalidInput" };
+  }
+
+  const result = await mergeTableSession(parsed.data);
+  const state = mapError(result);
+  if (state.success) {
+    revalidateFloorPaths();
+  }
+  return state;
+}
+
+export async function seatReservationAction(formData: FormData): Promise<void> {
+  const session = await requireSessionActor();
+  if (!session) {
+    return;
+  }
+
+  const reservationId = text(formData, "reservationId");
+  const parsed = z.string().uuid().safeParse(reservationId);
+  if (!parsed.success) {
+    return;
+  }
+  const reservation = await getReservation(session.restaurant.id, parsed.data);
+  if (!reservation || !reservation.table_id) {
+    return;
+  }
+
+  const result = await openTableSession({
+    sessionId: text(formData, "sessionId") || randomUUID(),
+    tableId: reservation.table_id,
+    partySize: reservation.party_size,
+    clientCreatedAt: new Date().toISOString(),
+    customerId: reservation.customer_id,
+    reservationId: reservation.id,
+  });
+  if (result.ok) {
+    revalidateFloorPaths();
+  }
+}
+
+export async function linkOrderToSessionAction(formData: FormData): Promise<void> {
+  const session = await requireSessionActor();
+  if (!session) {
+    return;
+  }
+  const orderId = z.string().uuid().safeParse(text(formData, "orderId"));
+  const sessionId = z.string().uuid().safeParse(text(formData, "sessionId"));
+  if (!orderId.success || !sessionId.success) {
+    return;
+  }
+  if (await linkOrderToSession(session.restaurant.id, orderId.data, sessionId.data)) {
+    revalidateFloorPaths();
+  }
+}
+
+export async function fetchSessionDetailAction(sessionId: string) {
+  const session = await requireSession();
+  if (!canAccessModule(session.role, "floor")) {
+    throw new Error("forbidden");
+  }
+  const parsed = z.string().uuid().safeParse(sessionId);
+  if (!parsed.success) {
+    throw new Error("invalidInput");
+  }
+  const detail = await getSessionDetail(session.restaurant.id, parsed.data);
+  return {
+    detail,
+    canViewTotals: canViewBillTotals(session.role),
+  };
+}

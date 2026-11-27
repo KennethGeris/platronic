@@ -61,6 +61,26 @@ export function canManageReservations(role: MemberRole): boolean {
   return hasRole(role, ["owner", "manager", "server"]);
 }
 
+export function canEditFloorPlan(role: MemberRole): boolean {
+  return hasRole(role, ["owner", "manager"]);
+}
+
+export function canViewLiveFloor(role: MemberRole): boolean {
+  return hasRole(role, ["owner", "manager", "server", "cashier"]);
+}
+
+export function canManageTableSession(role: MemberRole): boolean {
+  return hasRole(role, ["owner", "manager", "server", "cashier"]);
+}
+
+export function canViewBillTotals(role: MemberRole): boolean {
+  return hasRole(role, ["owner", "manager", "cashier"]);
+}
+
+export function canEditBillSplits(role: MemberRole): boolean {
+  return hasRole(role, ["owner", "manager", "server", "cashier"]);
+}
+
 /** Kitchen staff land directly on their station; everyone else starts at the overview. */
 export function landingPathForRole(role: MemberRole): "/kitchen" | "/dashboard" {
   return role === "kitchen" ? "/kitchen" : "/dashboard";

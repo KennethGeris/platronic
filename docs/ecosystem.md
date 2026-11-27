@@ -19,6 +19,8 @@ flowchart TB
     QRRoute["POST /api/public/orders<br/>same-origin + trusted IP + guest contact"]
     BookingRoute["GET/POST /api/public/bookings<br/>live slots + idempotent confirmation"]
     Dashboard["Authenticated app<br/>permission-based UI + actions"]
+    FloorPlan["Floor plan editor<br/>drag + snap + seat-count chairs"]
+    FloorView["Live floor<br/>sessions + bills + splits"]
     QuickStart["Quick start<br/>first item + table + QR + test order"]
     Resolver["Tenant resolver<br/>active restaurant cookie + memberships"]
     Registry["Module registry<br/>role + enabled check<br/>kitchen-only station"]
@@ -29,9 +31,9 @@ flowchart TB
 
   subgraph Data["Supabase - ca-central-1"]
     Auth["Auth and cookie sessions"]
-    RPCs["Trusted RPCs<br/>0008: invite + loyalty + status + cash tender<br/>0010: guest availability + booking"]
+    RPCs["Trusted RPCs<br/>0008: invite + loyalty + status + cash tender<br/>0010: guest availability + booking<br/>0011: sessions + splits + reconciled status"]
     DB["Postgres<br/>restaurant_id + RLS + guards"]
-    Realtime["Realtime<br/>tenant-filtered kitchen updates"]
+    Realtime["Realtime<br/>tenant-filtered kitchen + floor updates"]
   end
 
   Stripe["Stripe<br/>CAD + GST/QST"]
@@ -43,6 +45,10 @@ flowchart TB
   Guest --> Public --> BookingRoute --> RPCs --> DB
   Public -->|service-role read| DB
   Dashboard --> Resolver --> Registry --> Modules --> Repos --> DB
+  Dashboard --> FloorPlan --> Repos
+  Dashboard --> FloorView --> Repos
+  FloorView --> RPCs --> DB
+  FloorView -.->|tenant-filtered realtime + polling| DB
   Dashboard --> QuickStart --> Repos
   Repos --> RPCs --> DB
   Modules --> AppUrl
@@ -95,9 +101,14 @@ erDiagram
   RESTAURANTS ||--o{ BOOKING_REQUESTS : logs
   RESERVATIONS ||--o{ BOOKING_REQUESTS : replayed_by
   RESTAURANTS ||--o{ FLOOR_PLANS : has
+  FLOOR_PLANS ||--o{ FLOOR_SECTIONS : zones
   FLOOR_PLANS ||--o{ DINING_TABLES : positions
+  FLOOR_SECTIONS ||--o{ DINING_TABLES : groups
   DINING_TABLES ||--o{ TABLE_SESSIONS : hosts
   TABLE_SESSIONS ||--o{ ORDERS : groups
+  TABLE_SESSIONS ||--o{ BILL_SPLITS : splits
+  BILL_SPLITS ||--o{ BILL_SPLIT_ITEMS : assigns
+  BILL_SPLITS ||--o{ PAYMENTS : tender
 
   RESTAURANTS {
     uuid id PK
@@ -124,9 +135,14 @@ erDiagram
     uuid id PK
     uuid restaurant_id FK
     uuid floor_plan_id FK
+    uuid section_id FK
     text label
     int seats
     text qr_token
+    numeric x
+    numeric y
+    text shape
+    boolean is_active
   }
   ORDERS {
     uuid id PK
@@ -150,12 +166,37 @@ erDiagram
     uuid id PK
     uuid restaurant_id FK
     uuid table_id FK
+    int party_size
+    text status
     timestamp opened_at
     timestamp closed_at
   }
+  BILL_SPLITS {
+    uuid id PK
+    uuid restaurant_id FK
+    uuid table_session_id FK
+    int amount_cents
+    text status
+  }
+  BILL_SPLIT_ITEMS {
+    uuid id PK
+    uuid restaurant_id FK
+    uuid bill_split_id FK
+    uuid order_item_id FK
+    int quantity
+    int amount_cents
+  }
+  PAYMENTS {
+    uuid id PK
+    uuid restaurant_id FK
+    uuid order_id FK
+    uuid table_session_id FK
+    uuid bill_split_id FK
+    int amount_cents
+  }
 ```
 
-`BOOKING_REQUESTS` is live in migration 0010: guest bookings replay by request id and never expose anon base-table access to reservations. `FLOOR_PLANS`, `TABLE_SESSIONS`, and `orders.table_session_id` are post-MVP (phase 6). Every tenant table carries `restaurant_id`, including `order_items` (now in the generated types); composite foreign keys and tenant-scoped realtime filters keep cross-tenant references and feeds out of the wrong restaurant.
+`BOOKING_REQUESTS` is live in migration 0010: guest bookings replay by request id and never expose anon base-table access to reservations. Phase 6 adds `FLOOR_PLANS`, `FLOOR_SECTIONS`, `TABLE_SESSIONS`, `BILL_SPLITS`, `BILL_SPLIT_ITEMS`, and session links on orders/reservations/payments. Every tenant table carries `restaurant_id`, including `order_items`; composite foreign keys and tenant-scoped realtime filters keep cross-tenant references and feeds out of the wrong restaurant. Session/reservation triggers reconcile `dining_tables.status`, so guest availability cannot double-book a seated table.
 
 ## 4. Delivery roadmap
 
@@ -164,8 +205,8 @@ flowchart LR
   P1["Phase 1 - Foundation - done"] --> P2["Phase 2 - Menu, inventory, settings - done"]
   P2 --> P3["Phase 3 - Orders, QR, tables, offline - done"]
   P3 --> P4["Phase 4 - Payments, loyalty, staff - code + hardening"]
-  P4 --> P5["Phase 5 - Manual migrations, verification, pilot"]
-  P5 --> P6["Phase 6 - Floor plan and table service"]
+  P4 --> P5["Phase 5 - Manual migrations, verification, pilot - code done"]
+  P5 --> P6["Phase 6 - Floor plan and table service - code done"]
 ```
 
 ## 5. Product surface map — build, defer, partner
@@ -269,7 +310,12 @@ flowchart LR
 - `src/app/(app)/not-found.tsx` — keeps the locked-module UI when a page gate returns 404; API routes return a JSON 404.
 - `supabase/migrations/0008_db_invariants_and_rpcs.sql` — invite/loyalty/status/cash-tender RPCs, write guards, audit logging, immutable UTC reservation overlap constraint, replica identity FULL, guarded FK validation, membership index guard, and orphan sequence cleanup. Present in the current project; verify during pilot checks.
 - `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns and per-restaurant payment/POS settings; present in the current project.
-- `supabase/migrations/0010_public_table_bookings.sql` — service-role-only availability/create RPCs, idempotency ledger, and table-status/reservation checks for guest bookings. Apply manually before using the Book tab.
+- `supabase/migrations/0010_public_table_bookings.sql` — service-role-only availability/create RPCs, idempotency ledger, and table-status/reservation checks for guest bookings. Present in the current project.
+- `supabase/migrations/0011_floor_plan_and_sessions.sql` — floor layout/session/split tables, tenant-bound FKs, status reconciliation, audit-logged RPCs, and role-gated RLS. Apply manually before using the floor tools.
+- `supabase/migrations/0012_floor_realtime.sql` — tenant-filtered realtime publication for sessions and splits. Apply manually with 0011.
+- `src/lib/floor-plans/*`, `src/lib/table-sessions/*`, `src/lib/bills/*` — server-authoritative repositories and RPC-backed actions; split math, geometry, and schemas stay pure and unit-tested.
+- `src/components/floor-plans/*` and `src/components/bills/*` — drag/snap editor, live tenant-filtered floor, session actions, and split/cash checkout panel.
+- `src/lib/offline/floor-cache.ts` and the Dexie v2 outbox — read-only floor cache and queued session open/close writes; payments are never settled offline.
 - `src/app/api/public/bookings/route.ts` and `src/lib/bookings/*` — same-origin/trusted-IP public boundary, validated date/party/time schemas, restaurant-timezone date chips, and narrow RPC response parsing.
 - `src/components/bookings/*` and `src/app/r/[slug]/book/page.tsx` — guest Order/Book tabs, party/day/time picker, contact form, confirmation card, conflict recovery, and live polling that follows staff table-status changes.
 - `tests/booking-dates.test.ts` and `tests/booking-schemas.test.ts` — timezone/date window, guest input validation, and public RPC response parsing coverage.

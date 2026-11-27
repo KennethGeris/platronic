@@ -10,6 +10,8 @@ import {
   CalendarClock,
   ChefHat,
   LayoutDashboard,
+  LayoutGrid,
+  MapPinned,
   Receipt,
   Settings,
   UserCog,
@@ -28,6 +30,8 @@ import { cn } from "@/lib/utils";
 const moduleIcons: Record<ModuleId, LucideIcon> = {
   dashboard: LayoutDashboard,
   orders: Receipt,
+  floorPlan: LayoutGrid,
+  floor: MapPinned,
   kitchen: ChefHat,
   tables: Armchair,
   reservations: CalendarClock,
@@ -48,9 +52,9 @@ const groupKeys: ModuleGroup[] = [
 const primaryIds: ModuleId[] = [
   "dashboard",
   "orders",
-  "menu",
+  "floor",
   "tables",
-  "settings",
+  "menu",
 ];
 
 export function AppNav({

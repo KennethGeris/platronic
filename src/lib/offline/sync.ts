@@ -1,5 +1,9 @@
 import { createOrderAction } from "@/lib/orders/actions";
 import {
+  closeTableSessionAction,
+  openTableSessionAction,
+} from "@/lib/table-sessions/actions";
+import {
   listOutboxEntries,
   markOutboxEntryFailed,
   removeOutboxEntry,
@@ -25,31 +29,77 @@ function isOnline(): boolean {
   return typeof navigator === "undefined" ? true : navigator.onLine;
 }
 
+type ReplayState = { success?: boolean; error?: string };
+
+/** `success` settles the entry; every error is left in the queue for retry. */
+function settleReplay(state: ReplayState): void {
+  if (state.success) {
+    return;
+  }
+  throw new Error(state.error ?? "generic");
+}
+
 /** Rebuild the exact staff form payload so server-side pricing stays authoritative. */
 function toFormData(entry: OutboxEntry): FormData {
   const formData = new FormData();
-  formData.set("id", entry.payload.orderId);
-  formData.set("orderId", entry.payload.orderId);
-  formData.set("restaurantId", entry.restaurantId);
-  formData.set("clientCreatedAt", entry.payload.clientCreatedAt);
-  formData.set("orderType", entry.payload.orderType);
-  formData.set("tableId", entry.payload.tableId ?? "");
-  formData.set("notes", entry.payload.notes);
-  for (const item of entry.payload.items) {
-    formData.set(`item-${item.id}`, String(item.quantity));
+  switch (entry.operation) {
+    case "createOrder": {
+      formData.set("id", entry.payload.orderId);
+      formData.set("orderId", entry.payload.orderId);
+      formData.set("restaurantId", entry.restaurantId);
+      formData.set("clientCreatedAt", entry.payload.clientCreatedAt);
+      formData.set("orderType", entry.payload.orderType);
+      formData.set("tableId", entry.payload.tableId ?? "");
+      formData.set("notes", entry.payload.notes);
+      for (const item of entry.payload.items) {
+        formData.set(`item-${item.id}`, String(item.quantity));
+      }
+      break;
+    }
+    case "openTableSession": {
+      formData.set("sessionId", entry.payload.sessionId);
+      formData.set("tableId", entry.payload.tableId);
+      formData.set("partySize", String(entry.payload.partySize));
+      formData.set("clientCreatedAt", entry.payload.clientCreatedAt);
+      formData.set("customerId", entry.payload.customerId ?? "");
+      formData.set("reservationId", entry.payload.reservationId ?? "");
+      break;
+    }
+    case "closeTableSession": {
+      formData.set("sessionId", entry.payload.sessionId);
+      formData.set("clientCreatedAt", entry.payload.clientCreatedAt);
+      break;
+    }
+    default: {
+      const exhaustive: never = entry;
+      return exhaustive;
+    }
   }
   return formData;
 }
 
 async function replayEntry(entry: OutboxEntry): Promise<void> {
-  const state = await createOrderAction({}, toFormData(entry));
-  if (state.success) {
-    return;
+  switch (entry.operation) {
+    case "createOrder": {
+      const state = await createOrderAction({}, toFormData(entry));
+      // Replays of the same client order id are treated as success by the
+      // action, so any remaining error is a real failure worth surfacing.
+      settleReplay(state);
+      return;
+    }
+    case "openTableSession": {
+      settleReplay(await openTableSessionAction({}, toFormData(entry)));
+      return;
+    }
+    case "closeTableSession": {
+      settleReplay(await closeTableSessionAction({}, toFormData(entry)));
+      return;
+    }
+    default: {
+      const exhaustive: never = entry;
+      return exhaustive;
+    }
   }
-
-  // Replays of the same client order id are treated as success by the action,
-  // so any remaining error is a real failure worth surfacing.
-  throw new Error(state.error ?? "generic");
 }
 
 export async function drainOutbox(): Promise<void> {

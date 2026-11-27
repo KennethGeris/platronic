@@ -1,10 +1,10 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (29 files, 195 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (32 files, 246 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 
-Apply migrations in this order. Do not run them against a database that has not been backed up. 0001 and 0002 were applied earlier; read-only probes show the 0004, 0005, 0007, 0008, and 0009 objects are present in the current project. Confirm the 0003 constraints and 0006 publication below; no pass in this repo applied migrations.
+Apply migrations in this order. Do not run them against a database that has not been backed up. 0001 and 0002 were applied earlier; read-only probes show the 0004, 0005, 0007, 0008, 0009, and 0010 objects are present in the current project. Confirm the 0003 constraints and 0006 publication below; no pass in this repo applied migrations.
 
 1. `supabase/migrations/0001_init.sql` — already applied.
 2. `supabase/migrations/0002_service_role_grants.sql` — already applied.
@@ -15,9 +15,11 @@ Apply migrations in this order. Do not run them against a database that has not 
 7. `supabase/migrations/0007_order_item_modifiers.sql` — persisted modifier selections.
 8. `supabase/migrations/0008_db_invariants_and_rpcs.sql` — `accept_staff_invitation`, `adjust_customer_loyalty`, `update_order_status`, and `record_cash_payment` RPCs; loyalty/payment write guards and audit logging; an immutable UTC reservation overlap exclusion constraint that fails loudly on legacy conflicts; replica identity FULL; guarded 0003 FK validation; membership unique-index guard; orphan sequence cleanup. Required before invite acceptance, loyalty adjustments, order-status changes, or counter payment recording will work.
 9. `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns on orders and per-restaurant payment method / POS mode settings. Required before QR contact fields and owner payment controls persist.
-10. `supabase/migrations/0010_public_table_bookings.sql` — `get_public_booking_availability` and `create_public_booking` service-role RPCs plus the `booking_requests` idempotency ledger. Required before the Book tab can read live availability or confirm a reservation.
+10. `supabase/migrations/0010_public_table_bookings.sql` — `get_public_booking_availability` and `create_public_booking` service-role RPCs plus the `booking_requests` idempotency ledger. Required before the Book tab can read live availability or confirm a reservation. A read-only service-key probe confirmed both RPCs exist in the live project.
+11. `supabase/migrations/0011_floor_plan_and_sessions.sql` — floor plan/section/session/split tables, layout columns, status-reconciliation triggers, tenant-bound composite FKs, RLS, grants, and the session/split/payment RPCs. Required before `/floor-plan` and `/floor` can save or settle anything.
+12. `supabase/migrations/0012_floor_realtime.sql` — publishes `table_sessions` and `bill_splits` with FULL replica identity; guarded by the 0006 publication check. Required for live status and split updates.
 
-Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four RPCs exist and that 0008/0009 raised no unexpected errors before testing those flows.
+Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four 0008 RPCs, both 0010 RPCs, and the six 0011 RPCs exist, and that no migration raised unexpected errors before testing those flows.
 
 ## Browser smoke test
 
@@ -51,6 +53,14 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 26. In `/tables`, mark the booked table `occupied` or `reserved`, then reload the guest Book tab. Confirm the table's slots become unavailable within the 20-second refresh window and return to `available` when staff restore the status. Try a full slot and confirm the guest is asked to pick another time instead of creating a duplicate booking.
 27. Replay the same booking request id twice and confirm only one reservation exists. Confirm a foreign `Origin` POST is rejected and that an unknown client IP is rejected in production.
 28. On a desktop viewport, confirm the QR order menu fills the wider page and the basket/contact form stays in a sticky right panel while scrolling. On a phone viewport, confirm the same form returns to the bottom sticky checkout and all fields remain reachable.
+29. Sign in as owner/manager and open `/floor-plan`: add a section and table, drag a table, confirm it snaps to the grid and stays inside the canvas, save, and reload to confirm persistence. Archive a table, confirm it disappears from the public QR/booking choice, then re-enable it in the editor and confirm it returns.
+30. Sign in as server, cashier, and kitchen: confirm only owner/manager can open `/floor-plan` (others get 404), only front-of-house roles can open `/floor`, servers see status but no bill totals, cashiers can take payment, and kitchen gets 404 for both routes.
+31. In `/floor`, seat a party of four, confirm the table becomes occupied on another signed-in tablet within a few seconds, and confirm the guest Book tab stops offering that table. Close the session and confirm availability returns.
+32. Create two open sessions and use transfer and merge; confirm the source table is released, the target keeps one open session with both orders, and a second transfer of a closed session is refused. Replay the same session id twice and confirm no duplicate visit is created.
+33. In the bill panel, save an even split, a by-item split, and a by-guest split. Confirm the split amounts add up to the balance, the remainder lands on the last split, and a partial payment followed by a split edit preserves the paid split and writes an audit row.
+34. Take a cash and an Interac counter payment against a session/split; confirm overpayment is rejected, the split becomes paid, and the remaining balance matches the order total less completed payments. Confirm no card fields or card data are stored in the QR flow.
+35. Confirm the Realtime badge reaches Live, then stop the Supabase channel (or block WebSockets) and confirm the 30-second polling fallback still refreshes statuses only while the tab is visible. Confirm a second restaurant's channel events never change this tenant's floor.
+36. Seat a reservation from `/floor` and confirm its table becomes occupied, the reservation links to the session, and `/reservations` shows it as seated; confirm closing the session does not delete the reservation history.
 
 ## Offline / PWA production test
 
@@ -61,13 +71,16 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 5. Go back online and confirm the queued order drains exactly once. Replay the same order ID and confirm it is not duplicated.
 6. Confirm authenticated pages were not served from the service worker cache.
 7. Sign out while offline items are queued, then sign back in; confirm the queue is empty.
+8. With `/floor` already open, go offline and force a refresh. Confirm the last cached floor layout is shown with a stale-status warning instead of a blank page.
+9. While offline, seat and then close a table session. Confirm both writes appear in the global queue and drain exactly once when back online; confirm payments are never queued or settled offline.
+10. Confirm signing out also clears cached floor snapshots from IndexedDB, alongside orders and menu snapshots.
 
 ## Deployment readiness
 
 - Set `NEXT_PUBLIC_APP_URL` to the public production origin before deployment: it is required for QR URLs, and request-derived origins are rejected in production. QR sheets should use that origin.
 - Set `NEXT_PUBLIC_PORTAL_URL` to the staff subdomain when separating the promotion site from the app. Verify `/login`, `/signup`, and back-office paths redirect away from the public domain, and that staff links use the portal origin.
 - Confirm the edge overwrites client-supplied `X-Real-IP` / `X-Forwarded-For` values; public QR writes fail closed without a trusted IP.
-- Confirm the 0003 composite FKs, 0006 realtime publication, 0010 booking RPCs, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0009 objects are present but were applied manually outside this repo.
+- Confirm the 0003 composite FKs, 0006 realtime publication, 0010 booking RPCs, 0011/0012 floor-session objects, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0010 objects were applied manually outside this repo.
 - Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` before multi-instance traffic.
 - Set Stripe/POS env keys only in the deployment environment; never commit them.
 - Upgrade Node to 22+ before deployment and re-run `npm audit`.

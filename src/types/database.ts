@@ -37,6 +37,12 @@ export type ReservationStatus =
 
 export type TableStatus = "available" | "occupied" | "reserved" | "inactive";
 
+export type TableShape = "round" | "rectangle";
+
+export type TableSessionStatus = "open" | "closed" | "merged";
+
+export type BillSplitStatus = "open" | "paid" | "void";
+
 export type ProfileRow = {
   id: string;
   full_name: string | null;
@@ -131,6 +137,38 @@ export type DiningTableRow = {
   seats: number;
   status: TableStatus;
   qr_token: string;
+  floor_plan_id: string | null;
+  section_id: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  shape: TableShape;
+  rotation: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type FloorPlanRow = {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  width: number;
+  height: number;
+  grid_size: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type FloorSectionRow = {
+  id: string;
+  restaurant_id: string;
+  floor_plan_id: string;
+  name: string;
+  color: string;
+  sort_order: number;
   created_at: string;
   updated_at: string;
 };
@@ -151,6 +189,7 @@ export type ReservationRow = {
   id: string;
   restaurant_id: string;
   table_id: string | null;
+  table_session_id: string | null;
   customer_id: string | null;
   customer_name: string;
   customer_phone: string | null;
@@ -169,6 +208,7 @@ export type OrderRow = {
   restaurant_id: string;
   order_number: number;
   table_id: string | null;
+  table_session_id: string | null;
   customer_id: string | null;
   order_type: OrderType;
   status: OrderStatus;
@@ -203,6 +243,8 @@ export type PaymentRow = {
   id: string;
   restaurant_id: string;
   order_id: string;
+  table_session_id: string | null;
+  bill_split_id: string | null;
   method: PaymentMethod;
   amount_cents: number;
   status: PaymentStatus;
@@ -210,6 +252,44 @@ export type PaymentRow = {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type TableSessionRow = {
+  id: string;
+  restaurant_id: string;
+  table_id: string;
+  reservation_id: string | null;
+  party_size: number;
+  status: TableSessionStatus;
+  opened_by: string | null;
+  customer_id: string | null;
+  merged_into: string | null;
+  opened_at: string;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BillSplitRow = {
+  id: string;
+  restaurant_id: string;
+  table_session_id: string;
+  label: string;
+  amount_cents: number;
+  status: BillSplitStatus;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BillSplitItemRow = {
+  id: string;
+  restaurant_id: string;
+  bill_split_id: string;
+  order_item_id: string;
+  quantity: number;
+  amount_cents: number;
+  created_at: string;
 };
 
 export type LoyaltyTransactionRow = {
@@ -418,6 +498,15 @@ export type Database = {
           seats?: number;
           status?: TableStatus;
           qr_token?: string;
+          floor_plan_id?: string | null;
+          section_id?: string | null;
+          x?: number;
+          y?: number;
+          width?: number;
+          height?: number;
+          shape?: TableShape;
+          rotation?: number;
+          is_active?: boolean;
           created_at?: string;
           updated_at?: string;
         },
@@ -426,8 +515,120 @@ export type Database = {
           seats?: number;
           status?: TableStatus;
           qr_token?: string;
+          floor_plan_id?: string | null;
+          section_id?: string | null;
+          x?: number;
+          y?: number;
+          width?: number;
+          height?: number;
+          shape?: TableShape;
+          rotation?: number;
+          is_active?: boolean;
           updated_at?: string;
         }
+      >;
+      floor_plans: TableDefinition<
+        FloorPlanRow,
+        {
+          id?: string;
+          restaurant_id: string;
+          name?: string;
+          width?: number;
+          height?: number;
+          grid_size?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          name?: string;
+          width?: number;
+          height?: number;
+          grid_size?: number;
+          is_active?: boolean;
+          updated_at?: string;
+        }
+      >;
+      floor_sections: TableDefinition<
+        FloorSectionRow,
+        {
+          id?: string;
+          restaurant_id: string;
+          floor_plan_id: string;
+          name: string;
+          color?: string;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          floor_plan_id?: string;
+          name?: string;
+          color?: string;
+          sort_order?: number;
+          updated_at?: string;
+        }
+      >;
+      table_sessions: TableDefinition<
+        TableSessionRow,
+        {
+          id?: string;
+          restaurant_id: string;
+          table_id: string;
+          reservation_id?: string | null;
+          party_size: number;
+          status?: TableSessionStatus;
+          opened_by?: string | null;
+          customer_id?: string | null;
+          merged_into?: string | null;
+          opened_at?: string;
+          closed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          table_id?: string;
+          reservation_id?: string | null;
+          party_size?: number;
+          status?: TableSessionStatus;
+          customer_id?: string | null;
+          merged_into?: string | null;
+          closed_at?: string | null;
+          updated_at?: string;
+        }
+      >;
+      bill_splits: TableDefinition<
+        BillSplitRow,
+        {
+          id?: string;
+          restaurant_id: string;
+          table_session_id: string;
+          label?: string;
+          amount_cents?: number;
+          status?: BillSplitStatus;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          label?: string;
+          amount_cents?: number;
+          status?: BillSplitStatus;
+          updated_at?: string;
+        }
+      >;
+      bill_split_items: TableDefinition<
+        BillSplitItemRow,
+        {
+          id?: string;
+          restaurant_id: string;
+          bill_split_id: string;
+          order_item_id: string;
+          quantity?: number;
+          amount_cents: number;
+          created_at?: string;
+        },
+        never
       >;
       customers: TableDefinition<
         CustomerRow,
@@ -457,6 +658,7 @@ export type Database = {
           id?: string;
           restaurant_id: string;
           table_id?: string | null;
+          table_session_id?: string | null;
           customer_id?: string | null;
           customer_name: string;
           customer_phone?: string | null;
@@ -471,6 +673,7 @@ export type Database = {
         },
         {
           table_id?: string | null;
+          table_session_id?: string | null;
           customer_id?: string | null;
           customer_name?: string;
           customer_phone?: string | null;
@@ -489,6 +692,7 @@ export type Database = {
           restaurant_id: string;
           order_number?: number;
           table_id?: string | null;
+          table_session_id?: string | null;
           customer_id?: string | null;
           order_type?: OrderType;
           status?: OrderStatus;
@@ -506,6 +710,7 @@ export type Database = {
         },
         {
           table_id?: string | null;
+          table_session_id?: string | null;
           customer_id?: string | null;
           order_type?: OrderType;
           status?: OrderStatus;
@@ -547,6 +752,8 @@ export type Database = {
           id?: string;
           restaurant_id: string;
           order_id: string;
+          table_session_id?: string | null;
+          bill_split_id?: string | null;
           method: PaymentMethod;
           amount_cents: number;
           status?: PaymentStatus;
@@ -556,6 +763,8 @@ export type Database = {
           updated_at?: string;
         },
         {
+          table_session_id?: string | null;
+          bill_split_id?: string | null;
           method?: PaymentMethod;
           amount_cents?: number;
           status?: PaymentStatus;
@@ -614,6 +823,9 @@ export type Database = {
       payment_status: PaymentStatus;
       reservation_status: ReservationStatus;
       table_status: TableStatus;
+      table_shape: TableShape;
+      table_session_status: TableSessionStatus;
+      bill_split_status: BillSplitStatus;
     };
     CompositeTypes: Record<string, never>;
   };

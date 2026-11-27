@@ -1,0 +1,35 @@
+import { getLocale, getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { LiveFloorView } from "@/components/floor-plans/live-floor-view";
+import { Alert } from "@/components/ui/alert";
+import { requireSession } from "@/lib/auth/dal";
+import { getFloorSnapshot } from "@/lib/floor-plans/repository";
+import { canAccessModule } from "@/lib/modules/access";
+
+export const dynamic = "force-dynamic";
+
+export default async function FloorPage() {
+  const session = await requireSession();
+  if (!canAccessModule(session.role, "floor")) {
+    notFound();
+  }
+
+  const t = await getTranslations("floorView");
+  const locale = await getLocale();
+
+  let snapshot: Awaited<ReturnType<typeof getFloorSnapshot>>;
+  try {
+    snapshot = await getFloorSnapshot(session.restaurant.id);
+  } catch {
+    return <Alert variant="danger">{t("errors.generic")}</Alert>;
+  }
+
+  return (
+    <LiveFloorView
+      snapshot={snapshot}
+      tenantId={session.restaurant.id}
+      role={session.role}
+      moneyLocale={locale.startsWith("fr") ? "fr-CA" : "en-CA"}
+    />
+  );
+}

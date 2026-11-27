@@ -375,17 +375,17 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 3. Orders, tables, reservations, offline | 5–7 | Staff and QR ordering, kitchen display (Realtime), table assignment, reservations, Dexie outbox + sync, offline testing |
 | 4. Payments, loyalty, staff, reports | 8–10 | Cash/Interac counter payments, Stripe adapter, loyalty points, roles + invitations, daily sales/top items/low stock reports; PIN login deferred |
 | 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot — browser/pilot checks still outstanding |
-| 6. Floor plan & table service (post-MVP) | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
+| 6. Floor plan & table service | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
 
-As of 2026-11-27, Phases 1–4 and this hardening pass are committed on `master`: staff order intake, anonymous QR ordering, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, and the Dexie create-order outbox. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Most migrations 0003–0009 are present in the current project; 0010 adds public table booking RPCs and still needs manual application. Confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 29 test files / 195 tests, and build pass on this tree.
+As of 2026-11-27, Phases 1–6 are implemented: staff order intake, anonymous QR ordering and guest booking, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, the Dexie outbox, and the live floor with bill splits. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Migrations 0008–0010 are confirmed present; 0011/0012 add floor sessions and realtime and still need manual application. Confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 32 test files / 246 tests, and build pass on this tree.
 
 Phase scope follows the tiers in `product-strategy.md`: the 12-week plan is the narrow wedge (orders, QR, menu, tables, KDS, offline, EN/FR, CAD). Delivery, AI phone, gift cards, SMS marketing, and a website builder are add-ons or partners, not MVP deliverables.
 
-## 15. Future considerations — floor plan and table service
+## 15. Implemented — floor plan and table service
 
-Captured 2026-11-27 for a post-MVP phase. The MVP keeps a simple table list; this describes the configurable layout and table-session tracking we want next.
+Captured 2026-11-27 and implemented in Phase 6. This section is the design record; `docs/verification-checklist.md` lists the manual checks still required before pilot traffic.
 
-**Decided 2026-11-27:** seat counts only (no individual chairs), one floor plan per restaurant, and the server chooses the bill-split mode at checkout.
+**Decided 2026-11-27:** seat counts only (no individual chairs), one floor plan per restaurant, the server chooses the bill-split mode at checkout, and splits stay editable with an audit trail after a partial payment.
 
 ### Goals
 
@@ -407,7 +407,7 @@ Captured 2026-11-27 for a post-MVP phase. The MVP keeps a simple table list; thi
 
 **Seats, not individual chairs.** v1 stores only `dining_tables.seats` and draws that many chairs around the shape. No `table_seats` table yet; add it only if per-seat ordering or seat-assigned bills become a requirement.
 
-**Status is derived, not stored.** `occupied` = an open session; `reserved` = a reservation inside the seating window; otherwise `available`; `inactive` stays manual. This avoids a stale `status` column drifting from reality.
+**Status is reconciled into `dining_tables.status`.** Triggers recompute `occupied` from an open session, `reserved` from an in-window reservation, and `available` otherwise; `inactive` stays manual. Keeping the stored column authoritative preserves the 0010 public-availability query, which filters on `status = 'available'`.
 
 **Constraints and indexes.**
 
@@ -461,8 +461,8 @@ Splits can be recalculated freely until the first payment. After a partial payme
 
 Phase 3 keeps the simple table list and QR tokens. Post-MVP: table sessions + live floor first, then the drag-and-drop editor, then checkout-chosen bill splits plus merge/transfer.
 
-### Open questions
+### Resolved decisions
 
-- Does "admin only" include servers seeing table status? (Recommended: status yes, layout and bill totals no.)
-- Should a split lock after the first partial payment, or stay editable with an audit trail? (Recommended: editable with audit.)
-- Do we need visual sections (patio/bar) inside the single plan in v1, or just one open canvas?
+- "Admin only" means owner/manager for layout editing and all bill totals; servers and cashiers see table status and the bills they need to serve or collect.
+- Splits stay editable after a partial payment; paid splits are preserved and changes write an audit entry instead of rewriting history.
+- Visual sections (patio/bar) are included in the single plan in v1, rendered as optional colour-coded bands.

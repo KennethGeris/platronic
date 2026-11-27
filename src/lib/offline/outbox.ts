@@ -3,7 +3,9 @@ import { publishQueueEntries } from "./queue-events";
 import {
   dedupeOutboxEntries,
   withFailedAttempt,
+  type CloseTableSessionPayload,
   type CreateOrderPayload,
+  type OpenTableSessionPayload,
   type OutboxEntry,
 } from "./queue-logic";
 
@@ -34,6 +36,57 @@ export async function enqueueCreateOrder(
   const entry: OutboxEntry = {
     id: payload.orderId,
     operation: "createOrder",
+    payload,
+    restaurantId,
+    createdAt: payload.clientCreatedAt,
+    attempts: 0,
+    lastError: null,
+    nextAttemptAt: null,
+  };
+
+  await getOfflineDb().outbox.put(entry);
+  await listOutboxEntries();
+  return entry;
+}
+
+/**
+ * Open and close of the same visit must both stay queued, so the Dexie row id
+ * is operation-prefixed while dedupe still keys off the client session UUID.
+ */
+function sessionRowId(
+  operation: "openTableSession" | "closeTableSession",
+  sessionId: string,
+): string {
+  return `${operation}:${sessionId}`;
+}
+
+export async function enqueueOpenTableSession(
+  payload: OpenTableSessionPayload,
+  restaurantId: string,
+): Promise<OutboxEntry> {
+  const entry: OutboxEntry = {
+    id: sessionRowId("openTableSession", payload.sessionId),
+    operation: "openTableSession",
+    payload,
+    restaurantId,
+    createdAt: payload.clientCreatedAt,
+    attempts: 0,
+    lastError: null,
+    nextAttemptAt: null,
+  };
+
+  await getOfflineDb().outbox.put(entry);
+  await listOutboxEntries();
+  return entry;
+}
+
+export async function enqueueCloseTableSession(
+  payload: CloseTableSessionPayload,
+  restaurantId: string,
+): Promise<OutboxEntry> {
+  const entry: OutboxEntry = {
+    id: sessionRowId("closeTableSession", payload.sessionId),
+    operation: "closeTableSession",
     payload,
     restaurantId,
     createdAt: payload.clientCreatedAt,

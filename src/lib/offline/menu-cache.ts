@@ -40,7 +40,11 @@ export async function saveMenuSnapshot(
 /** Removes every per-user artifact before another staff member signs in. */
 export async function clearOfflineData(): Promise<void> {
   const db = getOfflineDb();
-  await Promise.all([db.outbox.clear(), db.menuSnapshots.clear()]);
+  await Promise.all([
+    db.outbox.clear(),
+    db.menuSnapshots.clear(),
+    db.floorSnapshots.clear(),
+  ]);
   publishQueueEntries([]);
   setQueueState({ lastError: null, syncing: false });
 }

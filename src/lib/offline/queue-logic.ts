@@ -3,7 +3,10 @@
  * queue behaviour can be tested directly with plain objects.
  */
 
-export type OutboxOperation = "createOrder";
+export type OutboxOperation =
+  | "createOrder"
+  | "openTableSession"
+  | "closeTableSession";
 
 export type OutboxItemInput = {
   id: string;
@@ -19,11 +22,24 @@ export type CreateOrderPayload = {
   items: OutboxItemInput[];
 };
 
-export type OutboxEntry = {
-  /** Client-generated UUID. Also the idempotency key for a replayed write. */
+export type OpenTableSessionPayload = {
+  sessionId: string;
+  tableId: string;
+  partySize: number;
+  clientCreatedAt: string;
+  customerId?: string | null;
+  reservationId?: string | null;
+};
+
+export type CloseTableSessionPayload = {
+  sessionId: string;
+  clientCreatedAt: string;
+};
+
+type OutboxEntryCommon = {
+  /** Row id. For createOrder this is the client order id; session writes use
+   * an operation-prefixed row id so open and close can coexist in the queue. */
   id: string;
-  operation: OutboxOperation;
-  payload: CreateOrderPayload;
   restaurantId: string;
   createdAt: string;
   attempts: number;
@@ -31,6 +47,28 @@ export type OutboxEntry = {
   /** Set after a failed attempt; the entry is not retried before this time. */
   nextAttemptAt: string | null;
 };
+
+/** Discriminated by `operation` so each payload is checked at the call site. */
+export type OutboxEntry =
+  | (OutboxEntryCommon & {
+      operation: "createOrder";
+      payload: CreateOrderPayload;
+    })
+  | (OutboxEntryCommon & {
+      operation: "openTableSession";
+      payload: OpenTableSessionPayload;
+    })
+  | (OutboxEntryCommon & {
+      operation: "closeTableSession";
+      payload: CloseTableSessionPayload;
+    });
+
+/** Distributes `Pick` over the union so operation and payload stay correlated. */
+type OutboxEntryIdentity = OutboxEntry extends infer T
+  ? T extends OutboxEntry
+    ? Pick<T, "id" | "operation" | "payload">
+    : never
+  : never;
 
 export const BASE_RETRY_MS = 1_000;
 export const MAX_RETRY_MS = 60_000;
@@ -49,11 +87,19 @@ export function sortOutboxEntries(
   });
 }
 
-/** A queued write is identified by its operation and client order id. */
-export function outboxDedupeKey(
-  entry: Pick<OutboxEntry, "id" | "operation" | "payload">,
-): string {
-  return `${entry.operation}:${entry.payload.orderId || entry.id}`;
+/** A queued write is identified by its operation and client write UUID. */
+export function outboxDedupeKey(entry: OutboxEntryIdentity): string {
+  switch (entry.operation) {
+    case "createOrder":
+      return `${entry.operation}:${entry.payload.orderId || entry.id}`;
+    case "openTableSession":
+    case "closeTableSession":
+      return `${entry.operation}:${entry.payload.sessionId || entry.id}`;
+    default: {
+      const exhaustive: never = entry;
+      return exhaustive;
+    }
+  }
 }
 
 export function dedupeOutboxEntries(
