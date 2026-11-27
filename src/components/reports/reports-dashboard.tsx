@@ -1,0 +1,187 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrency } from "@/lib/money";
+import { REPORT_RANGES, type ReportRange, type ReportSummary } from "@/lib/reports/types";
+
+type Props = {
+  summary: ReportSummary;
+  range: ReportRange;
+  locale: string;
+};
+
+function formatDateRange(from: string, to: string, locale: string): string {
+  const formatter = new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  return `${formatter.format(new Date(from))} – ${formatter.format(new Date(to))}`;
+}
+
+export function ReportsDashboard({ summary, range, locale }: Props) {
+  const t = useTranslations("reportsUi");
+  const rangeT = useTranslations("reportsUi.ranges");
+  const methodT = useTranslations("reportsUi.methods");
+
+  const money = (cents: number) =>
+    formatCurrency(cents, locale === "fr" ? "fr-CA" : "en-CA");
+
+  return (
+    <div className="space-y-8">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+        <nav
+          aria-label={t("rangeLabel")}
+          className="flex flex-wrap gap-1 rounded-md border border-border bg-muted p-1"
+        >
+          {REPORT_RANGES.map((option) => (
+            <Link
+              key={option}
+              href={`/reports?range=${option}`}
+              aria-current={option === range ? "page" : undefined}
+              className={`rounded px-3 py-1.5 text-sm font-medium transition-colors ${
+                option === range
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {rangeT(option)}
+            </Link>
+          ))}
+        </nav>
+      </header>
+
+      <p className="text-sm text-muted-foreground">
+        {t("period")}: {formatDateRange(summary.from, summary.to, locale)}
+      </p>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {t("paidOrders")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-3xl font-bold">
+            {summary.paidOrderCount}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {t("grossSales")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-3xl font-bold">
+            {money(summary.grossSalesCents)}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {t("taxCollected")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-3xl font-bold">
+            {money(summary.taxCollectedCents)}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("salesByMethod")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {summary.salesByMethod.every((entry) => entry.amountCents === 0) ? (
+              <p className="text-sm text-muted-foreground">{t("noSales")}</p>
+            ) : (
+              <ul className="divide-y divide-border text-sm">
+                {summary.salesByMethod.map((entry) => (
+                  <li
+                    key={entry.method}
+                    className="flex items-center justify-between gap-4 py-2"
+                  >
+                    <span>{methodT(entry.method)}</span>
+                    <span className="font-semibold tabular-nums">
+                      {money(entry.amountCents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("topItems")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {summary.topItems.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("noTopItems")}</p>
+            ) : (
+              <ul className="divide-y divide-border text-sm">
+                {summary.topItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-4 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">
+                        {locale === "fr" ? item.nameFr : item.nameEn}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {t("items", { count: item.quantity })}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-semibold tabular-nums">
+                      {money(item.revenueCents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {t("lowStock")} ({summary.lowStock.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {summary.lowStock.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("noLowStock")}</p>
+          ) : (
+            <ul className="grid gap-2 text-sm sm:grid-cols-2">
+              {summary.lowStock.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
+                >
+                  <span className="truncate">{item.name}</span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {t("atOrBelow", {
+                      quantity: item.quantity,
+                      threshold: item.low_stock_threshold,
+                      unit: item.unit,
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

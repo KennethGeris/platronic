@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import {
+  RESERVATION_STATUSES,
+  canDeleteReservation,
+  dateTimeLocalToIso,
+  isPastReservation,
+  reservationSchema,
+  tableHasEnoughSeats,
+  toDateTimeLocal,
+} from "@/lib/reservations/schemas";
+
+const reservationInput = {
+  customerName: "  Ada Lovelace  ",
+  customerPhone: " ",
+  partySize: "4",
+  reservedAt: "2026-11-27T19:30",
+  durationMinutes: "90",
+  tableId: "",
+  status: "pending",
+  notes: "  Window seat  ",
+};
+
+describe("reservationSchema", () => {
+  it("trims values, coerces numbers, and maps empty fields to null", () => {
+    const parsed = reservationSchema.safeParse(reservationInput);
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data).toEqual({
+      customerName: "Ada Lovelace",
+      customerPhone: null,
+      partySize: 4,
+      reservedAt: "2026-11-27T19:30",
+      durationMinutes: 90,
+      tableId: null,
+      status: "pending",
+      notes: "Window seat",
+    });
+  });
+
+  it("defaults duration and status", () => {
+    const parsed = reservationSchema.parse({
+      ...reservationInput,
+      durationMinutes: undefined,
+      status: undefined,
+    });
+
+    expect(parsed.durationMinutes).toBe(90);
+    expect(parsed.status).toBe("pending");
+  });
+
+  it("rejects invalid dates, party sizes, and statuses", () => {
+    expect(
+      reservationSchema.safeParse({
+        ...reservationInput,
+        reservedAt: "2026-02-30T19:30",
+      }).success,
+    ).toBe(false);
+    expect(
+      reservationSchema.safeParse({ ...reservationInput, partySize: "0" })
+        .success,
+    ).toBe(false);
+    expect(
+      reservationSchema.safeParse({ ...reservationInput, status: "seated_now" })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("reservation statuses and timezone conversion", () => {
+  it("exposes the five supported statuses", () => {
+    expect(RESERVATION_STATUSES).toEqual([
+      "pending",
+      "confirmed",
+      "seated",
+      "cancelled",
+      "no_show",
+    ]);
+  });
+
+  it("converts restaurant-local times to UTC across daylight saving", () => {
+    expect(
+      dateTimeLocalToIso("2026-11-27T19:30", "America/Toronto"),
+    ).toBe("2026-11-28T00:30:00.000Z");
+    expect(
+      dateTimeLocalToIso("2026-07-10T19:30", "America/Toronto"),
+    ).toBe("2026-07-10T23:30:00.000Z");
+  });
+
+  it("round-trips formatted local times", () => {
+    const iso = dateTimeLocalToIso("2026-11-27T19:30", "America/Toronto");
+    expect(iso).not.toBeNull();
+    if (!iso) return;
+    expect(toDateTimeLocal(new Date(iso), "America/Toronto")).toBe(
+      "2026-11-27T19:30",
+    );
+  });
+
+  it("rejects nonexistent local times", () => {
+    expect(
+      dateTimeLocalToIso("2026-03-08T02:30", "America/Toronto"),
+    ).toBeNull();
+  });
+});
+
+describe("reservation lifecycle helpers", () => {
+  const now = new Date("2026-11-27T18:00:00.000Z");
+  const future = {
+    reserved_at: "2026-11-27T20:00:00.000Z",
+    duration_minutes: 90,
+    status: "confirmed" as const,
+  };
+  const ended = {
+    reserved_at: "2026-11-27T16:00:00.000Z",
+    duration_minutes: 90,
+    status: "seated" as const,
+  };
+
+  it("uses the full duration when deciding whether a reservation is past", () => {
+    expect(isPastReservation(future, now)).toBe(false);
+    expect(isPastReservation(ended, now)).toBe(true);
+    expect(isPastReservation({ ...future, status: "cancelled" }, now)).toBe(true);
+  });
+
+  it("only allows completed, archived bookings to be deleted", () => {
+    expect(canDeleteReservation(ended, now)).toBe(false);
+    expect(canDeleteReservation({ ...future, status: "cancelled" }, now)).toBe(
+      false,
+    );
+    expect(canDeleteReservation({ ...ended, status: "no_show" }, now)).toBe(true);
+  });
+
+  it("checks table capacity", () => {
+    expect(tableHasEnoughSeats(4, 4)).toBe(true);
+    expect(tableHasEnoughSeats(2, 4)).toBe(false);
+  });
+});
