@@ -129,6 +129,31 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
 
       <Card>
         <CardHeader>
+          <CardTitle>{t("taxTitle")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="settings-defaultTaxRate">
+              {t("defaultTaxRate")}
+            </Label>
+            <Input
+              id="settings-defaultTaxRate"
+              name="defaultTaxRatePercent"
+              type="number"
+              min={0}
+              max={30}
+              step="0.01"
+              defaultValue={restaurant.default_tax_rate_bps / 100}
+              required
+            />
+            <p className="text-xs text-muted-foreground">{t("taxRateHint")}</p>
+            <p className="text-xs text-muted-foreground">{t("taxHistoryHint")}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>{t("publicTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">

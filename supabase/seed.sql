@@ -26,7 +26,7 @@ on conflict (id) do nothing;
 
 insert into public.menu_items (
   id, restaurant_id, category_id, name_en, name_fr, description_en, description_fr,
-  price_cents, tax_rate_bps, is_active, is_available, sort_order
+  price_cents, is_active, is_available, sort_order
 ) values
   (
     '33333333-3333-4333-8333-333333333301',
@@ -34,7 +34,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222201',
     'Canadian breakfast', 'Déjeuner canadien',
     'Eggs, bacon, home fries, and toast.', 'Œufs, bacon, pommes de terre et pain grillé.',
-    1450, 500, true, true, 1
+    1450, true, true, 1
   ),
   (
     '33333333-3333-4333-8333-333333333302',
@@ -42,7 +42,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222201',
     'Maple syrup pancakes', 'Crêpes au sirop d''érable',
     'Three pancakes with local maple syrup.', 'Trois crêpes au sirop d''érable local.',
-    1200, 500, true, true, 2
+    1200, true, true, 2
   ),
   (
     '33333333-3333-4333-8333-333333333303',
@@ -50,7 +50,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222202',
     'House poutine', 'Poutine maison',
     'Fries, cheese curds, and house gravy.', 'Frites, fromage en grains et sauce maison.',
-    1350, 500, true, true, 1
+    1350, true, true, 1
   ),
   (
     '33333333-3333-4333-8333-333333333304',
@@ -58,7 +58,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222202',
     'Village burger', 'Burger du village',
     'Beef patty, cheddar, lettuce, tomato, and fries.', 'Galette de bœuf, cheddar, laitue, tomate et frites.',
-    1600, 500, true, true, 2
+    1600, true, true, 2
   ),
   (
     '33333333-3333-4333-8333-333333333305',
@@ -66,7 +66,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222202',
     'Grilled salmon', 'Saumon grillé',
     'Atlantic salmon with seasonal vegetables.', 'Saumon de l''Atlantique avec légumes de saison.',
-    2400, 500, true, true, 3
+    2400, true, true, 3
   ),
   (
     '33333333-3333-4333-8333-333333333306',
@@ -74,7 +74,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222203',
     'Coffee', 'Café',
     'Freshly brewed, refills available.', 'Fraîchement infusé, recharge disponible.',
-    275, 500, true, true, 1
+    275, true, true, 1
   ),
   (
     '33333333-3333-4333-8333-333333333307',
@@ -82,7 +82,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222203',
     'Tea', 'Thé',
     'Black, green, or herbal.', 'Noir, vert ou aux herbes.',
-    250, 500, true, true, 2
+    250, true, true, 2
   ),
   (
     '33333333-3333-4333-8333-333333333308',
@@ -90,7 +90,7 @@ insert into public.menu_items (
     '22222222-2222-4222-8222-222222222203',
     'House lemonade', 'Limonade maison',
     'Fresh lemon, mint, and a touch of maple.', 'Citron frais, menthe et un soupçon d''érable.',
-    400, 500, true, false, 3
+    400, true, false, 3
   )
 on conflict (id) do nothing;
 

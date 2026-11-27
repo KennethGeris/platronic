@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateOrderTotals } from "@/lib/orders/pricing";
+import {
+  calculateOrderTotals,
+  resolveTaxRateBps,
+} from "@/lib/orders/pricing";
 import { canTransitionOrder, nextOrderStatuses } from "@/lib/orders/permissions";
 import { qrOrderSchema } from "@/lib/orders/schemas";
 
@@ -23,6 +26,27 @@ describe("calculateOrderTotals", () => {
       taxCents: 0,
       totalCents: 0,
     });
+  });
+
+  it("keeps per-item tax overrides when lines differ", () => {
+    const totals = calculateOrderTotals([
+      { unitPriceCents: 1000, taxRateBps: 500, quantity: 1 },
+      { unitPriceCents: 1000, taxRateBps: 875, quantity: 1 },
+    ]);
+
+    expect(totals.taxCents).toBe(138);
+  });
+});
+
+describe("resolveTaxRateBps", () => {
+  it("uses the restaurant default when an item has no override", () => {
+    expect(resolveTaxRateBps(null, 500)).toBe(500);
+    expect(resolveTaxRateBps(undefined, 825)).toBe(825);
+  });
+
+  it("lets an explicit item override win", () => {
+    expect(resolveTaxRateBps(0, 500)).toBe(0);
+    expect(resolveTaxRateBps(875, 500)).toBe(875);
   });
 });
 

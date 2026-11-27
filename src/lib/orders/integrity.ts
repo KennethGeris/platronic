@@ -25,12 +25,15 @@ type IntegrityAdmin = {
  * A duplicate order id is only authoritative when its item and modifier rows
  * were written too. Without this check, a partially written order can be
  * replayed as a successful ticket with no items.
+ *
+ * The modifier count is a minimum: default-on choices removed by the guest are
+ * resolved server-side and are not present in the submitted ID list.
  */
 export async function isOrderComplete(
   admin: AdminClient,
   orderId: string,
   expectedItemCount: number,
-  expectedModifierCount: number,
+  minimumModifierCount: number,
 ): Promise<boolean> {
   const client = admin as unknown as IntegrityAdmin;
   const [items, modifiers] = await Promise.all([
@@ -46,6 +49,6 @@ export async function isOrderComplete(
   }
   return (
     items.data.length === expectedItemCount &&
-    modifiers.data.length === expectedModifierCount
+    modifiers.data.length >= minimumModifierCount
   );
 }

@@ -34,6 +34,7 @@ type Props = {
   categories: MenuCategoryRow[];
   items: MenuItemRow[];
   modifiers: MenuModifierRow[];
+  defaultTaxRateBps: number;
   canEdit: boolean;
 };
 
@@ -81,6 +82,7 @@ function ModifierForm({
   const action = modifier ? updateMenuModifierAction : createMenuModifierAction;
   const [state, formAction, pending] = useActionState(action, initialState);
   const key = modifier?.id ?? "new";
+  const [isDefault, setIsDefault] = useState(modifier?.is_default ?? false);
 
   useEffect(() => {
     if (state.success) {
@@ -93,7 +95,7 @@ function ModifierForm({
       <input type="hidden" name="menuItemId" value={menuItemId} />
       {modifier ? <input type="hidden" name="id" value={modifier.id} /> : null}
       <ModifierFeedback state={state} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={`modifier-nameEn-${key}`}>{t("nameEn")}</Label>
           <Input
@@ -113,6 +115,35 @@ function ModifierForm({
             maxLength={80}
           />
         </div>
+      </div>
+      <label className="flex items-start gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          name="isDefault"
+          checked={isDefault}
+          onChange={(event) => setIsDefault(event.target.checked)}
+          className="mt-1 size-4"
+        />
+        <span>
+          {t("defaultOn")}
+          <span className="block text-xs font-normal text-muted-foreground">
+            {t("defaultOnHint")}
+          </span>
+        </span>
+      </label>
+      {isDefault ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={`modifier-remove-${key}`}>{t("removeDelta")}</Label>
+          <Input
+            id={`modifier-remove-${key}`}
+            name="removeDelta"
+            type="text"
+            inputMode="decimal"
+            defaultValue={modifier ? centsToInput(modifier.remove_delta_cents) : "0.00"}
+            required
+          />
+        </div>
+      ) : (
         <div className="space-y-1.5">
           <Label htmlFor={`modifier-delta-${key}`}>{t("priceDelta")}</Label>
           <Input
@@ -124,7 +155,7 @@ function ModifierForm({
             required
           />
         </div>
-      </div>
+      )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? common("saving") : common("save")}
@@ -209,8 +240,11 @@ function ModifierPanel({
                     {localizedText(modifier.name_en, modifier.name_fr, isFrench)}
                   </span>
                   <span className="tabular-nums text-muted-foreground">
-                    {deltaLabel(modifier.price_delta_cents)}
+                    {modifier.is_default
+                      ? `${t("included")} · ${deltaLabel(modifier.remove_delta_cents)}`
+                      : deltaLabel(modifier.price_delta_cents)}
                   </span>
+                  {modifier.is_default ? <Badge>{t("defaultOn")}</Badge> : null}
                   {!modifier.is_active ? <Badge>{t("archived")}</Badge> : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -339,11 +373,13 @@ function CategoryForm({
 function ItemForm({
   categories,
   defaultCategoryId,
+  defaultTaxRateBps,
   item,
   onDone,
 }: {
   categories: MenuCategoryRow[];
   defaultCategoryId?: string;
+  defaultTaxRateBps: number;
   item?: MenuItemRow;
   onDone?: () => void;
 }) {
@@ -436,12 +472,19 @@ function ItemForm({
           <Label htmlFor={`item-tax-${key}`}>{t("taxRate")}</Label>
           <Input
             id={`item-tax-${key}`}
-            name="taxRateBps"
+            name="taxRatePercent"
             type="number"
             min={0}
-            max={3000}
-            defaultValue={item?.tax_rate_bps ?? 500}
+            max={30}
+            step="0.01"
+            defaultValue={
+              item?.tax_rate_bps == null ? "" : item.tax_rate_bps / 100
+            }
+            placeholder={String(defaultTaxRateBps / 100)}
           />
+          <p className="text-xs text-muted-foreground">
+            {t("taxRateHint", { rate: defaultTaxRateBps / 100 })}
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`item-sort-${key}`}>{t("sortOrder")}</Label>
@@ -512,7 +555,13 @@ function ToggleForm({
   );
 }
 
-export function MenuManager({ categories, items, modifiers, canEdit }: Props) {
+export function MenuManager({
+  categories,
+  items,
+  modifiers,
+  defaultTaxRateBps,
+  canEdit,
+}: Props) {
   const t = useTranslations("menuAdmin");
   const locale = useLocale();
   const isFrench = locale.startsWith("fr");
@@ -528,6 +577,7 @@ export function MenuManager({ categories, items, modifiers, canEdit }: Props) {
         <li key={item.id} className="py-3">
           <ItemForm
             categories={categories}
+            defaultTaxRateBps={defaultTaxRateBps}
             item={item}
             onDone={() => setEditingItemId(null)}
           />
@@ -695,6 +745,7 @@ export function MenuManager({ categories, items, modifiers, canEdit }: Props) {
                     <ItemForm
                       categories={categories}
                       defaultCategoryId={category.id}
+                      defaultTaxRateBps={defaultTaxRateBps}
                     />
                   </div>
                 </details>

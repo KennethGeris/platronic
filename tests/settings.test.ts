@@ -10,6 +10,7 @@ const baseInput = {
   phone: "",
   isPublished: true,
   currency: "CAD",
+  defaultTaxRateBps: "5",
 };
 
 describe("settingsSchema", () => {
@@ -23,6 +24,7 @@ describe("settingsSchema", () => {
       address: "",
       phone: "",
       isPublished: true,
+      defaultTaxRateBps: 500,
     });
   });
 
@@ -44,6 +46,32 @@ describe("settingsSchema", () => {
     ).toBe(false);
     expect(
       settingsSchema.safeParse({ ...baseInput, currency: "USD" }).success,
+    ).toBe(false);
+  });
+
+  it("converts decimal tax percentages to basis points", () => {
+    const parsed = settingsSchema.safeParse({
+      ...baseInput,
+      defaultTaxRateBps: "8.25",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.defaultTaxRateBps).toBe(825);
+  });
+
+  it("rejects tax rates outside 0–30%", () => {
+    expect(
+      settingsSchema.safeParse({
+        ...baseInput,
+        defaultTaxRateBps: "30.01",
+      }).success,
+    ).toBe(false);
+    expect(
+      settingsSchema.safeParse({
+        ...baseInput,
+        defaultTaxRateBps: "-1",
+      }).success,
     ).toBe(false);
   });
 });

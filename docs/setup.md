@@ -41,9 +41,14 @@ supabase/migrations/0007_order_item_modifiers.sql
 supabase/migrations/0008_db_invariants_and_rpcs.sql
 supabase/migrations/0009_order_contact_and_payment_settings.sql
 supabase/migrations/0010_public_table_bookings.sql
+supabase/migrations/0011_floor_plan_and_sessions.sql
+supabase/migrations/0012_floor_realtime.sql
+supabase/migrations/0013_opening_hours_and_closures.sql
+supabase/migrations/0014_default_tax_rate_with_item_override.sql
+supabase/migrations/0015_default_modifiers.sql
 ```
 
-0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. 0010 adds the service-role-only availability and booking RPCs, the booking idempotency ledger, and the rule that only tables currently marked `available` are offered to guests; apply it before using `/r/[slug]/book`. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
+0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. 0010 adds the service-role-only availability and booking RPCs, the booking idempotency ledger, and the rule that only tables currently marked `available` are offered to guests; apply it before using `/r/[slug]/book`. 0011–0013 add floor plans/sessions, their realtime publication, and hours-aware booking RPCs. 0014 adds the restaurant default tax rate and makes `menu_items.tax_rate_bps` an optional override. 0015 adds default-on, removable modifier fields. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
 
 Optionally, run `supabase/seed.sql` to add a demo restaurant with a bilingual menu and tables. The demo is published, so you can visit `/r/demo-bistro/t1` without signing in.
 

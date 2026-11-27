@@ -28,6 +28,22 @@ const priceCents = z
   .refine((value) => parseAmountToCents(value) !== null, "Invalid price")
   .transform((value) => parseAmountToCents(value) as number);
 
+/** Blank means inherit the restaurant default; a value is basis points. */
+const optionalTaxRateBps = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value === "" || /^\d+(?:\.\d{1,2})?$/.test(value),
+    "Invalid tax rate",
+  )
+  .transform((value) =>
+    value === "" ? null : Math.round(Number(value) * 100),
+  )
+  .refine(
+    (bps) => bps === null || (bps >= 0 && bps <= 3000),
+    "Tax rate out of range",
+  );
+
 export const menuItemSchema = z
   .object({
     categoryId: optionalCategoryId,
@@ -36,7 +52,7 @@ export const menuItemSchema = z
     descriptionEn: z.string().trim().max(500).default(""),
     descriptionFr: z.string().trim().max(500).default(""),
     priceCents,
-    taxRateBps: z.coerce.number().int().min(0).max(3000).default(500),
+    taxRateBps: optionalTaxRateBps,
     sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
     isAvailable: z.boolean(),
   })
@@ -70,16 +86,39 @@ const priceDeltaCents = z
     "Price delta out of range",
   );
 
+/** Default-on choices start included; opting out applies this non-positive delta. */
+const removeDeltaCents = z
+  .string()
+  .trim()
+  .refine(
+    (value) => parseSignedAmountToCents(value) !== null,
+    "Invalid removal price",
+  )
+  .transform((value) => parseSignedAmountToCents(value) as number)
+  .refine(
+    (value) => value >= -1_000_000 && value <= 1_000_000,
+    "Removal price out of range",
+  );
+
 export const modifierSchema = z
   .object({
     nameEn: localizedName("English name"),
     nameFr: optionalLocalizedName(),
     priceDeltaCents,
+    removeDeltaCents,
+    isDefault: z.boolean(),
   })
   .transform((value) => ({
     ...value,
     nameFr: value.nameFr || value.nameEn,
-  }));
+    // A default-on modifier is part of the base price. Only opting out changes it.
+    priceDeltaCents: value.isDefault ? 0 : value.priceDeltaCents,
+    removeDeltaCents: value.isDefault ? value.removeDeltaCents : 0,
+  }))
+  .refine((value) => !value.isDefault || value.removeDeltaCents <= 0, {
+    path: ["removeDeltaCents"],
+    message: "Removal price must be zero or negative",
+  });
 
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type MenuItemInput = z.infer<typeof menuItemSchema>;

@@ -33,6 +33,7 @@ export async function updateRestaurantSettingsAction(
     phone: formData.get("phone") ?? "",
     isPublished: formData.get("isPublished") === "on",
     currency: formData.get("currency") ?? "CAD",
+    defaultTaxRateBps: formData.get("defaultTaxRatePercent") ?? "5",
   });
   if (!parsed.success) {
     return { error: "invalidInput" };

@@ -1,6 +1,6 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on the current local tree (34 files, 263 tests). A production `next start -p 3100` smoke check also returned 200 for `/`, `/login`, `/r/demo-bistro/t1`, `/r/demo-bistro/book?table=t1`, and `/r/demo-bistro`, and 307 redirects to sign-in for `/floor` and `/floor-plan`. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on the current local tree (34 files, 275 tests). A production `next start -p 3100` smoke check also returned 200 for `/`, `/login`, `/r/demo-bistro/t1`, `/r/demo-bistro/book?table=t1`, and `/r/demo-bistro`, and 307 redirects to sign-in for `/floor` and `/floor-plan`. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 
@@ -19,6 +19,8 @@ Apply migrations in this order. Do not run them against a database that has not 
 11. `supabase/migrations/0011_floor_plan_and_sessions.sql` — floor plan/section/session/split tables, layout columns, status-reconciliation triggers, tenant-bound composite FKs, RLS, grants, and the session/split/payment RPCs. Required before `/floor-plan` and `/floor` can save or settle anything.
 12. `supabase/migrations/0012_floor_realtime.sql` — publishes `table_sessions` and `bill_splits` with FULL replica identity; guarded by the 0006 publication check. Required for live status and split updates.
 13. `supabase/migrations/0013_opening_hours_and_closures.sql` — weekly hours, dated closures, staff RLS/grants, and hours-aware versions of both 0010 booking RPCs. Required before `/settings` hours save or guest bookings respect open dates. Backfill keeps the old 10:00–22:00 window.
+14. `supabase/migrations/0014_default_tax_rate_with_item_override.sql` — adds `restaurants.default_tax_rate_bps`, makes `menu_items.tax_rate_bps` nullable, and backfills each restaurant default from its most common item rate (5% fallback). Required before `/settings` default tax saves or blank item overrides inherit correctly.
+15. `supabase/migrations/0015_default_modifiers.sql` — adds `menu_modifiers.is_default` and `remove_delta_cents`. Required before default-on ingredients can start selected and apply a negative delta when removed.
 
 Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four 0008 RPCs, both 0010 RPCs (updated by 0013), the six 0011 RPCs, and the two 0013 schedule tables exist, and that no migration raised unexpected errors before testing those flows.
 
@@ -63,6 +65,8 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 35. Confirm the Realtime badge reaches Live, then stop the Supabase channel (or block WebSockets) and confirm the 30-second polling fallback still refreshes statuses only while the tab is visible. Confirm a second restaurant's channel events never change this tenant's floor.
 36. Seat a reservation from `/floor` and confirm its table becomes occupied, the reservation links to the session, and `/reservations` shows it as seated; confirm closing the session does not delete the reservation history.
 37. In `/settings`, change weekly hours and add a closed day with and without a reason. Confirm the guest pages show only today's hours in EN/FR, the address opens Google Maps, closed days are marked in the Book picker, and no slot is offered outside hours or on closed dates. Try a direct booking POST for a closed date and confirm it is refused.
+38. In `/settings`, set the default tax to 8.25%, leave a menu item's tax override blank, and place a staff and a QR order. Confirm both lines show 8.25% tax in `/orders` and `/reports`. Then set an explicit 0% override on one item and confirm that item is tax-free while the others still use the restaurant default. Confirm past orders keep their original tax.
+39. In `/menu`, add a default-on modifier such as bacon with a -$1.00 removal price, and a paid add-on such as extra cheese with +$1.50. In the staff and QR order forms, confirm the default-on choice starts checked and contributes $0, unchecking it reduces the line by $1 and shows the removal on the ticket, and the paid add-on increases the line by $1.50 when checked. Confirm the stored order snapshots keep those deltas after the modifier is later edited.
 
 ## Offline / PWA production test
 

@@ -16,6 +16,7 @@ import { enqueueCreateOrder } from "@/lib/offline/outbox";
 import type { CreateOrderPayload } from "@/lib/offline/queue-logic";
 import { nextOrderStatuses } from "@/lib/orders/permissions";
 import {
+  appliedModifierDeltaCents,
   effectiveUnitPriceCents,
   MAX_MODIFIERS_PER_ITEM,
   sumModifierDeltaCents,
@@ -57,9 +58,12 @@ const initialState: OrderFormState = {};
 function modifierDeltaFor(modifiers: PublicMenuModifier[], ids: readonly string[]) {
   try {
     return sumModifierDeltaCents(
-      modifiers
-        .filter((modifier) => ids.includes(modifier.id))
-        .map((modifier) => ({ priceDeltaCents: modifier.priceDeltaCents })),
+      modifiers.map((modifier) => ({
+        priceDeltaCents: appliedModifierDeltaCents(
+          modifier,
+          ids.includes(modifier.id),
+        ),
+      })),
     );
   } catch {
     return 0;
@@ -122,6 +126,24 @@ function CreateOrderForm({
   const [selectedModifiers, setSelectedModifiers] = useState<
     Record<string, string[]>
   >({});
+  // Default-on choices are selected unless explicitly removed, so no state
+  // initialisation is needed when the async modifier list arrives.
+  const [excludedDefaults, setExcludedDefaults] = useState<
+    Record<string, string[]>
+  >({});
+
+  function selectedIdsFor(itemId: string): string[] {
+    const excluded = new Set(excludedDefaults[itemId] ?? []);
+    const defaults = modifiers
+      .filter(
+        (modifier) =>
+          modifier.isDefault &&
+          modifier.menuItemId === itemId &&
+          !excluded.has(modifier.id),
+      )
+      .map((modifier) => modifier.id);
+    return [...defaults, ...(selectedModifiers[itemId] ?? [])];
+  }
 
   const modifiersByItem = useMemo(() => {
     const map = new Map<string, PublicMenuModifier[]>();
@@ -134,13 +156,35 @@ function CreateOrderForm({
   }, [modifiers]);
 
   function toggleModifier(itemId: string, modifierId: string) {
+    const modifier = modifiers.find((entry) => entry.id === modifierId);
+    if (!modifier) return;
+
+    if (modifier.isDefault) {
+      setExcludedDefaults((current) => {
+        const ids = current[itemId] ?? [];
+        const next = ids.includes(modifierId)
+          ? ids.filter((id) => id !== modifierId)
+          : [...ids, modifierId];
+        const updated = { ...current };
+        if (next.length === 0) {
+          delete updated[itemId];
+        } else {
+          updated[itemId] = next;
+        }
+        return updated;
+      });
+      return;
+    }
+
+    const currentIds = selectedIdsFor(itemId);
+    if (!currentIds.includes(modifierId) && currentIds.length >= MAX_MODIFIERS_PER_ITEM) {
+      return;
+    }
     setSelectedModifiers((current) => {
       const ids = current[itemId] ?? [];
       const next = ids.includes(modifierId)
         ? ids.filter((id) => id !== modifierId)
-        : ids.length >= MAX_MODIFIERS_PER_ITEM
-          ? ids
-          : [...ids, modifierId];
+        : [...ids, modifierId];
       const updated = { ...current };
       if (next.length === 0) {
         delete updated[itemId];
@@ -182,7 +226,7 @@ function CreateOrderForm({
       for (const item of items) {
         // The outbox only stores { id, quantity }; modifier IDs ride in the id
         // reference so the replayed FormData stays server-priced and idempotent.
-        const ref = encodeOrderItemRef(item.id, selectedModifiers[item.id] ?? []);
+        const ref = encodeOrderItemRef(item.id, selectedIdsFor(item.id));
         const quantity = Number(formData.get(`item-${ref}`) ?? 0);
         if (Number.isInteger(quantity) && quantity > 0) {
           payload.items.push({ id: ref, quantity });
@@ -259,7 +303,7 @@ function CreateOrderForm({
           <div className="grid gap-2 sm:grid-cols-2">
             {items.map((item) => {
               const itemModifiers = modifiersByItem.get(item.id) ?? [];
-              const selectedIds = selectedModifiers[item.id] ?? [];
+              const selectedIds = selectedIdsFor(item.id);
               const deltaCents = modifierDeltaFor(itemModifiers, selectedIds);
               const ref = encodeOrderItemRef(item.id, selectedIds);
 
@@ -317,11 +361,15 @@ function CreateOrderForm({
                             />
                           ) : null}
                           <span className="tabular-nums text-muted-foreground">
-                            {deltaLabel(modifier.priceDeltaCents, moneyLocale)}
+                            {modifier.isDefault
+                              ? selectedIds.includes(modifier.id)
+                                ? mod("included")
+                                : deltaLabel(modifier.removeDeltaCents, moneyLocale)
+                              : deltaLabel(modifier.priceDeltaCents, moneyLocale)}
                           </span>
                         </div>
                       ))}
-                      {selectedIds.length > 0 ? (
+                      {selectedIds.length > 0 || deltaCents !== 0 ? (
                         <p className="text-xs text-muted-foreground">
                           {mod("priceWithModifiers")}:{" "}
                           {formatCurrency(

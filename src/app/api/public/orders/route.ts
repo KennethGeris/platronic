@@ -7,6 +7,7 @@ import {
   calculateOrderTotals,
   effectiveUnitPriceCents,
   resolveModifierSelections,
+  resolveTaxRateBps,
 } from "@/lib/orders/pricing";
 import {
   isSameOrigin,
@@ -16,6 +17,7 @@ import { publicMenuQuerySchema, qrOrderSchema } from "@/lib/orders/schemas";
 import type {
   OrderItemModifierInsert,
   PublicMenuModifier,
+  ResolvedModifier,
   ServerMenuModifier,
 } from "@/lib/orders/types";
 import { allowRequest } from "@/lib/rate-limit";
@@ -58,6 +60,8 @@ function toPublicModifier(modifier: ServerMenuModifier): PublicMenuModifier {
     nameEn: modifier.name_en,
     nameFr: localizedText(modifier.name_en, modifier.name_fr, true),
     priceDeltaCents: modifier.price_delta_cents,
+    isDefault: modifier.is_default,
+    removeDeltaCents: modifier.remove_delta_cents,
   };
 }
 
@@ -133,7 +137,7 @@ export async function GET(request: NextRequest) {
     const { data: modifiers, error } = await admin
       .from("menu_modifiers")
       .select(
-        "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_active",
+        "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_default,remove_delta_cents,is_active",
       )
       .eq("restaurant_id", restaurant.id)
       .eq("is_active", true)
@@ -158,6 +162,7 @@ async function placeQrOrder(
   input: QrOrderInput,
   restaurantId: string,
   tableId: string,
+  defaultTaxRateBps: number,
 ): Promise<Response> {
   const menuItemIds = [...new Set(input.items.map((item) => item.menuItemId))];
   const { data: menuRows, error: menuError } = await admin
@@ -178,7 +183,7 @@ async function placeQrOrder(
   const { data: modifierRows, error: modifierError } = await admin
     .from("menu_modifiers")
     .select(
-      "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_active",
+      "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_default,remove_delta_cents,is_active",
     )
     .eq("restaurant_id", restaurantId)
     .eq("is_active", true)
@@ -197,7 +202,7 @@ async function placeQrOrder(
   const pricedLines: {
     menuItem: (typeof menuRows)[number];
     quantity: number;
-    modifiers: ServerMenuModifier[];
+    modifiers: ResolvedModifier[];
     unitPriceCents: number;
   }[] = [];
 
@@ -237,7 +242,10 @@ async function placeQrOrder(
   const totals = calculateOrderTotals(
     pricedLines.map((line) => ({
       unitPriceCents: line.unitPriceCents,
-      taxRateBps: line.menuItem.tax_rate_bps,
+      taxRateBps: resolveTaxRateBps(
+        line.menuItem.tax_rate_bps,
+        defaultTaxRateBps,
+      ),
       quantity: line.quantity,
     })),
   );
@@ -270,11 +278,15 @@ async function placeQrOrder(
         .eq("id", input.orderId)
         .maybeSingle();
       if (replay?.restaurant_id === restaurantId) {
+        const minimumModifierCount = input.items.reduce(
+          (total, item) => total + item.modifierIds.length,
+          0,
+        );
         const complete = await isOrderComplete(
           admin,
           replay.id,
           input.items.length,
-          input.items.reduce((total, item) => total + item.modifierIds.length, 0),
+          minimumModifierCount,
         );
         if (!complete) {
           return errorResponse("conflict", 409);
@@ -294,7 +306,7 @@ async function placeQrOrder(
 
   const insertedLines: {
     orderItemId: string;
-    modifiers: ServerMenuModifier[];
+    modifiers: ResolvedModifier[];
   }[] = [];
 
   for (const line of pricedLines) {
@@ -336,7 +348,7 @@ async function placeQrOrder(
         menu_modifier_id: modifier.id,
         name_en: modifier.name_en,
         name_fr: localizedText(modifier.name_en, modifier.name_fr, true),
-        price_delta_cents: modifier.price_delta_cents,
+        price_delta_cents: modifier.appliedDeltaCents,
       })),
   );
 
@@ -389,7 +401,7 @@ export async function POST(request: NextRequest) {
   try {
     const { data: restaurant } = await admin
       .from("restaurants")
-      .select("id")
+      .select("id,default_tax_rate_bps")
       .eq("slug", input.slug)
       .eq("is_published", true)
       .maybeSingle();
@@ -423,11 +435,15 @@ export async function POST(request: NextRequest) {
       if (existing.restaurant_id !== restaurant.id) {
         return errorResponse("conflict", 409);
       }
+      const minimumModifierCount = input.items.reduce(
+        (total, item) => total + item.modifierIds.length,
+        0,
+      );
       const complete = await isOrderComplete(
         admin,
         existing.id,
         input.items.length,
-        input.items.reduce((total, item) => total + item.modifierIds.length, 0),
+        minimumModifierCount,
       );
       if (!complete) {
         return errorResponse("conflict", 409);
@@ -442,7 +458,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return await placeQrOrder(admin, input, restaurant.id, table.id);
+    return await placeQrOrder(
+      admin,
+      input,
+      restaurant.id,
+      table.id,
+      restaurant.default_tax_rate_bps,
+    );
   } catch {
     return errorResponse("generic", 500);
   }

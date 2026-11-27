@@ -181,15 +181,17 @@ All IDs are UUIDs except where noted. All tenant tables include `restaurant_id` 
 ### Core
 
 - **profiles** — `id` (= `auth.users.id`), `full_name`, `locale`, timestamps.
-- **restaurants** — `id`, `name`, `slug` (unique), `currency` (default `CAD`), `timezone` (default `America/Toronto`), `default_locale`, `address`, `phone`, `is_published`, timestamps.
+- **restaurants** — `id`, `name`, `slug` (unique), `currency` (default `CAD`), `timezone` (default `America/Toronto`), `default_locale`, `address`, `phone`, `default_tax_rate_bps` (basis points, entered as a percentage, default 5%), `is_published`, timestamps.
 - **memberships** — `id`, `restaurant_id`, `user_id`, `role`, `pin_hash`, `is_active`, timestamps; unique `(restaurant_id, user_id)`.
 
 ### Catalog and stock
 
 - **menu_categories** — `id`, `restaurant_id`, `name_en`, `name_fr`, `sort_order`, `is_active`.
-- **menu_items** — `id`, `restaurant_id`, `category_id`, bilingual name/description, `price_cents`, `tax_rate_bps`, `is_active`, `is_available`, `image_url`, `sort_order`.
-- **menu_modifiers** — `id`, `restaurant_id`, `menu_item_id`, bilingual name, `price_delta_cents`, `is_active` (Phase 2).
+- **menu_items** — `id`, `restaurant_id`, `category_id`, bilingual name/description, `price_cents`, nullable `tax_rate_bps` override, `is_active`, `is_available`, `image_url`, `sort_order`.
+- **menu_modifiers** — `id`, `restaurant_id`, `menu_item_id`, bilingual name, `price_delta_cents` for add-ons, `is_default`, `remove_delta_cents` for removable ingredients, `is_active`.
 - **inventory_items** — `id`, `restaurant_id`, `name`, `unit`, `quantity`, `low_stock_threshold`, timestamps.
+
+Order creation resolves tax as `menu_items.tax_rate_bps ?? restaurants.default_tax_rate_bps` from server-read rows, so client-supplied rates are never trusted and an explicit `0` override stays tax-free. Modifier selection is also server-resolved: regular add-ons add `price_delta_cents` when selected; default-on ingredients add nothing when kept and apply a non-positive `remove_delta_cents` when omitted. The applied delta is snapshotted into `order_item_modifiers`, while order totals remain snapshots in `orders` for historical reports.
 
 ### Service
 

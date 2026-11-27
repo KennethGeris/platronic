@@ -61,6 +61,7 @@ export type RestaurantRow = {
   address: string | null;
   phone: string | null;
   is_published: boolean;
+  default_tax_rate_bps: number;
   payment_methods_enabled: EnabledPaymentMethod[];
   pos_mode: PosMode;
   created_at: string;
@@ -115,7 +116,7 @@ export type MenuItemRow = {
   description_en: string | null;
   description_fr: string | null;
   price_cents: number;
-  tax_rate_bps: number;
+  tax_rate_bps: number | null;
   is_active: boolean;
   is_available: boolean;
   image_url: string | null;
@@ -131,6 +132,8 @@ export type MenuModifierRow = {
   name_en: string;
   name_fr: string;
   price_delta_cents: number;
+  is_default: boolean;
+  remove_delta_cents: number;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -373,6 +376,7 @@ export type Database = {
           address?: string | null;
           phone?: string | null;
           is_published?: boolean;
+          default_tax_rate_bps?: number;
           payment_methods_enabled?: EnabledPaymentMethod[];
           pos_mode?: PosMode;
           created_at?: string;
@@ -387,6 +391,7 @@ export type Database = {
           address?: string | null;
           phone?: string | null;
           is_published?: boolean;
+          default_tax_rate_bps?: number;
           payment_methods_enabled?: EnabledPaymentMethod[];
           pos_mode?: PosMode;
           updated_at?: string;
@@ -473,7 +478,7 @@ export type Database = {
           description_en?: string | null;
           description_fr?: string | null;
           price_cents: number;
-          tax_rate_bps?: number;
+          tax_rate_bps?: number | null;
           is_active?: boolean;
           is_available?: boolean;
           image_url?: string | null;
@@ -488,7 +493,7 @@ export type Database = {
           description_en?: string | null;
           description_fr?: string | null;
           price_cents?: number;
-          tax_rate_bps?: number;
+          tax_rate_bps?: number | null;
           is_active?: boolean;
           is_available?: boolean;
           image_url?: string | null;
@@ -505,6 +510,8 @@ export type Database = {
           name_en: string;
           name_fr: string;
           price_delta_cents?: number;
+          is_default?: boolean;
+          remove_delta_cents?: number;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -513,6 +520,8 @@ export type Database = {
           name_en?: string;
           name_fr?: string;
           price_delta_cents?: number;
+          is_default?: boolean;
+          remove_delta_cents?: number;
           is_active?: boolean;
           updated_at?: string;
         }

@@ -15,6 +15,7 @@ const ADDON = "55555555-5555-4555-8555-555555555555";
 const DISCOUNT = "66666666-6666-4666-8666-666666666666";
 const INACTIVE = "77777777-7777-4777-8777-777777777777";
 const FOREIGN = "88888888-8888-4888-8888-888888888888";
+const DEFAULT_ON = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 function modifier(
   id: string,
@@ -28,6 +29,8 @@ function modifier(
     name_en: "Modifier",
     name_fr: "Modificateur",
     price_delta_cents: priceDeltaCents,
+    is_default: false,
+    remove_delta_cents: 0,
     is_active: true,
     ...overrides,
   };
@@ -40,6 +43,15 @@ const available = [
   modifier(FOREIGN, 999, { restaurant_id: OTHER_TENANT }),
   modifier("99999999-9999-4999-8999-999999999999", 75, {
     menu_item_id: OTHER_ITEM,
+  }),
+];
+
+const withDefaultOn = [
+  ...available,
+  modifier(DEFAULT_ON, 0, {
+    name_en: "Bacon",
+    is_default: true,
+    remove_delta_cents: -100,
   }),
 ];
 
@@ -97,6 +109,46 @@ describe("resolveModifierSelections", () => {
     expect(resolveModifierSelections([ADDON], available, OTHER_TENANT, ITEM).ok).toBe(
       false,
     );
+  });
+
+  it("adds nothing when a default-on choice is kept", () => {
+    const result = resolveModifierSelections(
+      [DEFAULT_ON],
+      withDefaultOn,
+      TENANT,
+      ITEM,
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.deltaCents).toBe(0);
+    expect(result.modifiers[0]?.appliedDeltaCents).toBe(0);
+  });
+
+  it("applies the removal delta when a default-on choice is omitted", () => {
+    const result = resolveModifierSelections([], withDefaultOn, TENANT, ITEM);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.modifiers.map((entry) => entry.id)).toEqual([DEFAULT_ON]);
+    expect(result.modifiers[0]?.appliedDeltaCents).toBe(-100);
+    expect(result.deltaCents).toBe(-100);
+  });
+
+  it("combines a paid add-on with a default-on removal", () => {
+    const result = resolveModifierSelections(
+      [ADDON],
+      withDefaultOn,
+      TENANT,
+      ITEM,
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.deltaCents).toBe(150);
+    expect(result.modifiers.map((entry) => entry.appliedDeltaCents)).toEqual([
+      250, -100,
+    ]);
   });
 });
 

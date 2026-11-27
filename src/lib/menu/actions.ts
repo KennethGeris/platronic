@@ -54,7 +54,7 @@ function formValues(formData: FormData) {
     descriptionEn: formData.get("descriptionEn") ?? "",
     descriptionFr: formData.get("descriptionFr") ?? "",
     price: formData.get("price") ?? "",
-    taxRateBps: formData.get("taxRateBps") ?? 500,
+    taxRateBps: formData.get("taxRatePercent") ?? "",
     isAvailable: formData.get("isAvailable") === "on",
   };
 }
@@ -230,6 +230,8 @@ function modifierValues(formData: FormData) {
     nameEn: formData.get("nameEn"),
     nameFr: formData.get("nameFr") ?? "",
     priceDeltaCents: formData.get("priceDelta") ?? "0",
+    removeDeltaCents: formData.get("removeDelta") ?? "0",
+    isDefault: formData.get("isDefault") === "on",
   };
 }
 

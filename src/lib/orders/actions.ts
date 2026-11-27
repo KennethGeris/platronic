@@ -13,6 +13,7 @@ import {
   effectiveUnitPriceCents,
   MAX_MODIFIERS_PER_ITEM,
   resolveModifierSelections,
+  resolveTaxRateBps,
 } from "@/lib/orders/pricing";
 import { isOrderComplete } from "@/lib/orders/integrity";
 import { canTransitionOrder } from "@/lib/orders/permissions";
@@ -30,6 +31,7 @@ import {
 import type {
   OrderItemModifierInsert,
   PublicMenuModifier,
+  ResolvedModifier,
   ServerMenuModifier,
 } from "@/lib/orders/types";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -234,7 +236,8 @@ export async function createOrderAction(
   const tenantId = session.restaurant.id;
   const orderId = idResult.data ?? randomUUID();
   const tableId = tableResult.data;
-  const expectedModifierCount = lines.reduce(
+  // Default-on removals add server-resolved rows that are not in this list.
+  const minimumModifierCount = lines.reduce(
     (total, line) => total + line.modifierIds.length,
     0,
   );
@@ -259,7 +262,7 @@ export async function createOrderAction(
           admin,
           orderId,
           lines.length,
-          expectedModifierCount,
+          minimumModifierCount,
         ))
       ) {
         return { error: "generic" };
@@ -306,7 +309,7 @@ export async function createOrderAction(
     const { data: modifierRows, error: modifierError } = await admin
       .from("menu_modifiers")
       .select(
-        "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_active",
+        "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_default,remove_delta_cents,is_active",
       )
       .eq("restaurant_id", tenantId)
       .eq("is_active", true)
@@ -325,7 +328,7 @@ export async function createOrderAction(
     const pricedLines: {
       menuItem: (typeof menuRows)[number];
       quantity: number;
-      modifiers: ServerMenuModifier[];
+      modifiers: ResolvedModifier[];
       unitPriceCents: number;
     }[] = [];
 
@@ -365,7 +368,10 @@ export async function createOrderAction(
     const totals = calculateOrderTotals(
       pricedLines.map((line) => ({
         unitPriceCents: line.unitPriceCents,
-        taxRateBps: line.menuItem.tax_rate_bps,
+        taxRateBps: resolveTaxRateBps(
+          line.menuItem.tax_rate_bps,
+          session.restaurant.default_tax_rate_bps,
+        ),
         quantity: line.quantity,
       })),
     );
@@ -393,7 +399,7 @@ export async function createOrderAction(
               admin,
               orderId,
               lines.length,
-              expectedModifierCount,
+              minimumModifierCount,
             ))
           ) {
             return { error: "generic" };
@@ -411,7 +417,7 @@ export async function createOrderAction(
 
     const insertedLines: {
       orderItemId: string;
-      modifiers: ServerMenuModifier[];
+      modifiers: ResolvedModifier[];
     }[] = [];
 
     for (const line of pricedLines) {
@@ -454,7 +460,7 @@ export async function createOrderAction(
           menu_modifier_id: modifier.id,
           name_en: modifier.name_en,
           name_fr: localizedText(modifier.name_en, modifier.name_fr, true),
-          price_delta_cents: modifier.price_delta_cents,
+          price_delta_cents: modifier.appliedDeltaCents,
         })),
     );
 
@@ -613,5 +619,7 @@ export async function fetchActiveModifiersAction(): Promise<PublicMenuModifier[]
     nameEn: modifier.name_en,
     nameFr: localizedText(modifier.name_en, modifier.name_fr, true),
     priceDeltaCents: modifier.price_delta_cents,
+    isDefault: modifier.is_default,
+    removeDeltaCents: modifier.remove_delta_cents,
   }));
 }

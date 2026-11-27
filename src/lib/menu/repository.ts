@@ -271,6 +271,8 @@ export async function insertMenuModifier(
     name_en: input.nameEn,
     name_fr: input.nameFr,
     price_delta_cents: input.priceDeltaCents,
+    is_default: input.isDefault,
+    remove_delta_cents: input.removeDeltaCents,
   });
   if (error) {
     throw new Error(error.message);
@@ -289,6 +291,8 @@ export async function updateMenuModifier(
       name_en: input.nameEn,
       name_fr: input.nameFr,
       price_delta_cents: input.priceDeltaCents,
+      is_default: input.isDefault,
+      remove_delta_cents: input.removeDeltaCents,
     })
     .eq("id", id)
     .eq("restaurant_id", tenantId);

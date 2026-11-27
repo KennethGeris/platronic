@@ -6,6 +6,7 @@ import { ShoppingBasket } from "lucide-react";
 import { localizedText } from "@/lib/i18n/localized";
 import { formatCurrency } from "@/lib/money";
 import {
+  appliedModifierDeltaCents,
   effectiveUnitPriceCents,
   MAX_MODIFIERS_PER_ITEM,
   sumModifierDeltaCents,
@@ -43,9 +44,12 @@ type SelectedLine = {
 function deltaCentsFor(modifiers: PublicMenuModifier[], ids: readonly string[]) {
   try {
     return sumModifierDeltaCents(
-      modifiers
-        .filter((modifier) => ids.includes(modifier.id))
-        .map((modifier) => ({ priceDeltaCents: modifier.priceDeltaCents })),
+      modifiers.map((modifier) => ({
+        priceDeltaCents: appliedModifierDeltaCents(
+          modifier,
+          ids.includes(modifier.id),
+        ),
+      })),
     );
   } catch {
     return 0;
@@ -109,7 +113,21 @@ export function PublicMenu({
           modifiers?: PublicMenuModifier[];
         };
         if (!controller.signal.aborted) {
-          setModifiers(Array.isArray(payload.modifiers) ? payload.modifiers : []);
+          const list = Array.isArray(payload.modifiers) ? payload.modifiers : [];
+          setModifiers(list);
+          // Default-on choices start selected, so opting out is an explicit
+          // uncheck rather than a surprise charge calculated by the server.
+          setSelectedModifiers((current) => {
+            const next = { ...current };
+            for (const modifier of list) {
+              if (!modifier.isDefault) continue;
+              const ids = next[modifier.menuItemId] ?? [];
+              if (!ids.includes(modifier.id)) {
+                next[modifier.menuItemId] = [...ids, modifier.id];
+              }
+            }
+            return next;
+          });
         }
       } catch {
         // Without modifiers the existing menu still works; POST revalidates.
@@ -532,7 +550,11 @@ function MenuList({
                         </span>
                       </span>
                       <span className="tabular-nums text-muted-foreground">
-                        {deltaLabel(modifier.priceDeltaCents, moneyLocale)}
+                        {modifier.isDefault
+                          ? selectedIds.includes(modifier.id)
+                            ? m("included")
+                            : deltaLabel(modifier.removeDeltaCents, moneyLocale)
+                          : deltaLabel(modifier.priceDeltaCents, moneyLocale)}
                       </span>
                     </label>
                   ))}

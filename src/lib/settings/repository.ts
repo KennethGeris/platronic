@@ -23,6 +23,7 @@ export async function updateRestaurantSettings(
       phone: input.phone || null,
       is_published: input.isPublished,
       currency: input.currency,
+      default_tax_rate_bps: input.defaultTaxRateBps,
       updated_at: new Date().toISOString(),
     })
     .eq("id", tenantId);

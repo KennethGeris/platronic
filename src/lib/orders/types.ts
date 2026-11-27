@@ -42,8 +42,18 @@ export type ServerMenuModifier = Pick<
   | "name_en"
   | "name_fr"
   | "price_delta_cents"
+  | "is_default"
+  | "remove_delta_cents"
   | "is_active"
 >;
+
+/**
+ * A server-authoritative modifier with the delta actually applied to the line.
+ * Default-on choices contribute 0 when kept and remove_delta_cents when removed.
+ */
+export type ResolvedModifier = ServerMenuModifier & {
+  appliedDeltaCents: number;
+};
 
 /** Public DTO: IDs plus server-side cents, never a client-supplied price. */
 export type PublicMenuModifier = {
@@ -52,6 +62,8 @@ export type PublicMenuModifier = {
   nameEn: string;
   nameFr: string;
   priceDeltaCents: number;
+  isDefault: boolean;
+  removeDeltaCents: number;
 };
 
 /**

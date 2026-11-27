@@ -32,6 +32,7 @@ export default async function MenuPage() {
       categories={data.categories}
       items={data.items}
       modifiers={modifiers}
+      defaultTaxRateBps={session.restaurant.default_tax_rate_bps}
       canEdit={canEditMenu(session.role)}
     />
   );
