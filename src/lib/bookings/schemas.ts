@@ -50,10 +50,19 @@ export const bookingSlotSchema = z.object({
 
 export type BookingSlot = z.infer<typeof bookingSlotSchema>;
 
+export const openingHourRangeSchema = z.object({
+  open: bookingTimeSchema,
+  close: bookingTimeSchema,
+});
+
 export const bookingAvailabilitySchema = z.object({
   ok: z.literal(true),
   date: bookingDateSchema,
   timezone: z.string().min(1),
+  // Older RPC deployments omit these; defaults keep the rollout compatible.
+  isClosed: z.boolean().default(false),
+  closedReason: z.string().trim().max(80).nullish().default(null),
+  hours: z.array(openingHourRangeSchema).default([]),
   slots: z.array(bookingSlotSchema),
 });
 
@@ -77,6 +86,7 @@ export const BOOKING_ERROR_CODES = [
   "invalidInput",
   "invalidSlot",
   "invalidDate",
+  "closedDate",
   "restaurantUnavailable",
   "slotUnavailable",
   "rateLimited",

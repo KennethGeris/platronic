@@ -339,12 +339,29 @@
     "currencyHint": "Canadian pilots use CAD. Other currencies stay on the roadmap.",
     "isPublished": "Publish the QR menu",
     "publishHint": "Turn this off to hide the public menu until you are ready.",
+    "hoursTitle": "Opening hours",
+    "hoursHint": "Times use the restaurant's timezone. Bookings are only offered during open hours.",
+    "closed": "Closed",
+    "open": "Open",
+    "close": "Close",
+    "saveHours": "Save opening hours",
+    "savedHours": "Opening hours saved",
+    "closuresTitle": "Closed days",
+    "closuresSubtitle": "Block bookings for holidays, renovations, or private events.",
+    "closedOn": "Date",
+    "closureReason": "Reason (optional)",
+    "closureReasonPlaceholder": "Holiday, private event…",
+    "addClosure": "Add closed day",
+    "savedClosure": "Closed day added",
+    "removeClosure": "Remove",
+    "noClosures": "No closed days scheduled.",
     "saved": "Settings saved",
     "unpublishedNotice": "Your public QR menu is currently hidden.",
     "errors": {
       "invalidInput": "Check the settings and try again.",
       "forbidden": "You do not have permission to change restaurant settings.",
       "slugTaken": "That menu link is already in use. Try another one.",
+      "duplicate": "That date is already marked closed.",
       "generic": "Could not save settings. Please try again."
     }
   },
@@ -814,6 +831,11 @@
       "generic": "Could not save the modifier. Please try again."
     }
   },
+  "guestInfo": {
+    "todayHours": "Today's hours",
+    "closedToday": "Closed today",
+    "viewOnMap": "View on Google Maps"
+  },
   "guestNav": {
     "label": "Guest options",
     "order": "Order",
@@ -855,6 +877,9 @@
     "loading": "Checking live availability…",
     "loadError": "Availability is unavailable right now. Please try again.",
     "noSlots": "No tables are open for this party size and day. Try another day or time.",
+    "closed": "Closed",
+    "closedBody": "We are not open for bookings on this day. Please choose another date.",
+    "closedBodyWithReason": "We are closed on this day ({reason}). Please choose another date.",
     "name": "Name",
     "namePlaceholder": "Your name",
     "phone": "Phone",
@@ -869,6 +894,7 @@
       "invalidInput": "Check your details and try again.",
       "invalidSlot": "That time is no longer available. Choose another.",
       "invalidDate": "Choose a valid date.",
+      "closedDate": "We are closed on that day. Please choose another date.",
       "restaurantUnavailable": "This restaurant is not accepting online bookings.",
       "slotUnavailable": "That time was just taken. Pick another open time.",
       "rateLimited": "Too many requests. Wait a moment and try again.",

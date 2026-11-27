@@ -1,6 +1,6 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on the current local `HEAD` (33 files, 254 tests). A production `next start -p 3100` smoke check also returned 200 for `/`, `/login`, `/r/demo-bistro/t1`, `/r/demo-bistro/book?table=t1`, and `/r/demo-bistro`, and 307 redirects to sign-in for `/floor` and `/floor-plan`. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on the current local tree (34 files, 263 tests). A production `next start -p 3100` smoke check also returned 200 for `/`, `/login`, `/r/demo-bistro/t1`, `/r/demo-bistro/book?table=t1`, and `/r/demo-bistro`, and 307 redirects to sign-in for `/floor` and `/floor-plan`. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 
@@ -18,8 +18,9 @@ Apply migrations in this order. Do not run them against a database that has not 
 10. `supabase/migrations/0010_public_table_bookings.sql` — `get_public_booking_availability` and `create_public_booking` service-role RPCs plus the `booking_requests` idempotency ledger. Required before the Book tab can read live availability or confirm a reservation. A read-only service-key probe confirmed both RPCs exist in the live project.
 11. `supabase/migrations/0011_floor_plan_and_sessions.sql` — floor plan/section/session/split tables, layout columns, status-reconciliation triggers, tenant-bound composite FKs, RLS, grants, and the session/split/payment RPCs. Required before `/floor-plan` and `/floor` can save or settle anything.
 12. `supabase/migrations/0012_floor_realtime.sql` — publishes `table_sessions` and `bill_splits` with FULL replica identity; guarded by the 0006 publication check. Required for live status and split updates.
+13. `supabase/migrations/0013_opening_hours_and_closures.sql` — weekly hours, dated closures, staff RLS/grants, and hours-aware versions of both 0010 booking RPCs. Required before `/settings` hours save or guest bookings respect open dates. Backfill keeps the old 10:00–22:00 window.
 
-Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four 0008 RPCs, both 0010 RPCs, and the six 0011 RPCs exist, and that no migration raised unexpected errors before testing those flows.
+Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four 0008 RPCs, both 0010 RPCs (updated by 0013), the six 0011 RPCs, and the two 0013 schedule tables exist, and that no migration raised unexpected errors before testing those flows.
 
 ## Browser smoke test
 
@@ -61,6 +62,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 34. Take a cash and an Interac counter payment against a session/split; confirm overpayment is rejected, the split becomes paid, and the remaining balance matches the order total less completed payments. Confirm no card fields or card data are stored in the QR flow.
 35. Confirm the Realtime badge reaches Live, then stop the Supabase channel (or block WebSockets) and confirm the 30-second polling fallback still refreshes statuses only while the tab is visible. Confirm a second restaurant's channel events never change this tenant's floor.
 36. Seat a reservation from `/floor` and confirm its table becomes occupied, the reservation links to the session, and `/reservations` shows it as seated; confirm closing the session does not delete the reservation history.
+37. In `/settings`, change weekly hours and add a closed day with and without a reason. Confirm the guest pages show only today's hours in EN/FR, the address opens Google Maps, closed days are marked in the Book picker, and no slot is offered outside hours or on closed dates. Try a direct booking POST for a closed date and confirm it is refused.
 
 ## Offline / PWA production test
 
@@ -80,7 +82,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 - Set `NEXT_PUBLIC_APP_URL` to the public production origin before deployment: it is required for QR URLs, and request-derived origins are rejected in production. QR sheets should use that origin.
 - Set `NEXT_PUBLIC_PORTAL_URL` to the staff subdomain when separating the promotion site from the app. Verify `/login`, `/signup`, and back-office paths redirect away from the public domain, and that staff links use the portal origin.
 - Confirm the edge overwrites client-supplied `X-Real-IP` / `X-Forwarded-For` values; public QR writes fail closed without a trusted IP.
-- Confirm the 0003 composite FKs, 0006 realtime publication, 0010 booking RPCs, 0011/0012 floor-session objects, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0010 objects were applied manually outside this repo.
+- Confirm the 0003 composite FKs, 0006 realtime publication, 0010 booking RPCs as replaced by 0013, 0011/0012 floor-session objects, 0013 hours/closure tables, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0010 objects were applied manually outside this repo.
 - Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` before multi-instance traffic.
 - Set Stripe/POS env keys only in the deployment environment; never commit them.
 - Upgrade Node to 22+ before deployment and re-run `npm audit`.

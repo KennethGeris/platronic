@@ -30,6 +30,12 @@ import {
   type BookingErrorCode,
   type BookingSlot,
 } from "@/lib/bookings/schemas";
+import {
+  getDaySchedule,
+  isDateClosed,
+  type ClosureInput,
+  type WeeklyHourInput,
+} from "@/lib/hours/schedule";
 import { cn } from "@/lib/utils";
 
 const REFRESH_INTERVAL_MS = 20_000;
@@ -40,6 +46,8 @@ type Props = {
   today: string;
   locale: string;
   orderHref: string | null;
+  weeklyHours: WeeklyHourInput[];
+  closures: ClosureInput[];
 };
 
 function isBookingError(value: unknown): value is BookingErrorCode {
@@ -65,6 +73,8 @@ export function GuestBooking({
   today,
   locale,
   orderHref,
+  weeklyHours,
+  closures,
 }: Props) {
   const t = useTranslations("booking");
   const common = useTranslations("common");
@@ -76,6 +86,8 @@ export function GuestBooking({
   const [slots, setSlots] = useState<BookingSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<BookingErrorCode | null>(null);
+  const [availabilityClosed, setAvailabilityClosed] = useState(false);
+  const [closedReason, setClosedReason] = useState<string | null>(null);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -91,10 +103,13 @@ export function GuestBooking({
   const selectedTimeRef = useRef<string | null>(null);
   const hasLoadedRef = useRef(false);
   const date = dates[dayIndex] ?? today;
+  const selectedDayClosed = isDateClosed(weeklyHours, closures, date);
 
   const resetForNewQuery = () => {
     hasLoadedRef.current = false;
     setSlots([]);
+    setAvailabilityClosed(false);
+    setClosedReason(null);
     selectedTimeRef.current = null;
     setSelectedTime(null);
     setSubmitError(null);
@@ -144,6 +159,11 @@ export function GuestBooking({
 
         const freshSlots = parsed.data.slots;
         const previousSelection = selectedTimeRef.current;
+        setAvailabilityClosed(parsed.data.isClosed);
+        setClosedReason(
+          parsed.data.closedReason ??
+            getDaySchedule(weeklyHours, closures, date).reason,
+        );
         setSlots(freshSlots);
         if (
           previousSelection &&
@@ -190,7 +210,7 @@ export function GuestBooking({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [slug, date, party, confirmation, refreshKey]);
+  }, [slug, date, party, confirmation, refreshKey, weeklyHours, closures]);
 
   const availableTimes = slots.filter((slot) => slot.available);
 
@@ -273,6 +293,7 @@ export function GuestBooking({
     ...formatBookingDayParts(value, locale),
     isToday: index === 0,
     isTomorrow: index === 1,
+    closed: isDateClosed(weeklyHours, closures, value),
   }));
 
   return (
@@ -416,11 +437,13 @@ export function GuestBooking({
                     )}
                   >
                     <span className="text-xs font-medium opacity-80">
-                      {day.isToday
-                        ? t("today")
-                        : day.isTomorrow
-                          ? t("tomorrow")
-                          : day.weekday}
+                      {day.closed
+                        ? t("closed")
+                        : day.isToday
+                          ? t("today")
+                          : day.isTomorrow
+                            ? t("tomorrow")
+                            : day.weekday}
                     </span>
                     <span className="font-semibold">{day.dayMonth}</span>
                   </button>
@@ -444,7 +467,13 @@ export function GuestBooking({
                 ) : null}
               </legend>
 
-              {loading && slots.length === 0 ? (
+              {selectedDayClosed || availabilityClosed ? (
+                <Alert>
+                  {closedReason
+                    ? t("closedBodyWithReason", { reason: closedReason })
+                    : t("closedBody")}
+                </Alert>
+              ) : loading && slots.length === 0 ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Clock3 className="size-4 animate-pulse" aria-hidden="true" />
                   {t("loading")}

@@ -22,9 +22,21 @@ describe("message catalogs", () => {
       expect(en.booking.errors).toHaveProperty(code);
       expect(fr.booking.errors).toHaveProperty(code);
     }
-    for (const key of ["today", "tomorrow", "loadError", "noSlots"] as const) {
+    for (const key of [
+      "today",
+      "tomorrow",
+      "loadError",
+      "noSlots",
+      "closed",
+      "closedBody",
+      "closedBodyWithReason",
+    ] as const) {
       expect(en.booking).toHaveProperty(key);
       expect(fr.booking).toHaveProperty(key);
+    }
+    for (const key of ["todayHours", "closedToday", "viewOnMap"] as const) {
+      expect(en.guestInfo).toHaveProperty(key);
+      expect(fr.guestInfo).toHaveProperty(key);
     }
   });
 });

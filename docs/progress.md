@@ -499,3 +499,12 @@ Goal: turn the static table list into a live floor with seat-count layout, table
 - Added full menu-item metrics to Reports: units sold, paid-order count, and revenue for every sold item, with links to sort by best/lowest revenue, most/least ordered, or name. The range selector preserves the active sort.
 - Added tests for French fallback in menu/modifier schemas, the shared localized helper, report sort parsing, and item-metric sorting/order counts. Current tree: 33 files / 254 tests.
 - Full local checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`. Manual Supabase SQL, browser/PWA, and production config items remain unchanged.
+
+### 2026-11-27 — Configurable hours, closed days, and guest map link
+
+- Added migration `0013_opening_hours_and_closures.sql`: per-restaurant weekly service windows, date-specific closures, staff RLS/grants, and service-role-only RPCs that constrain both availability and confirmed bookings to published hours and open dates. Existing restaurants get the legacy 10:00–22:00 window until an owner saves new hours.
+- Owner/manager settings now include a weekly hours grid and a closed-day list. A closure blocks the date even when its reason is left blank; the reason is only guest-facing copy. Saving revalidates the public restaurant pages.
+- The guest booking picker marks closed days and explains closures; `/r/[slug]`, `/r/[slug]/book`, and `/r/[slug]/[table]` show only today's hours plus the restaurant address as a Google Maps link.
+- Extended EN/FR catalogs with hours/closure/map copy and kept key parity. Added tests for weekday mapping, day schedules, blank-reason closures, 90-minute booking fit, Maps links, form parsing, and backward-compatible availability responses.
+- Confirmed the optional French category input no longer has a `required` attribute in `menu-manager.tsx` (removed in `7bfae62`); all French menu fields are optional client-side and fall back to English at save time.
+- A production `next start` smoke check returned 200 for `/r/demo-bistro`, `/r/demo-bistro/book`, and `/r/demo-bistro/t1`; the table page HTML contained both today's-hours copy and a Google Maps link. Manual verification still owed: apply `0013` after `0011`/`0012`, then re-run the booking and two-tenant RLS checks. Full local checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (34 files, 263 tests), `npm run build`.

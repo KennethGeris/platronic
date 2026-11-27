@@ -1,11 +1,18 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { GuestTabs } from "@/components/bookings/guest-tabs";
+import { GuestInfo } from "@/components/guest/guest-info";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { PublicMenu } from "@/components/qr/public-menu";
+import { todayInTimeZone } from "@/lib/bookings/dates";
 import { localizedText } from "@/lib/i18n/localized";
+import { loadPublicSchedule } from "@/lib/hours/public-schedule";
+import {
+  defaultWeeklyHours,
+  getDaySchedule,
+} from "@/lib/hours/schedule";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   PublicMenuCategory,
@@ -24,7 +31,7 @@ async function loadMenu(slug: string, tableToken: string) {
 
   const { data: restaurant } = await supabase
     .from("restaurants")
-    .select("id,name")
+    .select("id,name,address,phone,timezone")
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
@@ -93,6 +100,7 @@ export async function generateMetadata({ params }: PageParams) {
 export default async function PublicMenuPage({ params }: PageParams) {
   const { slug, table } = await params;
   const common = await getTranslations("common");
+  const locale = await getLocale();
 
   const data = await loadMenu(slug, table).catch(() => null);
   if (!data) {
@@ -102,6 +110,10 @@ export default async function PublicMenuPage({ params }: PageParams) {
   const { restaurant, diningTable, categories, items } = data;
   const encodedSlug = encodeURIComponent(slug);
   const encodedTable = encodeURIComponent(table);
+  const today = todayInTimeZone(restaurant.timezone);
+  const schedule = await loadPublicSchedule(restaurant.id, today)
+    .then((result) => result.today)
+    .catch(() => getDaySchedule(defaultWeeklyHours(), [], today));
 
   return (
     <div className="min-h-dvh bg-background">
@@ -116,6 +128,12 @@ export default async function PublicMenuPage({ params }: PageParams) {
           active="order"
           orderHref={`/r/${encodedSlug}/${encodedTable}`}
           bookHref={`/r/${encodedSlug}/book?table=${encodedTable}`}
+        />
+        <GuestInfo
+          address={restaurant.address}
+          phone={restaurant.phone}
+          locale={locale}
+          schedule={schedule}
         />
         <PublicMenu
           slug={slug}

@@ -339,12 +339,29 @@
     "currencyHint": "Les projets pilotes canadiens utilisent CAD. Les autres devises sont à venir.",
     "isPublished": "Publier le menu QR",
     "publishHint": "Désactivez cette option pour masquer le menu public jusqu'à votre lancement.",
+    "hoursTitle": "Heures d'ouverture",
+    "hoursHint": "Les heures suivent le fuseau horaire du restaurant. Les réservations ne sont offertes que pendant les heures d'ouverture.",
+    "closed": "Fermé",
+    "open": "Ouverture",
+    "close": "Fermeture",
+    "saveHours": "Enregistrer les heures",
+    "savedHours": "Heures d'ouverture enregistrées",
+    "closuresTitle": "Jours fermés",
+    "closuresSubtitle": "Bloquez les réservations pour les congés, les rénovations ou les événements privés.",
+    "closedOn": "Date",
+    "closureReason": "Motif (facultatif)",
+    "closureReasonPlaceholder": "Congé, événement privé…",
+    "addClosure": "Ajouter un jour fermé",
+    "savedClosure": "Jour fermé ajouté",
+    "removeClosure": "Retirer",
+    "noClosures": "Aucun jour fermé prévu.",
     "saved": "Paramètres enregistrés",
     "unpublishedNotice": "Votre menu QR public est actuellement masqué.",
     "errors": {
       "invalidInput": "Vérifiez les paramètres et réessayez.",
       "forbidden": "Vous n'avez pas la permission de modifier les paramètres du restaurant.",
       "slugTaken": "Ce lien de menu est déjà utilisé. Essayez-en un autre.",
+      "duplicate": "Cette date est déjà marquée comme fermée.",
       "generic": "Impossible d'enregistrer les paramètres. Veuillez réessayer."
     }
   },
@@ -814,6 +831,11 @@
       "generic": "Impossible d'enregistrer le modificateur. Veuillez réessayer."
     }
   },
+  "guestInfo": {
+    "todayHours": "Heures d'aujourd'hui",
+    "closedToday": "Fermé aujourd'hui",
+    "viewOnMap": "Voir sur Google Maps"
+  },
   "guestNav": {
     "label": "Options du client",
     "order": "Commander",
@@ -855,6 +877,9 @@
     "loading": "Vérification des disponibilités…",
     "loadError": "Les disponibilités sont momentanément indisponibles. Veuillez réessayer.",
     "noSlots": "Aucune table n'est libre pour ce nombre de personnes et ce jour. Essayez une autre date ou heure.",
+    "closed": "Fermé",
+    "closedBody": "Nous ne prenons pas de réservations ce jour-là. Veuillez choisir une autre date.",
+    "closedBodyWithReason": "Nous sommes fermés ce jour-là ({reason}). Veuillez choisir une autre date.",
     "name": "Nom",
     "namePlaceholder": "Votre nom",
     "phone": "Téléphone",
@@ -869,6 +894,7 @@
       "invalidInput": "Vérifiez vos renseignements et réessayez.",
       "invalidSlot": "Cette heure n'est plus disponible. Choisissez-en une autre.",
       "invalidDate": "Choisissez une date valide.",
+      "closedDate": "Nous sommes fermés ce jour-là. Veuillez choisir une autre date.",
       "restaurantUnavailable": "Ce restaurant n'accepte pas les réservations en ligne.",
       "slotUnavailable": "Cette heure vient d'être prise. Choisissez une autre heure libre.",
       "rateLimited": "Trop de demandes. Attendez un moment et réessayez.",

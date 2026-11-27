@@ -67,6 +67,23 @@ export type RestaurantRow = {
   updated_at: string;
 };
 
+export type RestaurantOpeningHourRow = {
+  restaurant_id: string;
+  weekday: number;
+  open_time: string;
+  close_time: string;
+  is_closed: boolean;
+};
+
+export type RestaurantClosureRow = {
+  id: string;
+  restaurant_id: string;
+  closed_on: string;
+  reason: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type MembershipRow = {
   id: string;
   restaurant_id: string;
@@ -372,6 +389,37 @@ export type Database = {
           is_published?: boolean;
           payment_methods_enabled?: EnabledPaymentMethod[];
           pos_mode?: PosMode;
+          updated_at?: string;
+        }
+      >;
+      restaurant_opening_hours: TableDefinition<
+        RestaurantOpeningHourRow,
+        {
+          restaurant_id: string;
+          weekday: number;
+          open_time: string;
+          close_time: string;
+          is_closed?: boolean;
+        },
+        {
+          open_time?: string;
+          close_time?: string;
+          is_closed?: boolean;
+        }
+      >;
+      restaurant_closures: TableDefinition<
+        RestaurantClosureRow,
+        {
+          id?: string;
+          restaurant_id: string;
+          closed_on: string;
+          reason?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          closed_on?: string;
+          reason?: string | null;
           updated_at?: string;
         }
       >;

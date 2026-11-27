@@ -1,11 +1,15 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { ArrowRight, CalendarDays, QrCode } from "lucide-react";
+import { GuestInfo } from "@/components/guest/guest-info";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
+import { todayInTimeZone } from "@/lib/bookings/dates";
+import { loadPublicSchedule } from "@/lib/hours/public-schedule";
+import { defaultWeeklyHours, getDaySchedule } from "@/lib/hours/schedule";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type PageProps = {
@@ -16,7 +20,7 @@ async function loadRestaurant(slug: string) {
   const supabase = createAdminClient();
   const { data } = await supabase
     .from("restaurants")
-    .select("id,name,address,phone")
+    .select("id,name,address,phone,timezone")
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
@@ -34,11 +38,17 @@ export default async function RestaurantPage({ params }: PageProps) {
   const { slug } = await params;
   const common = await getTranslations("common");
   const t = await getTranslations("guestHome");
+  const locale = await getLocale();
 
   const restaurant = await loadRestaurant(slug).catch(() => null);
   if (!restaurant) {
     notFound();
   }
+
+  const today = todayInTimeZone(restaurant.timezone);
+  const schedule = await loadPublicSchedule(restaurant.id, today)
+    .then((result) => result.today)
+    .catch(() => getDaySchedule(defaultWeeklyHours(), [], today));
 
   const bookHref = `/r/${encodeURIComponent(slug)}/book`;
 
@@ -64,11 +74,12 @@ export default async function RestaurantPage({ params }: PageProps) {
           <p className="max-w-xl text-sm text-muted-foreground">
             {t("subtitle")}
           </p>
-          {(restaurant.address || restaurant.phone) && (
-            <p className="text-sm text-muted-foreground">
-              {[restaurant.address, restaurant.phone].filter(Boolean).join(" · ")}
-            </p>
-          )}
+          <GuestInfo
+            address={restaurant.address}
+            phone={restaurant.phone}
+            locale={locale}
+            schedule={schedule}
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

@@ -4,9 +4,16 @@ import { notFound } from "next/navigation";
 import { CalendarDays } from "lucide-react";
 import { GuestBooking } from "@/components/bookings/guest-booking";
 import { GuestTabs } from "@/components/bookings/guest-tabs";
+import { GuestInfo } from "@/components/guest/guest-info";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { todayInTimeZone } from "@/lib/bookings/dates";
+import { loadPublicSchedule } from "@/lib/hours/public-schedule";
+import {
+  defaultWeeklyHours,
+  getDaySchedule,
+  type ClosureInput,
+} from "@/lib/hours/schedule";
 import { qrTokenSchema } from "@/lib/tables/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -20,7 +27,7 @@ async function loadBookingPage(slug: string, tableToken: string | null) {
 
   const { data: restaurant } = await supabase
     .from("restaurants")
-    .select("id,name,timezone")
+    .select("id,name,address,phone,timezone")
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
@@ -72,6 +79,14 @@ export default async function BookTablePage({
   }
 
   const { restaurant, orderHref } = data;
+  const today = todayInTimeZone(restaurant.timezone);
+  const fallbackHours = defaultWeeklyHours();
+  const schedule = await loadPublicSchedule(restaurant.id, today)
+    .catch(() => ({
+      weeklyHours: fallbackHours,
+      closures: [] as ClosureInput[],
+      today: getDaySchedule(fallbackHours, [], today),
+    }));
   const bookHref = tableToken
     ? `/r/${encodeURIComponent(slug)}/book?table=${encodeURIComponent(tableToken)}`
     : `/r/${encodeURIComponent(slug)}/book`;
@@ -94,12 +109,20 @@ export default async function BookTablePage({
           orderHref={orderHref}
           bookHref={bookHref}
         />
+        <GuestInfo
+          address={restaurant.address}
+          phone={restaurant.phone}
+          locale={locale}
+          schedule={schedule.today}
+        />
         <GuestBooking
           slug={slug}
           restaurantName={restaurant.name}
-          today={todayInTimeZone(restaurant.timezone)}
+          today={today}
           locale={locale}
           orderHref={orderHref}
+          weeklyHours={schedule.weeklyHours}
+          closures={schedule.closures}
         />
       </main>
 

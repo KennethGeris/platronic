@@ -3,6 +3,15 @@ import { requireSession } from "@/lib/auth/dal";
 import { canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { SettingsForm } from "@/components/settings/settings-form";
+import { OpeningHoursForm } from "@/components/settings/opening-hours-form";
+import {
+  getRestaurantClosures,
+  getRestaurantOpeningHours,
+} from "@/lib/settings/opening-hours-repository";
+import type {
+  RestaurantClosureRow,
+  RestaurantOpeningHourRow,
+} from "@/types/database";
 import { PaymentPosStatusPanel } from "@/components/settings/payment-pos-status";
 import { PaymentSettingsForm } from "@/components/settings/payment-settings-form";
 import { notFound } from "next/navigation";
@@ -25,6 +34,20 @@ export default async function SettingsPage() {
   }
 
   const t = await getTranslations("settingsAdmin");
+
+  // Fall back to defaults if migration 0013 has not been applied yet; saving
+  // still requires the tables, but the rest of settings stays usable.
+  let weeklyHours: RestaurantOpeningHourRow[] = [];
+  let closures: RestaurantClosureRow[] = [];
+  try {
+    [weeklyHours, closures] = await Promise.all([
+      getRestaurantOpeningHours(session.restaurant.id),
+      getRestaurantClosures(session.restaurant.id),
+    ]);
+  } catch {
+    // The form renders the default 10:00–22:00 week until the SQL is applied.
+  }
+
   const paymentProviders = listPaymentProviders();
   const posMode = getPosAdapterMode();
   const posExportConfigured = isPosExportUrlConfigured();
@@ -39,6 +62,7 @@ export default async function SettingsPage() {
         <Alert>{t("unpublishedNotice")}</Alert>
       ) : null}
       <SettingsForm restaurant={session.restaurant} />
+      <OpeningHoursForm hours={weeklyHours} closures={closures} />
       <PaymentSettingsForm
         methods={session.restaurant.payment_methods_enabled ?? [
           "cash",

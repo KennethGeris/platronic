@@ -83,6 +83,20 @@ describe("public booking schemas", () => {
       time: "18:30",
       available: false,
     });
+    expect(availability.isClosed).toBe(false);
+    expect(availability.hours).toEqual([]);
+
+    const closed = bookingAvailabilitySchema.parse({
+      ok: true,
+      date: "2026-11-28",
+      timezone: "America/Toronto",
+      isClosed: true,
+      closedReason: "Holiday",
+      hours: [{ open: "10:00", close: "22:00" }],
+      slots: [],
+    });
+    expect(closed.closedReason).toBe("Holiday");
+    expect(closed.hours[0].open).toBe("10:00");
 
     expect(
       createBookingResultSchema.parse({

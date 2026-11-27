@@ -30,7 +30,13 @@ function bookingStatus(error: BookingErrorCode): number {
   if (error === "forbidden") return 403;
   if (error === "rateLimited") return 429;
   if (error === "restaurantUnavailable") return 404;
-  if (error === "slotUnavailable" || error === "invalidSlot") return 409;
+  if (
+    error === "slotUnavailable" ||
+    error === "invalidSlot" ||
+    error === "closedDate"
+  ) {
+    return 409;
+  }
   return 400;
 }
 
