@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   atLeastRole,
   canEditMenu,
+  canManageInventory,
   canManageStaff,
   canRecordPayments,
   canTakeOrders,
   canViewReports,
   isMemberRole,
+  landingPathForRole,
 } from "@/lib/auth/roles";
 
 describe("role hierarchy", () => {
@@ -44,5 +46,22 @@ describe("permissions", () => {
   it("servers can take orders but not view reports", () => {
     expect(canTakeOrders("server")).toBe(true);
     expect(canViewReports("server")).toBe(false);
+  });
+
+  it("restricts financial reports and inventory to management", () => {
+    expect(canViewReports("owner")).toBe(true);
+    expect(canViewReports("manager")).toBe(true);
+    expect(canViewReports("cashier")).toBe(false);
+    expect(canViewReports("kitchen")).toBe(false);
+    expect(canManageInventory("owner")).toBe(true);
+    expect(canManageInventory("kitchen")).toBe(false);
+    expect(canManageInventory("cashier")).toBe(false);
+  });
+
+  it("sends kitchen staff straight to their station", () => {
+    expect(landingPathForRole("kitchen")).toBe("/kitchen");
+    for (const role of ["owner", "manager", "server", "cashier"] as const) {
+      expect(landingPathForRole(role)).toBe("/dashboard");
+    }
   });
 });

@@ -79,6 +79,9 @@ export function PublicMenu({
   const isFr = locale.startsWith("fr");
 
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [modifiers, setModifiers] = useState<PublicMenuModifier[]>([]);
   const [selectedModifiers, setSelectedModifiers] = useState<
@@ -188,6 +191,17 @@ export function PublicMenu({
       return;
     }
 
+    const guest = {
+      name: customerName.trim(),
+      email: customerEmail.trim(),
+      phone: customerPhone.trim(),
+    };
+    if (!guest.name || !guest.email || !guest.phone) {
+      setErrorCode("invalidInput");
+      setStatus("error");
+      return;
+    }
+
     const orderId = orderIdRef.current ?? crypto.randomUUID();
     orderIdRef.current = orderId;
     setStatus("submitting");
@@ -206,6 +220,9 @@ export function PublicMenu({
             quantity: line.quantity,
             modifierIds: line.modifierIds,
           })),
+          customerName: guest.name,
+          customerEmail: guest.email,
+          customerPhone: guest.phone,
           notes,
         }),
       });
@@ -223,6 +240,9 @@ export function PublicMenu({
       setOrderNumber(payload.orderNumber ?? null);
       setQuantities({});
       setSelectedModifiers({});
+      setCustomerName("");
+      setCustomerEmail("");
+      setCustomerPhone("");
       setNotes("");
       orderIdRef.current = null;
       setStatus("success");
@@ -311,7 +331,13 @@ export function PublicMenu({
       )}
 
       {items.length > 0 ? (
-        <div className="sticky bottom-0 -mx-4 mt-10 border-t border-border bg-card/95 px-4 py-4 backdrop-blur">
+        <form
+          className="sticky bottom-0 -mx-4 mt-10 border-t border-border bg-card/95 px-4 py-4 backdrop-blur"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitOrder();
+          }}
+        >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-semibold">
@@ -323,6 +349,57 @@ export function PublicMenu({
                 {formatCurrency(totalCents, moneyLocale)}
               </p>
             </div>
+
+            <fieldset className="space-y-3 rounded-lg border border-border p-3">
+              <legend className="px-1 text-sm font-semibold">
+                {t("contactTitle")}
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="qr-customer-name">{t("guestNameLabel")}</Label>
+                  <Input
+                    id="qr-customer-name"
+                    name="customerName"
+                    autoComplete="name"
+                    value={customerName}
+                    onChange={(event) => setCustomerName(event.target.value)}
+                    maxLength={120}
+                    placeholder={t("guestNamePlaceholder")}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="qr-customer-phone">{t("guestPhoneLabel")}</Label>
+                  <Input
+                    id="qr-customer-phone"
+                    name="customerPhone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={customerPhone}
+                    onChange={(event) => setCustomerPhone(event.target.value)}
+                    maxLength={40}
+                    placeholder={t("guestPhonePlaceholder")}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="qr-customer-email">{t("guestEmailLabel")}</Label>
+                <Input
+                  id="qr-customer-email"
+                  name="customerEmail"
+                  type="email"
+                  autoComplete="email"
+                  value={customerEmail}
+                  onChange={(event) => setCustomerEmail(event.target.value)}
+                  maxLength={254}
+                  placeholder={t("guestEmailPlaceholder")}
+                  required
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">{t("contactHint")}</p>
+            </fieldset>
+
             <div className="space-y-1.5">
               <Label htmlFor="qr-notes">{t("notesLabel")}</Label>
               <Input
@@ -334,11 +411,10 @@ export function PublicMenu({
               />
             </div>
             <Button
-              type="button"
+              type="submit"
               className="w-full"
               size="lg"
               disabled={selectedCount === 0 || status === "submitting"}
-              onClick={submitOrder}
             >
               {status === "submitting" ? common("saving") : t("submit")}
             </Button>
@@ -346,7 +422,7 @@ export function PublicMenu({
               {t("payAtCounter")}
             </p>
           </div>
-        </div>
+        </form>
       ) : null}
 
       <p className="mt-8 text-center text-xs text-muted-foreground">

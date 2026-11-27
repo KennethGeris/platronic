@@ -4,14 +4,14 @@ import { canEditMenu } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { listMenu, listMenuModifiers } from "@/lib/menu/repository";
 import { MenuManager } from "@/components/menu/menu-manager";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 
 export default async function MenuPage() {
   const session = await requireSession();
 
   if (!canAccessModule(session.role, "menu")) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("menuAdmin");

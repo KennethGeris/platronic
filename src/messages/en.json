@@ -187,6 +187,7 @@
     "noTable": "No table",
     "items": "Items",
     "noMenuItems": "Add available menu items before creating an order.",
+    "quantityAria": "Quantity for {item}",
     "notes": "Notes",
     "empty": "No orders yet. Create one to get started.",
     "orderNumber": "Order #{number}",
@@ -194,6 +195,15 @@
     "cashAmount": "Cash amount (CAD)",
     "recordPayment": "Record payment",
     "paymentSaved": "Payment recorded",
+    "guestContact": "Guest contact",
+    "guestName": "Name",
+    "guestPhone": "Phone",
+    "guestEmail": "Email",
+    "paymentMethod": "Payment method",
+    "methods": {
+      "cash": "Cash",
+      "interac": "Interac"
+    },
     "moveTo": "Move to {status}",
     "loadError": "Could not load orders. Check your connection and try again.",
     "type": {
@@ -322,12 +332,20 @@
     "cartCount": "{count, plural, one {# item selected} other {# items selected}}",
     "notesLabel": "Notes for the kitchen",
     "notesPlaceholder": "Allergies or special requests",
+    "contactTitle": "Your contact details",
+    "guestNameLabel": "Name",
+    "guestNamePlaceholder": "Your name",
+    "guestEmailLabel": "Email",
+    "guestEmailPlaceholder": "you@example.com",
+    "guestPhoneLabel": "Phone",
+    "guestPhonePlaceholder": "416-555-1234",
+    "contactHint": "We use these details only to contact you about this order. Payment is at the counter.",
     "submit": "Send order",
     "orderPlaced": "Order #{number} sent. Please pay at the counter.",
     "orderPlacedWithoutNumber": "Order sent. Please pay at the counter.",
     "errors": {
       "forbidden": "This order could not be sent from this page. Please reload the menu.",
-      "invalidInput": "Check your selections and try again.",
+      "invalidInput": "Check your selections and contact details, then try again.",
       "invalidTable": "This QR link is no longer valid. Ask a staff member for help.",
       "invalidItem": "An item is no longer available. Please review your order.",
       "rateLimited": "Too many orders were sent recently. Please wait a moment.",
@@ -492,6 +510,7 @@
       "forbidden": "You don't have permission to manage reservations.",
       "invalidTable": "Choose a table from this restaurant.",
       "tableTooSmall": "The selected table does not have enough seats for this party.",
+      "tableUnavailable": "The selected table is already booked for this time.",
       "invalidReservation": "This reservation is no longer available.",
       "invalidStatus": "Choose a valid reservation status.",
       "unsafeDelete": "Cancel or mark this reservation as a no show before deleting it.",
@@ -547,7 +566,23 @@
     "exportDestination": "Pilot export destination",
     "exportDestinationConfigured": "Configured",
     "exportDestinationMissing": "Not set",
-    "counterOnlyHint": "Guests still pay at the counter. Online card checkout is not enabled in the guest cart."
+    "restaurantMode": "Restaurant mode",
+    "counterOnlyHint": "Guests still pay at the counter. Online card checkout is not enabled in the guest cart.",
+    "manageTitle": "Payment and POS controls",
+    "manageSubtitle": "Choose which counter methods this restaurant offers and whether the POS pilot exports paid orders.",
+    "acceptedMethods": "Accepted payment methods",
+    "methodHint": "Cash and Interac are recorded by staff at the counter. Card uses Stripe and requires a configured server key; it is not in the guest cart in this MVP.",
+    "cardRequiresStripe": "Stripe is not configured on the server, so card cannot be enabled.",
+    "posControlTitle": "POS pilot mode",
+    "posControlHint": "Export is only effective when the deployment sets POS_ADAPTER=export and POS_EXPORT_URL. Demo mode shares no paid data.",
+    "exportUnavailable": "Export is not available in this deployment.",
+    "ownerOnly": "Only owners can change payment integrations.",
+    "saved": "Payment settings saved.",
+    "errors": {
+      "invalidInput": "Check the selected methods and try again.",
+      "forbidden": "You do not have permission to change payment integrations.",
+      "generic": "Could not save payment settings. Please try again."
+    }
   },
   "staffAdmin": {
     "title": "Staff & access",
@@ -623,6 +658,7 @@
       "expired": "This invitation has expired. Ask the owner for a new one.",
       "revoked": "This invitation was revoked by the owner.",
       "signInRequired": "Sign in with the invited email first.",
+      "emailNotConfirmed": "Confirm your email address before accepting this invitation.",
       "emailMismatch": "This invitation is for a different email. Sign in with the invited email first."
     }
   },

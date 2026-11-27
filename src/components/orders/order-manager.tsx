@@ -2,20 +2,16 @@
 
 import { startTransition, useEffect, useActionState, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { canTakeOrders } from "@/lib/auth/roles";
+import { canRecordPayments, canTakeOrders } from "@/lib/auth/roles";
 import {
   createOrderAction,
   fetchActiveModifiersAction,
-  getActiveRestaurantIdAction,
   recordCashPaymentAction,
   updateOrderStatusAction,
   type OrderFormState,
 } from "@/lib/orders/actions";
 import { newClientId } from "@/lib/offline/ids";
-import {
-  readLatestMenuRestaurantId,
-  useMenuSnapshot,
-} from "@/lib/offline/menu-cache";
+import { useMenuSnapshot } from "@/lib/offline/menu-cache";
 import { enqueueCreateOrder } from "@/lib/offline/outbox";
 import type { CreateOrderPayload } from "@/lib/offline/queue-logic";
 import { nextOrderStatuses } from "@/lib/orders/permissions";
@@ -28,6 +24,7 @@ import { encodeOrderItemRef } from "@/lib/orders/schemas";
 import { centsToInput, formatCurrency } from "@/lib/money";
 import type {
   DiningTableRow,
+  EnabledPaymentMethod,
   MemberRole,
   OrderStatus,
 } from "@/types/database";
@@ -48,6 +45,10 @@ type Props = {
   items: OrderableItem[];
   tables: DiningTableRow[];
   role: MemberRole;
+  /** From the server session, never inferred from cached rows. */
+  restaurantId: string;
+  /** Owner-managed counter methods; card checkout is not in the guest cart. */
+  paymentMethods: readonly EnabledPaymentMethod[];
 };
 
 const initialState: OrderFormState = {};
@@ -88,68 +89,6 @@ const statusVariant: Record<
   paid: "success",
   cancelled: "danger",
 };
-
-/** The orders page cannot be edited for this phase, so derive the tenant. */
-function deriveRestaurantId(
-  tables: DiningTableRow[],
-  orders: OrderWithItems[],
-  items: OrderableItem[],
-): string | null {
-  const itemWithTenant = items[0] as
-    | (OrderableItem & { restaurant_id?: unknown })
-    | undefined;
-  return (
-    tables[0]?.restaurant_id ??
-    orders[0]?.restaurant_id ??
-    (typeof itemWithTenant?.restaurant_id === "string"
-      ? itemWithTenant.restaurant_id
-      : null)
-  );
-}
-
-function useRestaurantId(
-  tables: DiningTableRow[],
-  orders: OrderWithItems[],
-  items: OrderableItem[],
-): string | null {
-  const [restaurantId, setRestaurantId] = useState<string | null>(() =>
-    deriveRestaurantId(tables, orders, items),
-  );
-
-  useEffect(() => {
-    if (restaurantId || typeof window === "undefined") {
-      return;
-    }
-
-    let cancelled = false;
-    void (async () => {
-      const cached = await readLatestMenuRestaurantId().catch(() => null);
-      if (cancelled || cached) {
-        if (cached && !cancelled) {
-          setRestaurantId(cached);
-        }
-        return;
-      }
-      if (!navigator.onLine) {
-        return;
-      }
-      try {
-        const id = await getActiveRestaurantIdAction();
-        if (!cancelled) {
-          setRestaurantId(id);
-        }
-      } catch {
-        // Offline fallback: the sign-out purge still protects shared devices.
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [restaurantId, tables, orders, items]);
-
-  return restaurantId;
-}
 
 function CreateOrderForm({
   items,
@@ -339,7 +278,9 @@ function CreateOrderForm({
                       max={99}
                       defaultValue={0}
                       className="h-9 w-16 px-2 text-center"
-                      aria-label={item.name_en}
+                      aria-label={t("quantityAria", {
+                        item: isFrench ? item.name_fr : item.name_en,
+                      })}
                     />
                   </div>
                   {itemModifiers.length > 0 ? (
@@ -408,23 +349,49 @@ function CreateOrderForm({
 function PaymentForm({
   orderId,
   amountCents,
+  methods,
 }: {
   orderId: string;
   amountCents: number;
+  methods: readonly ("cash" | "interac")[];
 }) {
   const t = useTranslations("orderAdmin");
   const errors = useTranslations("orderAdmin.errors");
+  const methodLabels = useTranslations("orderAdmin.methods");
   const common = useTranslations("common");
   const [state, formAction, pending] = useActionState(
     recordCashPaymentAction,
     initialState,
   );
+  // Stable per form instance: a double submit replays the same payment instead
+  // of recording the same cash twice.
+  const [paymentId] = useState(() => crypto.randomUUID());
 
   return (
     <form action={formAction} className="flex flex-wrap items-end gap-2">
       {state.error ? <Alert variant="danger">{errors(state.error)}</Alert> : null}
       {state.success ? <Alert variant="success">{t("paymentSaved")}</Alert> : null}
       <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="paymentId" value={paymentId} />
+      {methods.length > 1 ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={`pay-method-${orderId}`}>{t("paymentMethod")}</Label>
+          <select
+            id={`pay-method-${orderId}`}
+            name="method"
+            defaultValue={methods[0]}
+            className="flex h-11 rounded-md border border-input bg-card px-3 text-sm"
+          >
+            {methods.map((method) => (
+              <option key={method} value={method}>
+                {methodLabels(method)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <input type="hidden" name="method" value={methods[0] ?? "cash"} />
+      )}
       <div className="space-y-1.5">
         <Label htmlFor={`pay-${orderId}`}>{t("cashAmount")}</Label>
         <Input
@@ -442,7 +409,14 @@ function PaymentForm({
   );
 }
 
-export function OrderManager({ orders, items, tables, role }: Props) {
+export function OrderManager({
+  orders,
+  items,
+  tables,
+  role,
+  restaurantId,
+  paymentMethods,
+}: Props) {
   const t = useTranslations("orderAdmin");
   const statuses = useTranslations("orderAdmin.status");
   const types = useTranslations("orderAdmin.type");
@@ -450,7 +424,10 @@ export function OrderManager({ orders, items, tables, role }: Props) {
   const moneyLocale = locale.startsWith("fr") ? "fr-CA" : "en-CA";
   const isFrench = locale.startsWith("fr");
   const tableLabels = new Map(tables.map((table) => [table.id, table.label]));
-  const restaurantId = useRestaurantId(tables, orders, items);
+  const counterMethods = paymentMethods.filter(
+    (method): method is "cash" | "interac" =>
+      method === "cash" || method === "interac",
+  );
   const menuSnapshot = useMenuSnapshot(restaurantId);
   const snapshotItems: OrderableItem[] = (menuSnapshot.data?.items ?? [])
     .filter((item) => item.is_active && item.is_available)
@@ -545,6 +522,28 @@ export function OrderManager({ orders, items, tables, role }: Props) {
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {order.customer_name ||
+                  order.customer_email ||
+                  order.customer_phone ? (
+                    <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
+                      <p className="font-semibold">{t("guestContact")}</p>
+                      {order.customer_name ? (
+                        <p>
+                          {t("guestName")}: {order.customer_name}
+                        </p>
+                      ) : null}
+                      {order.customer_phone ? (
+                        <p>
+                          {t("guestPhone")}: {order.customer_phone}
+                        </p>
+                      ) : null}
+                      {order.customer_email ? (
+                        <p className="break-all">
+                          {t("guestEmail")}: {order.customer_email}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {order.items.length > 0 ? (
                     <ul className="divide-y divide-border rounded-md border border-border">
                       {order.items.map((item) => (
@@ -582,9 +581,14 @@ export function OrderManager({ orders, items, tables, role }: Props) {
                       </form>
                     ))}
                   </div>
-                  {(order.status === "served" || order.status === "ready") &&
-                  canTakeOrders(role) ? (
-                    <PaymentForm orderId={order.id} amountCents={order.total_cents} />
+                  {order.status === "served" &&
+                  canRecordPayments(role) &&
+                  counterMethods.length > 0 ? (
+                    <PaymentForm
+                      orderId={order.id}
+                      amountCents={order.total_cents}
+                      methods={counterMethods}
+                    />
                   ) : null}
                   {order.status === "paid" ? (
                     <p className="text-sm font-semibold text-green-800">

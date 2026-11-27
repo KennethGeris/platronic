@@ -17,13 +17,9 @@ describe("module registry", () => {
     expect(serverModules).not.toContain("reports");
     expect(serverModules).not.toContain("settings");
 
+    // Kitchen staff get a single-station view, not a back-office dashboard.
     const kitchenModules = modulesForRole("kitchen").map((module) => module.id);
-    expect(kitchenModules).toEqual([
-      "dashboard",
-      "orders",
-      "kitchen",
-      "inventory",
-    ]);
+    expect(kitchenModules).toEqual(["kitchen"]);
   });
 
   it("gives owners access to every module", () => {
@@ -36,7 +32,8 @@ describe("module registry", () => {
     const enabled = ["orders"] as const;
     expect(canAccessModule("owner", "orders", enabled)).toBe(true);
     expect(canAccessModule("owner", "reports", enabled)).toBe(false);
-    expect(canAccessModule("kitchen", "dashboard", enabled)).toBe(true);
+    expect(canAccessModule("kitchen", "dashboard", enabled)).toBe(false);
+    expect(canAccessModule("owner", "dashboard", enabled)).toBe(true);
     expect(modulesForRole("owner", enabled).map((module) => module.id)).toEqual([
       "dashboard",
       "orders",

@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { ReportsDashboard } from "@/components/reports/reports-dashboard";
 import { Alert } from "@/components/ui/alert";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/dal";
 import { canAccessModule } from "@/lib/modules/access";
 import { aggregateReport } from "@/lib/reports/aggregate";
@@ -16,7 +16,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   const session = await requireSession();
 
   if (!canAccessModule(session.role, "reports")) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("reportsUi");
@@ -24,7 +24,11 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const requested = Array.isArray(params.range) ? params.range[0] : params.range;
   const range = parseReportRange(requested);
-  const window = reportWindow(range, new Date());
+  const window = reportWindow(
+    range,
+    new Date(),
+    session.restaurant.timezone || "UTC",
+  );
 
   let summary;
   try {

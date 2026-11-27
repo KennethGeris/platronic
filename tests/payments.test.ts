@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cashPaymentProvider } from "@/lib/payments/cash";
 import { interacPaymentProvider } from "@/lib/payments/interac";
 import {
@@ -8,7 +8,13 @@ import {
   listPaymentProviders,
   validateCadCents,
 } from "@/lib/payments/provider";
-import { mapStripeError, stripePaymentProvider } from "@/lib/payments/stripe";
+import {
+  mapStripeError,
+  stripePaymentProvider,
+  stripeStateFrom,
+} from "@/lib/payments/stripe";
+import { paymentSettingsSchema } from "@/lib/payments/schemas";
+import { demoPosAdapter } from "@/lib/pos/demo";
 import {
   getPosAdapter,
   getPosAdapterMode,
@@ -155,13 +161,65 @@ describe("idempotency keys", () => {
     expect(key.length).toBeLessThanOrEqual(64);
   });
 
-  it("changes the POS export key when paid order content changes", () => {
+  it("changes the POS export key when any exported field changes", () => {
     const order = sampleOrder();
     const first = createPosExportIdempotencyKey([order]);
     expect(first).toBe(createPosExportIdempotencyKey([order]));
     expect(first).not.toBe(
       createPosExportIdempotencyKey([{ ...order, totalCents: 999 }]),
     );
+    expect(first).not.toBe(
+      createPosExportIdempotencyKey([
+        {
+          ...order,
+          items: [{ ...order.items[0], name: "Poutine, small" }],
+        },
+      ]),
+    );
+  });
+});
+
+describe("Stripe adapter state and key safety", () => {
+  it("maps captured, pending, failed, and refunded states", () => {
+    expect(stripeStateFrom({ status: "succeeded" }, "requires_capture")).toBe(
+      "captured",
+    );
+    expect(stripeStateFrom({ status: "processing" }, "requires_capture")).toBe(
+      "requires_capture",
+    );
+    expect(stripeStateFrom({ status: "canceled" }, "captured")).toBe("failed");
+    expect(
+      stripeStateFrom({ status: "succeeded", refunded: true }, "captured"),
+    ).toBe("refunded");
+  });
+
+  it("hashes caller idempotency keys before sending them to Stripe", async () => {
+    process.env.STRIPE_SECRET_KEY = "unit-test-key";
+    const originalFetch = globalThis.fetch;
+    const headers: Record<string, string>[] = [];
+    globalThis.fetch = vi.fn(async (_input, init) => {
+      headers.push({ ...(init?.headers as Record<string, string>) });
+      return new Response(
+        JSON.stringify({ id: "pi_test", status: "requires_capture", amount: 1250 }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await stripePaymentProvider.authorize({
+        restaurantId: "restaurant",
+        orderId: "order",
+        amountCents: 1250,
+        currency: "CAD",
+        idempotencyKey: "secret-caller-note",
+      });
+      expect(result.ok).toBe(true);
+      const key = headers[0]?.["Idempotency-Key"] ?? "";
+      expect(key).toMatch(/^stripe-authorize_[a-f0-9]{32}$/);
+      expect(key).not.toContain("secret-caller-note");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 
@@ -220,5 +278,59 @@ describe("POS CSV escaping and export", () => {
       adapter: "export",
       count: 1,
     });
+  });
+
+  it("never exports tenant orders through the demo adapter", async () => {
+    const result = await demoPosAdapter.exportOrders([sampleOrder()], {
+      format: "json",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.count).toBe(0);
+    expect(result.body).not.toContain("Poutine");
+    expect(JSON.parse(result.body)).toMatchObject({ adapter: "demo", count: 0 });
+  });
+});
+
+describe("per-restaurant payment settings", () => {
+  it("accepts a subset of counter methods and a POS mode", () => {
+    const parsed = paymentSettingsSchema.safeParse({
+      paymentMethods: ["cash", "interac"],
+      posMode: "demo",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.paymentMethods).toEqual(["cash", "interac"]);
+    }
+  });
+
+  it("rejects empty, duplicated, unknown, or misconfigured inputs", () => {
+    expect(
+      paymentSettingsSchema.safeParse({ paymentMethods: [], posMode: "demo" }).success,
+    ).toBe(false);
+    expect(
+      paymentSettingsSchema.safeParse({
+        paymentMethods: ["cash", "cash"],
+        posMode: "demo",
+      }).success,
+    ).toBe(false);
+    expect(
+      paymentSettingsSchema.safeParse({
+        paymentMethods: ["paypal"],
+        posMode: "demo",
+      }).success,
+    ).toBe(false);
+    expect(
+      paymentSettingsSchema.safeParse({
+        paymentMethods: ["cash"],
+        posMode: "live",
+      }).success,
+    ).toBe(false);
+    expect(
+      paymentSettingsSchema.safeParse({
+        paymentMethods: ["card"],
+        posMode: "demo",
+      }).success,
+    ).toBe(false);
   });
 });

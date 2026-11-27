@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth/dal";
 import { listKitchenOrders } from "@/lib/kitchen/repository";
 import { canAccessModule } from "@/lib/modules/access";
 import { KitchenBoard } from "@/components/kitchen/kitchen-board";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 
 // Authenticated, tenant-scoped tickets must never be prerendered or cached.
@@ -14,7 +14,7 @@ export default async function KitchenPage() {
   const session = await requireSession();
 
   if (!canAccessModule(session.role, "kitchen")) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("kitchenDisplay");

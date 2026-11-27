@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { StaffManager } from "@/components/staff/staff-manager";
 import { Alert } from "@/components/ui/alert";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/dal";
 import { canManageStaff } from "@/lib/auth/roles";
 import {
@@ -35,7 +35,7 @@ async function resolveAppUrl(): Promise<string> {
 export default async function StaffPage() {
   const session = await requireSession();
   if (!canManageStaff(session.role)) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("staffAdmin");

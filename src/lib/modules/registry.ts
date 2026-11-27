@@ -1,4 +1,3 @@
-import { ALL_ROLES } from "@/lib/auth/roles";
 import type { MemberRole } from "@/types/database";
 
 export const MODULE_IDS = [
@@ -31,7 +30,6 @@ export type ModuleDefinition = {
   phase: string;
 };
 
-const everyone: readonly MemberRole[] = ALL_ROLES;
 const frontOfHouse: readonly MemberRole[] = ["owner", "manager", "server", "cashier"];
 const management: readonly MemberRole[] = ["owner", "manager"];
 
@@ -41,7 +39,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     href: "/dashboard",
     labelKey: "dashboard",
     group: "groupOperations",
-    allowedRoles: everyone,
+    allowedRoles: frontOfHouse,
     core: true,
     defaultEnabled: true,
     phase: "1",
@@ -51,7 +49,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     href: "/orders",
     labelKey: "orders",
     group: "groupOperations",
-    allowedRoles: everyone,
+    allowedRoles: frontOfHouse,
     core: false,
     defaultEnabled: true,
     phase: "3",
@@ -101,7 +99,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     href: "/inventory",
     labelKey: "inventory",
     group: "groupCatalog",
-    allowedRoles: ["owner", "manager", "kitchen"],
+    allowedRoles: management,
     core: false,
     defaultEnabled: true,
     phase: "2",
@@ -131,7 +129,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     href: "/reports",
     labelKey: "reports",
     group: "groupBusiness",
-    allowedRoles: ["owner", "manager", "cashier"],
+    allowedRoles: management,
     core: false,
     defaultEnabled: true,
     phase: "4",

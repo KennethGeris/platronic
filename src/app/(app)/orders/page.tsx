@@ -5,14 +5,14 @@ import { listOrderCatalog, listOrders } from "@/lib/orders/repository";
 import type { OrderableItem, OrderWithItems } from "@/lib/orders/types";
 import type { DiningTableRow } from "@/types/database";
 import { OrderManager } from "@/components/orders/order-manager";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 
 export default async function OrdersPage() {
   const session = await requireSession();
 
   if (!canAccessModule(session.role, "orders")) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("orderAdmin");
@@ -36,6 +36,11 @@ export default async function OrdersPage() {
       items={items}
       tables={tables}
       role={session.role}
+      restaurantId={session.restaurant.id}
+      paymentMethods={session.restaurant.payment_methods_enabled ?? [
+        "cash",
+        "interac",
+      ]}
     />
   );
 }

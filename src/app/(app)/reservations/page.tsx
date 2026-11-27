@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { ReservationManager } from "@/components/reservations/reservation-manager";
 import { Alert } from "@/components/ui/alert";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/dal";
 import { canManageReservations } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
@@ -18,7 +18,7 @@ export default async function ReservationsPage() {
   const session = await requireSession();
 
   if (!canAccessModule(session.role, "reservations")) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("reservationsAdmin");

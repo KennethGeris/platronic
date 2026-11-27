@@ -4,7 +4,6 @@ import {
   useActionState,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -32,9 +31,6 @@ import type { MemberRole } from "@/types/database";
 type ConnectionState = "connecting" | "live" | "offline";
 
 const initialActionState: KitchenActionState = {};
-const EMPTY_ORDER_ID = "00000000-0000-4000-8000-000000000000";
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // One shared ticker for every ticket. The server snapshot is fixed at zero so
 // hydration matches; the browser clock starts when the store is subscribed.
@@ -156,18 +152,6 @@ export function KitchenBoard({
     }
   }, []);
 
-  // order_items has no restaurant_id column. Only tenant-owned order IDs from
-  // the server snapshot are eligible, and RLS still filters every row.
-  const orderItemsFilter = useMemo(() => {
-    const ids = orders
-      .map((order) => order.id)
-      .filter((id) => UUID_PATTERN.test(id))
-      .sort();
-    return ids.length > 0
-      ? `order_id=in.(${ids.join(",")})`
-      : `order_id=eq.${EMPTY_ORDER_ID}`;
-  }, [orders]);
-
   useEffect(() => {
     let disposed = false;
     let client: ReturnType<typeof createClient> | undefined;
@@ -195,7 +179,9 @@ export function KitchenBoard({
             event: "*",
             schema: "public",
             table: "order_items",
-            filter: orderItemsFilter,
+            // Stable tenant filter: the channel never churns when the order set
+            // changes, so item inserts are not missed during a resubscribe.
+            filter: `restaurant_id=eq.${tenantId}`,
           },
           () => {
             void refresh();
@@ -233,7 +219,7 @@ export function KitchenBoard({
         void client.removeChannel(channel);
       }
     };
-  }, [tenantId, orderItemsFilter, refresh]);
+  }, [tenantId, refresh]);
 
   const transitionLabels: Record<KitchenTargetStatus, string> = {
     preparing: t("startPreparing"),
@@ -323,6 +309,13 @@ export function KitchenBoard({
                         ? t("tableLabel", { table: order.tableLabel })
                         : t("noTable")}
                     </p>
+                    {order.customer_name || order.customer_phone ? (
+                      <p className="mt-1 text-lg font-bold text-slate-800">
+                        {[order.customer_name, order.customer_phone]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-xs font-bold uppercase tracking-wide text-slate-700">

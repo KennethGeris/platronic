@@ -187,6 +187,7 @@
     "noTable": "Aucune table",
     "items": "Articles",
     "noMenuItems": "Ajoutez des articles disponibles au menu avant de créer une commande.",
+    "quantityAria": "Quantité pour {item}",
     "notes": "Notes",
     "empty": "Aucune commande. Créez-en une pour commencer.",
     "orderNumber": "Commande n° {number}",
@@ -194,6 +195,15 @@
     "cashAmount": "Montant en espèces (CAD)",
     "recordPayment": "Enregistrer le paiement",
     "paymentSaved": "Paiement enregistré",
+    "guestContact": "Coordonnées du client",
+    "guestName": "Nom",
+    "guestPhone": "Téléphone",
+    "guestEmail": "Courriel",
+    "paymentMethod": "Moyen de paiement",
+    "methods": {
+      "cash": "Espèces",
+      "interac": "Interac"
+    },
     "moveTo": "Passer à {status}",
     "loadError": "Impossible de charger les commandes. Vérifiez votre connexion et réessayez.",
     "type": {
@@ -322,12 +332,20 @@
     "cartCount": "{count, plural, one {# article sélectionné} other {# articles sélectionnés}}",
     "notesLabel": "Notes pour la cuisine",
     "notesPlaceholder": "Allergies ou demandes spéciales",
+    "contactTitle": "Vos coordonnées",
+    "guestNameLabel": "Nom",
+    "guestNamePlaceholder": "Votre nom",
+    "guestEmailLabel": "Courriel",
+    "guestEmailPlaceholder": "vous@exemple.com",
+    "guestPhoneLabel": "Téléphone",
+    "guestPhonePlaceholder": "416-555-1234",
+    "contactHint": "Ces renseignements servent uniquement à vous joindre au sujet de cette commande. Le paiement se fait au comptoir.",
     "submit": "Envoyer la commande",
     "orderPlaced": "Commande n° {number} envoyée. Veuillez payer au comptoir.",
     "orderPlacedWithoutNumber": "Commande envoyée. Veuillez payer au comptoir.",
     "errors": {
       "forbidden": "Cette commande n'a pas pu être envoyée depuis cette page. Veuillez recharger le menu.",
-      "invalidInput": "Vérifiez vos sélections et réessayez.",
+      "invalidInput": "Vérifiez vos sélections et vos coordonnées, puis réessayez.",
       "invalidTable": "Ce lien QR n'est plus valide. Demandez de l'aide à un membre du personnel.",
       "invalidItem": "Un article n'est plus disponible. Veuillez vérifier votre commande.",
       "rateLimited": "Trop de commandes ont été envoyées récemment. Veuillez patienter.",
@@ -492,6 +510,7 @@
       "forbidden": "Vous n'avez pas la permission de gérer les réservations.",
       "invalidTable": "Choisissez une table de ce restaurant.",
       "tableTooSmall": "La table choisie n'a pas assez de places pour ce groupe.",
+      "tableUnavailable": "La table choisie est déjà réservée à cette heure.",
       "invalidReservation": "Cette réservation n'est plus disponible.",
       "invalidStatus": "Choisissez un statut de réservation valide.",
       "unsafeDelete": "Annulez cette réservation ou marquez-la comme absente avant de la supprimer.",
@@ -547,7 +566,23 @@
     "exportDestination": "Destination d'export pilote",
     "exportDestinationConfigured": "Configurée",
     "exportDestinationMissing": "Non définie",
-    "counterOnlyHint": "Les clients paient toujours au comptoir. Le paiement par carte en ligne n'est pas activé dans le panier invité."
+    "restaurantMode": "Mode du restaurant",
+    "counterOnlyHint": "Les clients paient toujours au comptoir. Le paiement par carte en ligne n'est pas activé dans le panier invité.",
+    "manageTitle": "Contrôles de paiement et du TPV",
+    "manageSubtitle": "Choisissez les moyens de paiement offerts par ce restaurant et si le pilote TPV exporte les commandes payées.",
+    "acceptedMethods": "Moyens de paiement acceptés",
+    "methodHint": "Les espèces et Interac sont enregistrés par le personnel au comptoir. La carte utilise Stripe et exige une clé serveur configurée; elle n'est pas dans le panier invité pour ce MVP.",
+    "cardRequiresStripe": "Stripe n'est pas configuré sur le serveur; la carte ne peut pas être activée.",
+    "posControlTitle": "Mode du pilote TPV",
+    "posControlHint": "L'export n'est efficace que si le déploiement définit POS_ADAPTER=export et POS_EXPORT_URL. Le mode démo ne partage aucune donnée payée.",
+    "exportUnavailable": "L'export n'est pas disponible dans ce déploiement.",
+    "ownerOnly": "Seuls les propriétaires peuvent modifier les intégrations de paiement.",
+    "saved": "Paramètres de paiement enregistrés.",
+    "errors": {
+      "invalidInput": "Vérifiez les moyens sélectionnés et réessayez.",
+      "forbidden": "Vous n'avez pas la permission de modifier les intégrations de paiement.",
+      "generic": "Impossible d'enregistrer les paramètres de paiement. Veuillez réessayer."
+    }
   },
   "staffAdmin": {
     "title": "Personnel et accès",
@@ -623,6 +658,7 @@
       "expired": "Cette invitation a expiré. Demandez-en une nouvelle au propriétaire.",
       "revoked": "Cette invitation a été révoquée par le propriétaire.",
       "signInRequired": "Connectez-vous d'abord avec le courriel invité.",
+      "emailNotConfirmed": "Confirmez votre adresse courriel avant d'accepter cette invitation.",
       "emailMismatch": "Cette invitation est pour un autre courriel. Connectez-vous avec le courriel invité."
     }
   },

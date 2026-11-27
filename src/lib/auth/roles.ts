@@ -42,7 +42,7 @@ export function canEditMenu(role: MemberRole): boolean {
 }
 
 export function canManageInventory(role: MemberRole): boolean {
-  return hasRole(role, ["owner", "manager", "kitchen"]);
+  return hasRole(role, ["owner", "manager"]);
 }
 
 export function canTakeOrders(role: MemberRole): boolean {
@@ -54,9 +54,14 @@ export function canRecordPayments(role: MemberRole): boolean {
 }
 
 export function canViewReports(role: MemberRole): boolean {
-  return hasRole(role, ["owner", "manager", "cashier"]);
+  return hasRole(role, ["owner", "manager"]);
 }
 
 export function canManageReservations(role: MemberRole): boolean {
   return hasRole(role, ["owner", "manager", "server"]);
+}
+
+/** Kitchen staff land directly on their station; everyone else starts at the overview. */
+export function landingPathForRole(role: MemberRole): "/kitchen" | "/dashboard" {
+  return role === "kitchen" ? "/kitchen" : "/dashboard";
 }

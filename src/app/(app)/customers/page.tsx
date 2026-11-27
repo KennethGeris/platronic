@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { CustomerManager } from "@/components/customers/customer-manager";
 import { Alert } from "@/components/ui/alert";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/dal";
 import { canManageRestaurant, canViewReports } from "@/lib/auth/roles";
 import {
@@ -21,7 +21,7 @@ export default async function CustomersPage() {
     !canAccessModule(session.role, "customers") ||
     !canViewReports(session.role)
   ) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("customersUi");

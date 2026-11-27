@@ -4,14 +4,14 @@ import { canManageInventory, canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { listInventory } from "@/lib/inventory/repository";
 import { InventoryManager } from "@/components/inventory/inventory-manager";
-import { ModuleLocked } from "@/components/module-locked";
+import { notFound } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 
 export default async function InventoryPage() {
   const session = await requireSession();
 
   if (!canAccessModule(session.role, "inventory")) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("inventoryAdmin");

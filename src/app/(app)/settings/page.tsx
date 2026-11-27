@@ -4,9 +4,11 @@ import { canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { PaymentPosStatusPanel } from "@/components/settings/payment-pos-status";
-import { ModuleLocked } from "@/components/module-locked";
+import { PaymentSettingsForm } from "@/components/settings/payment-settings-form";
+import { notFound } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { listPaymentProviders } from "@/lib/payments/provider";
+import { isStripeConfigured } from "@/lib/payments/stripe";
 import {
   getPosAdapterMode,
   isPosExportUrlConfigured,
@@ -19,7 +21,7 @@ export default async function SettingsPage() {
     !canAccessModule(session.role, "settings") ||
     !canManageRestaurant(session.role)
   ) {
-    return <ModuleLocked />;
+    notFound();
   }
 
   const t = await getTranslations("settingsAdmin");
@@ -37,6 +39,16 @@ export default async function SettingsPage() {
         <Alert>{t("unpublishedNotice")}</Alert>
       ) : null}
       <SettingsForm restaurant={session.restaurant} />
+      <PaymentSettingsForm
+        methods={session.restaurant.payment_methods_enabled ?? [
+          "cash",
+          "interac",
+        ]}
+        posMode={session.restaurant.pos_mode ?? "demo"}
+        stripeConfigured={isStripeConfigured()}
+        posExportConfigured={posExportConfigured}
+        ownerOnly={session.role !== "owner"}
+      />
       <PaymentPosStatusPanel
         providers={paymentProviders}
         posMode={posMode}
