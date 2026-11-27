@@ -205,8 +205,8 @@ flowchart LR
   P1["Phase 1 - Foundation - done"] --> P2["Phase 2 - Menu, inventory, settings - done"]
   P2 --> P3["Phase 3 - Orders, QR, tables, offline - done"]
   P3 --> P4["Phase 4 - Payments, loyalty, staff - code + hardening"]
-  P4 --> P5["Phase 5 - Manual migrations, verification, pilot - code done"]
-  P5 --> P6["Phase 6 - Floor plan and table service - code done"]
+  P4 --> P5["Phase 5 - Hardening, guest QR, booking - code done"]
+  P5 --> P6["Phase 6 - Floor plan and table service - committed"]
 ```
 
 ## 5. Product surface map — build, defer, partner
@@ -215,28 +215,30 @@ Benchmarked against an all-in-one suite feature list, adapted for restaurant ope
 
 ```mermaid
 flowchart LR
-  subgraph Core["Core - shipping now"]
+  subgraph Core["Core - shipped"]
     A["Auth and tenants"]
     B["Staff + QR orders live"]
     C["Menu, inventory, settings live"]
     D["Tables + QR sheets live"]
     D2["Guest booking tabs<br/>live availability"]
+    D3["Live floor + sessions<br/>splits + counter payments"]
     E["Offline, EN/FR, CAD"]
   end
 
-  subgraph Next["Phase 4 in tree - verify before pilot"]
-    F["Kitchen display<br/>tenant-filtered realtime"]
-    G["Floor plan, sessions, splits - post-MVP"]
-    H["Payments and reports<br/>local-day windows"]
-    I["Staff invitations<br/>confirmed email + RPC"]
-    J["Loyalty points<br/>RPC + audit"]
+  subgraph Next["Next - service completion"]
+    F["KDS station routing<br/>timers + recall"]
+    G["Guest waiter call<br/>+ bill request"]
+    H["Receipts<br/>+ closeout"]
+    I["Waitlist<br/>+ booking reminders"]
+    J["Guest profiles<br/>preferences + history"]
   end
 
-  subgraph Addons["Add-ons - phase 5 plus"]
+  subgraph Addons["Add-ons - later"]
     K["Online ordering with Stripe"]
     L["SMS marketing with consent"]
     M["Branded menu page"]
     N["Back office extras"]
+    S["Plans + entitlements"]
   end
 
   subgraph Partner["Buy or partner"]
@@ -254,6 +256,8 @@ flowchart LR
 The implementation is deliberately static: `src/lib/modules/registry.ts` + `src/lib/modules/access.ts` gate nav, pages, and Server Actions by role, with all modules enabled by default. Disabled or forbidden modules now call `notFound()` on pages and return 404 from API routes, while `src/app/(app)/not-found.tsx` keeps the familiar locked-module UI. Live modules add their own permission checks: menu uses `canEditMenu`, inventory uses `canManageInventory` and `canManageRestaurant` for deletes, settings uses `canManageRestaurant`. Authenticated language selection lives on `/profile` and syncs `profiles.locale`; the public QR menu keeps its own switcher for guests. Module gating is defense-in-depth, not the authorization boundary — role checks in Server Actions, tenant-scoped repositories, RLS, and the trusted RPCs are authoritative. Per-tenant switches plug into the same `enabledIds` parameter later.
 
 The wedge is **keep your POS**: we build the restaurant workflow layer and connect to the POS the customer already owns. We do not build a driver app, 30 website templates, gift-card liability, or an AI phone agent in the MVP.
+
+Late-2026 feature signals point to service-completion work next: [Toast full-service POS](https://pos.toasttab.com/restaurant-pos/full-service-restaurant) highlights KDS pacing, split checks, reservations/waitlist/table management, loyalty, guest history, and modifier reporting; [Toast's 2026 POS guide](https://pos.toasttab.com/blog/on-the-line/restaurant-pos-guide) emphasizes integration, offline behavior, onboarding, security, and total cost; [GustoQR](https://gustoqr.com/restaurant-pos) competes with flat-fee QR ordering, waiter call, bill request, bar/kitchen screens, and broad language support; [Resos](https://www.resos.com/how-to-reduce-no-shows-in-the-restaurant-industry) reports an observed association between delivered SMS reminders and lower recorded no-shows. Treat these as pilot hypotheses: add waiter call/bill request, KDS timers/station routing, receipts/closeout, waitlist/reminders, and guest profiles before expanding into POS connectors or entitlements.
 
 ## 6. Hardening and feature file map
 

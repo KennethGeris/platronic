@@ -1,8 +1,8 @@
 # Platoric
 
-Restaurant management for local communities — a multi-restaurant, cloud-hosted web app for orders, menus, tables, reservations, staff, loyalty, and reporting. Designed for the tablets and phones a restaurant already owns, with bilingual English/French UI and offline-tolerant order taking.
+Restaurant management for local communities — a multi-restaurant, cloud-hosted web app for staff ordering, guest QR ordering and booking, live floor plans, table sessions, split bills, menus, inventory, reservations, staff, loyalty, and reporting. Designed for the tablets and phones a restaurant already owns, with bilingual English/French UI and offline-tolerant order taking.
 
-> **Status:** Phase 5 — hardening and pilot prep. Phases 1–4 are committed; SQL verification, browser/PWA checks, and production config remain. See [`docs/progress.md`](docs/progress.md) for the live checklist and [`docs/tech-design.md`](docs/tech-design.md) for architecture decisions.
+> **Status:** Phases 1–6 are committed on `master`; the latest verified `HEAD` is `3e244d1` (live floor, sessions, bills, and editable floor-plan seat counts). Automated lint, typecheck, 246 tests, and build pass. Manual Supabase SQL verification, browser/PWA checks, and production config remain. See [`docs/progress.md`](docs/progress.md) for the live checklist, [`docs/tech-design.md`](docs/tech-design.md) for architecture, and [`docs/product-strategy.md`](docs/product-strategy.md) for scope and pricing.
 
 ## Stack
 
@@ -62,5 +62,8 @@ public/                Service worker, PWA icons
 ## Documentation
 
 - [Tech design](docs/tech-design.md) — architecture, data model, offline strategy, security, roadmap
+- [Ecosystem map](docs/ecosystem.md) — Mermaid visual index of system, tenant flow, data model, roadmap, and product surface
+- [Product strategy](docs/product-strategy.md) — positioning, benchmark stance, pricing hypothesis, and next bets
 - [Setup](docs/setup.md) — Supabase, environment variables, migrations, PWA testing, deployment
 - [Progress](docs/progress.md) — phase checklist and session log
+- [Verification checklist](docs/verification-checklist.md) — manual SQL, browser, offline/PWA, and deployment checks

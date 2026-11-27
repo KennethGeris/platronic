@@ -292,10 +292,10 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 
 ## 10. Testing and observability
 
-- **Unit:** Vitest for money formatting, role/permission helpers, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 29 test files / 195 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
+- **Unit:** Vitest for money formatting, bill-split math, floor geometry/clamping/chairs, session schemas, role/permission helpers, module and message parity, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 32 test files / 246 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
 - **E2E (Phase 3+):** Playwright for signup → menu → order → payment and QR ordering is planned; no config or tests exist yet.
 - **CI:** GitHub Actions running lint, typecheck, unit tests, and build. All four pass on this working tree (`npm test -- --run`).
-- **Errors:** Sentry is planned for Phase 5; no SDK is integrated.
+- **Errors:** Sentry is planned for pilot hardening; no SDK is integrated.
 - **Database:** RLS tests with two tenants to prove isolation via `supabase/tests/two_tenant_rls.sql`; still a manual step, not run in this pass.
 
 ## 11. Deployment and environments
@@ -322,10 +322,10 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 5 | Cached reads + queued writes, not full offline POS | Accepted |
 | 6 | Cash + Stripe behind an adapter | Accepted |
 | 7 | Disable Next.js `cacheComponents` for the dashboard | Accepted — simpler dynamic auth/data reads; offline handled by Dexie, not Next cache |
-| 8 | Email/password auth for MVP; PIN unlock in Phase 4 | Accepted |
+| 8 | Email/password auth; PIN unlock deferred | Accepted — no PIN UI, action, RPC, or rate limit is built |
 | 9 | Pooled multi-tenancy with RLS, silo-ready tenant boundary | Accepted |
 | 10 | Keep Supabase for the MVP; Neon/Aurora is the escape hatch | Accepted — revisit if pricing, residency, or lock-in changes |
-| 11 | Single-plan floor layout + table sessions (seat counts, occupancy, running bills, checkout-chosen splits) | Proposed — post-MVP |
+| 11 | Single-plan floor layout + table sessions (seat counts, occupancy, running bills, checkout-chosen splits) | Implemented — Phase 6, committed in `e72ec66` |
 | 12 | Affordable restaurant positioning; build/defer/partner split from the all-in-one benchmark | Accepted — see `product-strategy.md` |
 | 13 | "Keep your POS" wedge with a common `PosAdapter` interface; no rip-and-replace | Accepted |
 | 14 | Server-side entitlements so restaurants pick only the modules they pay for | Accepted — implement before selling add-ons |
@@ -354,6 +354,8 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | Partial replay accepted as success | Item/modifier row-count completeness check on QR and staff replays before an order id is reused. |
 | 0008 not applied | Manual SQL editor step; invite acceptance, loyalty adjustments, order-status and cash-payment RPCs stay unavailable until then. |
 | 0009 not applied | QR contact fields and owner payment controls cannot persist; apply it after 0008. |
+| 0010 not verified | Guest booking availability/create RPCs and the idempotency ledger stay unavailable if absent; objects were seen in the live project but still need pilot verification. |
+| 0011/0012 not applied | Floor layout, sessions, splits, status reconciliation, and Realtime updates stay unavailable; apply both before `/floor-plan` and `/floor` pilot checks. |
 | Secret leakage in integration UI | Only configured/unconfigured booleans cross the boundary; action validation re-checks env on the server. |
 | Service-role key exposure | Server-only module, never imported into client code, env-scoped. |
 | Staff struggle with technology | Role-based simplified UI, large touch targets, one-page guides. |
@@ -377,9 +379,11 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot — browser/pilot checks still outstanding |
 | 6. Floor plan & table service | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
 
-As of 2026-11-27, Phases 1–6 are implemented: staff order intake, anonymous QR ordering and guest booking, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, the Dexie outbox, and the live floor with bill splits. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Migrations 0008–0010 are confirmed present; 0011/0012 add floor sessions and realtime and still need manual application. Confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 32 test files / 246 tests, and build pass on this tree.
+As of 2026-11-27, Phases 1–6 are implemented and committed: staff order intake, anonymous QR ordering and guest booking, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, the Dexie v2 outbox, and the live floor with bill splits and editable seat counts. Phase 6 landed in `e72ec66` and `3e244d1`; the verified local `HEAD` is `3e244d1`. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Migrations 0008–0010 are confirmed present; 0011/0012 add floor sessions and realtime and still need manual application. Confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 32 test files / 246 tests, and build pass on `3e244d1`.
 
 Phase scope follows the tiers in `product-strategy.md`: the 12-week plan is the narrow wedge (orders, QR, menu, tables, KDS, offline, EN/FR, CAD). Delivery, AI phone, gift cards, SMS marketing, and a website builder are add-ons or partners, not MVP deliverables.
+
+Next design candidates, ranked by pilot value and fit with the current boundaries: guest waiter call and bill request from the QR shell; KDS station routing, timers, recall, and ready handoff back to `/floor`; receipts and end-of-day closeout for counter cash/Interac; waitlist and booking reminders with one-tap cancel/confirm; guest profiles/preferences; menu 86ing and allergen flags; POS adapters driven by an event outbox; and plans/entitlements above the role-only module registry. Keep payments online-only and tenant-scoped RPCs authoritative as these are added.
 
 ## 15. Implemented — floor plan and table service
 

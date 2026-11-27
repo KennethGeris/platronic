@@ -1,6 +1,6 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (32 files, 246 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on the current `HEAD` (`3e244d1`, 32 files, 246 tests). A production `next start -p 3100` smoke check also returned 200 for `/`, `/login`, `/r/demo-bistro/t1`, `/r/demo-bistro/book?table=t1`, and `/r/demo-bistro`, and 307 redirects to sign-in for `/floor` and `/floor-plan`. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 

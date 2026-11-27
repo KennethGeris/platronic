@@ -10,7 +10,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` not started
 
 **Phase 6 — Floor plan and table service**
 
-Goal: turn the static table list into a live floor with seat-count layout, table sessions, running bills, and checkout splits. Phases 1–5 are committed on `master`; this phase is uncommitted until its checks pass.
+Goal: turn the static table list into a live floor with seat-count layout, table sessions, running bills, and checkout splits. **Phase 6 is complete and committed** in `e72ec66` and `3e244d1`; lint, typecheck, 32 files / 246 tests, and build pass on `3e244d1`. Only the manual Supabase, browser/PWA, and production checks below remain.
 
 - [x] `supabase/migrations/0011_floor_plan_and_sessions.sql` adds one floor plan per restaurant, sections, table layout columns, table sessions, session links, bill splits/items, tenant-bound FKs, triggers, status reconciliation, role-gated RPCs, RLS, grants, and audit entries
 - [x] `supabase/migrations/0012_floor_realtime.sql` publishes `table_sessions` and `bill_splits` with FULL replica identity using the 0006 publication guard
@@ -18,7 +18,7 @@ Goal: turn the static table list into a live floor with seat-count layout, table
 - [x] `dining_tables.status` stays authoritative for the 0010 public availability query: open sessions and active reservations remove tables from guest booking
 - [x] Role helpers, module registry, and navigation add `floorPlan` (owner/manager) and `floor` (owner/manager/server/cashier); kitchen remains kitchen-only
 - [x] EN/FR catalogs add complete `floorPlanAdmin`, `floorView`, `tableSessions`, and `billAdmin` namespaces with parity tests
-- [x] `/floor-plan` editor: drag/snap layout, sections, seat-count chairs, add/archive tables, zoom, read-only mode, and QR print link
+- [x] `/floor-plan` editor: drag/snap layout, sections, seat-count chairs, editable seat counts on existing tables, add/archive tables, zoom, read-only mode, and QR print link
 - [x] `/floor` live view: tenant-filtered Realtime, polling fallback, status legend, long-stay indicator, seat/reserve/transfer/merge/close/link-order actions, and bill panel
 - [x] Bill panel: even/by-item/by-guest split preview and persistence, plus cash/Interac counter payment with no online card data
 - [x] Dexie v2 adds `floorSnapshots` and queues open/close session writes with operation-aware idempotency; payments are never settled offline
@@ -482,3 +482,12 @@ Goal: turn the static table list into a live floor with seat-count layout, table
 - Added role helpers and module/nav entries for owner/manager layout editing and owner/manager/server/cashier live-floor access; kitchen stays kitchen-only. Added complete EN/FR copy for the four new UI namespaces.
 - Extended Dexie to v2 with `floorSnapshots` and queued open/close session writes; replay reuses the same server actions with idempotent client UUIDs. Offline payments are never settled.
 - Added pure tests for bill math, floor geometry/clamping/chairs, session schemas, roles, modules, message parity, and operation-aware outbox dedupe/sorting.
+
+### 2026-11-27 — Documentation refresh and feature review
+
+- Updated `README.md`, `progress.md`, `tech-design.md`, `verification-checklist.md`, `ecosystem.md`, and `product-strategy.md` to reflect that Phases 1–6 are committed and that `3e244d1` is the verified local `HEAD`.
+- Corrected stale status lines: Phase 6 was still described as uncommitted, the README still said Phase 5, and the test count in `tech-design.md` still said 29 files / 195 tests. Historical log entries keep their original numbers.
+- Replaced the smoke-check note with the actual production `next start -p 3100` evidence, including `/r/demo-bistro/book?table=t1` and 307 redirects for `/floor` and `/floor-plan`.
+- Added the research-backed next bets to `product-strategy.md` and a matching product-surface/roadmap view to `ecosystem.md`: waiter call/bill request, KDS station routing/timers, receipts/closeout, waitlist/reminders, guest profiles, menu operations, POS adapters, and entitlements.
+- Research sources reviewed: Toast full-service POS and 2026 POS guide, GustoQR flat-fee QR ordering, and Resos no-show/reminder data. All are vendor sources and are treated as signals to validate with pilots, not neutral benchmarks.
+- No code changed in this pass; `git` commit records the documentation update separately from the Phase 6 implementation.
