@@ -261,6 +261,7 @@ export function FloorPlanEditor({
     () =>
       tables.map((table) => ({
         id: table.id,
+        seats: safeInt(table.seats, 1, 200, 2),
         x: safeNumber(table.x, 0),
         y: safeNumber(table.y, 0),
         width: safeNumber(table.width, DEFAULT_GRID),
@@ -822,7 +823,7 @@ export function FloorPlanEditor({
                         </Badge>
                       </div>
                       <p className="text-muted-foreground">
-                        {t("x")}: {selectedTable.x} · {t("y")}: {selectedTable.y}
+                        {t("x")}: {selectedTable.x} · {t("y")}: {selectedTable.y} · {t("seats")}: {selectedTable.seats}
                       </p>
                       <a
                         href={buildTableQrUrl(
@@ -1046,9 +1047,6 @@ export function FloorPlanEditor({
                           <Badge variant={STATUS_VARIANTS[selectedTable.status]}>
                             {statusT(selectedTable.status)}
                           </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {selectedTable.seats} {t("seats")}
-                          </span>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-1.5">
@@ -1155,6 +1153,28 @@ export function FloorPlanEditor({
                                     0,
                                     345,
                                     selectedTable.rotation,
+                                  ),
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`table-seats-${selectedTable.id}`}>
+                              {t("seats")}
+                            </Label>
+                            <Input
+                              id={`table-seats-${selectedTable.id}`}
+                              type="number"
+                              min={1}
+                              max={200}
+                              value={safeInt(selectedTable.seats, 1, 200, 2)}
+                              onChange={(event) =>
+                                updateTable(selectedTable.id, {
+                                  seats: safeInt(
+                                    event.target.value,
+                                    1,
+                                    200,
+                                    selectedTable.seats,
                                   ),
                                 })
                               }

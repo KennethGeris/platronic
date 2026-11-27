@@ -27,6 +27,7 @@ const sectionSchema = z.object({
 
 const placementSchema = z.object({
   id: z.string().uuid(),
+  seats: z.coerce.number().int().min(1).max(200),
   x: z.coerce.number(),
   y: z.coerce.number(),
   width: z.coerce.number(),
@@ -111,7 +112,7 @@ export async function saveFloorPlanAction(
           {
             id: table.id,
             label: table.label,
-            seats: table.seats,
+            seats: placement.seats,
             x: placement.x,
             y: placement.y,
             width: placement.width,

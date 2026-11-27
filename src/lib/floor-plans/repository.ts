@@ -237,6 +237,7 @@ export async function saveFloorPlan(
       .update({
         floor_plan_id: planId,
         section_id: sectionId,
+        seats: placement.seats,
         x: placement.x,
         y: placement.y,
         width: placement.width,
