@@ -360,6 +360,18 @@
     "body": "The app couldn't reach the server. Check your connection and try again. Any queued orders will sync automatically.",
     "retry": "Try again"
   },
+  "offlineQueue": {
+    "title": "Offline queue",
+    "pending": "{count, plural, one {# order waiting to sync} other {# orders waiting to sync}}",
+    "failed": "{count, plural, one {# order failed to sync} other {# orders failed to sync}}",
+    "syncing": "Syncing…",
+    "offline": "Offline — orders are saved on this device.",
+    "retry": "Retry now",
+    "lastError": "Last sync issue: {error}",
+    "queued": "Order saved offline. It will sync automatically.",
+    "queueUnavailable": "Could not save this order on the device. Please try again.",
+    "menuCached": "Menu is available offline."
+  },
   "setup": {
     "title": "Connect Supabase to finish setup",
     "body": "This project is ready, but it needs a database and auth provider. Create a free Supabase project, then run the SQL migration in supabase/migrations.",

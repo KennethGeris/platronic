@@ -1,0 +1,89 @@
+import { getOfflineDb } from "./db";
+import { publishQueueEntries } from "./queue-events";
+import {
+  dedupeOutboxEntries,
+  withFailedAttempt,
+  type CreateOrderPayload,
+  type OutboxEntry,
+} from "./queue-logic";
+
+/**
+ * Dexie-backed outbox. The queue is intentionally small: one row per
+ * client-generated order id, oldest first, replayed sequentially by sync.ts.
+ */
+export async function listOutboxEntries(): Promise<OutboxEntry[]> {
+  const all = await getOfflineDb().outbox.toArray();
+  const entries = dedupeOutboxEntries(all);
+
+  if (entries.length !== all.length) {
+    const keep = new Set(entries.map((entry) => entry.id));
+    const duplicates = all.filter((entry) => !keep.has(entry.id)).map((entry) => entry.id);
+    if (duplicates.length > 0) {
+      await getOfflineDb().outbox.bulkDelete(duplicates);
+    }
+  }
+
+  publishQueueEntries(entries);
+  return entries;
+}
+
+export async function enqueueCreateOrder(
+  payload: CreateOrderPayload,
+  restaurantId: string,
+): Promise<OutboxEntry> {
+  const entry: OutboxEntry = {
+    id: payload.orderId,
+    operation: "createOrder",
+    payload,
+    restaurantId,
+    createdAt: payload.clientCreatedAt,
+    attempts: 0,
+    lastError: null,
+    nextAttemptAt: null,
+  };
+
+  await getOfflineDb().outbox.put(entry);
+  await listOutboxEntries();
+  return entry;
+}
+
+export async function removeOutboxEntry(id: string): Promise<void> {
+  await getOfflineDb().outbox.delete(id);
+  await listOutboxEntries();
+}
+
+export async function markOutboxEntryFailed(
+  id: string,
+  error: unknown,
+  now = Date.now(),
+): Promise<OutboxEntry | null> {
+  const db = getOfflineDb();
+  const entry = await db.outbox.get(id);
+  if (!entry) {
+    return null;
+  }
+
+  const updated = withFailedAttempt(entry, error, now);
+  await db.outbox.put(updated);
+  await listOutboxEntries();
+  return updated;
+}
+
+/** Manual retry clears the failure state and the backoff timer. */
+export async function resetFailedOutboxEntries(): Promise<void> {
+  const db = getOfflineDb();
+  const failed = (await db.outbox.toArray()).filter((entry) => entry.lastError);
+  if (failed.length === 0) {
+    return;
+  }
+
+  await db.outbox.bulkPut(
+    failed.map((entry) => ({
+      ...entry,
+      attempts: 0,
+      lastError: null,
+      nextAttemptAt: null,
+    })),
+  );
+  await listOutboxEntries();
+}

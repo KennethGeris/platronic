@@ -1,14 +1,22 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useEffect, useActionState, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { canTakeOrders } from "@/lib/auth/roles";
 import {
   createOrderAction,
+  getActiveRestaurantIdAction,
   recordCashPaymentAction,
   updateOrderStatusAction,
   type OrderFormState,
 } from "@/lib/orders/actions";
+import { newClientId } from "@/lib/offline/ids";
+import {
+  readLatestMenuRestaurantId,
+  useMenuSnapshot,
+} from "@/lib/offline/menu-cache";
+import { enqueueCreateOrder } from "@/lib/offline/outbox";
+import type { CreateOrderPayload } from "@/lib/offline/queue-logic";
 import { nextOrderStatuses } from "@/lib/orders/permissions";
 import { centsToInput, formatCurrency } from "@/lib/money";
 import type {
@@ -46,16 +54,83 @@ const statusVariant: Record<
   cancelled: "danger",
 };
 
+/** The orders page cannot be edited for this phase, so derive the tenant. */
+function deriveRestaurantId(
+  tables: DiningTableRow[],
+  orders: OrderWithItems[],
+  items: OrderableItem[],
+): string | null {
+  const itemWithTenant = items[0] as
+    | (OrderableItem & { restaurant_id?: unknown })
+    | undefined;
+  return (
+    tables[0]?.restaurant_id ??
+    orders[0]?.restaurant_id ??
+    (typeof itemWithTenant?.restaurant_id === "string"
+      ? itemWithTenant.restaurant_id
+      : null)
+  );
+}
+
+function useRestaurantId(
+  tables: DiningTableRow[],
+  orders: OrderWithItems[],
+  items: OrderableItem[],
+): string | null {
+  const [restaurantId, setRestaurantId] = useState<string | null>(() =>
+    deriveRestaurantId(tables, orders, items),
+  );
+
+  useEffect(() => {
+    if (restaurantId || typeof window === "undefined") {
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      const cached = await readLatestMenuRestaurantId().catch(() => null);
+      if (cancelled || cached) {
+        if (cached && !cancelled) {
+          setRestaurantId(cached);
+        }
+        return;
+      }
+      if (!navigator.onLine) {
+        return;
+      }
+      try {
+        const id = await getActiveRestaurantIdAction();
+        if (!cancelled) {
+          setRestaurantId(id);
+        }
+      } catch {
+        // Offline fallback: the sign-out purge still protects shared devices.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId, tables, orders, items]);
+
+  return restaurantId;
+}
+
 function CreateOrderForm({
   items,
   tables,
+  restaurantId,
+  menuCached,
 }: {
   items: OrderableItem[];
   tables: DiningTableRow[];
+  restaurantId: string | null;
+  menuCached: boolean;
 }) {
   const t = useTranslations("orderAdmin");
   const types = useTranslations("orderAdmin.type");
   const errors = useTranslations("orderAdmin.errors");
+  const offline = useTranslations("offlineQueue");
   const common = useTranslations("common");
   const locale = useLocale();
   const isFrench = locale.startsWith("fr");
@@ -63,11 +138,70 @@ function CreateOrderForm({
     createOrderAction,
     initialState,
   );
+  const [queued, setQueued] = useState(false);
+  const [queueFailed, setQueueFailed] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setQueued(false);
+    setQueueFailed(false);
+
+    const formData = new FormData(event.currentTarget);
+    const orderId = newClientId();
+    const clientCreatedAt = new Date().toISOString();
+    formData.set("id", orderId);
+    formData.set("orderId", orderId);
+    formData.set("clientCreatedAt", clientCreatedAt);
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (!restaurantId) {
+        setQueueFailed(true);
+        return;
+      }
+
+      const payload: CreateOrderPayload = {
+        orderId,
+        clientCreatedAt,
+        orderType:
+          formData.get("orderType") === "takeout" ? "takeout" : "dine_in",
+        tableId: String(formData.get("tableId") ?? "") || null,
+        notes: String(formData.get("notes") ?? ""),
+        items: [],
+      };
+
+      for (const item of items) {
+        const quantity = Number(formData.get(`item-${item.id}`) ?? 0);
+        if (Number.isInteger(quantity) && quantity > 0) {
+          payload.items.push({ id: item.id, quantity });
+        }
+      }
+      if (payload.items.length === 0) {
+        return;
+      }
+
+      try {
+        await enqueueCreateOrder(payload, restaurantId);
+        setQueued(true);
+      } catch {
+        setQueueFailed(true);
+      }
+      return;
+    }
+
+    startTransition(() => {
+      formAction(formData);
+    });
+  }
 
   return (
-    <form action={formAction} className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
       {state.error ? <Alert variant="danger">{errors(state.error)}</Alert> : null}
       {state.success ? <Alert variant="success">{t("created")}</Alert> : null}
+      {queued ? <Alert variant="warning">{offline("queued")}</Alert> : null}
+      {queueFailed ? <Alert variant="danger">{offline("queueUnavailable")}</Alert> : null}
+      {menuCached ? (
+        <p className="text-xs text-muted-foreground">{offline("menuCached")}</p>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
@@ -184,6 +318,18 @@ export function OrderManager({ orders, items, tables, role }: Props) {
   const moneyLocale = locale.startsWith("fr") ? "fr-CA" : "en-CA";
   const isFrench = locale.startsWith("fr");
   const tableLabels = new Map(tables.map((table) => [table.id, table.label]));
+  const restaurantId = useRestaurantId(tables, orders, items);
+  const menuSnapshot = useMenuSnapshot(restaurantId);
+  const snapshotItems: OrderableItem[] = (menuSnapshot.data?.items ?? [])
+    .filter((item) => item.is_active && item.is_available)
+    .map((item) => ({
+      id: item.id,
+      name_en: item.name_en,
+      name_fr: item.name_fr,
+      price_cents: item.price_cents,
+      tax_rate_bps: item.tax_rate_bps,
+    }));
+  const formItems = items.length > 0 ? items : snapshotItems;
 
   return (
     <div className="space-y-8">
@@ -196,7 +342,12 @@ export function OrderManager({ orders, items, tables, role }: Props) {
           <details className="w-full max-w-xl">
             <summary className={buttonClasses({ size: "sm" })}>{t("newOrder")}</summary>
             <div className="mt-3">
-              <CreateOrderForm items={items} tables={tables} />
+              <CreateOrderForm
+                items={formItems}
+                tables={tables}
+                restaurantId={restaurantId}
+                menuCached={Boolean(menuSnapshot.data?.cachedAt)}
+              />
             </div>
           </details>
         ) : null}

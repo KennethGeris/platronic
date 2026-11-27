@@ -3,13 +3,23 @@
 import { useTranslations } from "next-intl";
 import { LogOut } from "lucide-react";
 import { signOutAction } from "@/lib/auth/actions";
+import { clearOfflineData } from "@/lib/offline/menu-cache";
 import { Button } from "@/components/ui/button";
 
 export function SignOutButton() {
   const t = useTranslations("common");
 
   return (
-    <form action={signOutAction}>
+    <form
+      action={async () => {
+        try {
+          await clearOfflineData();
+        } catch {
+          // Never block sign-out on a browser storage failure.
+        }
+        await signOutAction();
+      }}
+    >
       <Button
         type="submit"
         variant="ghost"
