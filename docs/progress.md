@@ -19,7 +19,7 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - [x] `tests/orders.test.ts` — 9 pricing, transition, and QR validation tests
 - [x] Anonymous QR order submission via a service-role Route Handler with idempotent client UUIDs
 - [x] Table manager with label/seats/status, QR token regeneration, and printable QR sheets
-- [ ] Offline queue for order writes
+- [x] Dexie offline outbox for queued order writes with idempotent replay and menu snapshots
 - [x] Table QR code generation and printable sheets
 
 ## Phase 1 checklist
@@ -98,7 +98,7 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 
 - [x] `npm run lint`
 - [x] `npm run typecheck`
-- [x] `npm test` — 49 unit tests across money, slug, roles, modules, tenants, menu, inventory, settings, and orders
+- [x] `npm test` — 72 unit tests across money, slug, roles, modules, tenants, menu, inventory, settings, orders, tables, rate limiting, and the offline outbox
 - [x] `npm run build` — all routes compile and prerender
 - [ ] Manual smoke test: signup → dashboard → locale switch → sign out → sign in — blocked on Supabase credentials
 - [ ] Manual offline test: production build, DevTools offline, shell still loads
@@ -139,7 +139,7 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - `npm audit` reports 3 vulnerabilities (1 moderate, 2 critical) from transitive dev dependencies. Review before production; do not run `npm audit fix --force` blindly.
 - The generated `AGENTS.md` and `node_modules/next/AGENTS.md` note that Next.js 16 differs from older training data. Consult `node_modules/next/dist/docs/` before using unfamiliar APIs.
 - The service worker is not registered in development by design. Test offline behavior with `npm run build && npm run start`.
-- Authenticated pages are intentionally not cached by the service worker; shared tablets must not leak a previous user's data. Phase 3 adds a per-user cache purged on sign-out.
+- Authenticated pages are intentionally not cached by the service worker; shared tablets must not leak a previous user's data. Staff order writes and menu snapshots live in per-browser Dexie storage and are purged on sign-out.
 - Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which validates the published slug and table token and writes with the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
 
 ## Environment notes
@@ -314,3 +314,13 @@ Goal: staff order intake, QR ordering with counter payment, kitchen status flow,
 - Replaced the QR route's in-memory-only limiter with `src/lib/rate-limit.ts`: Upstash Redis REST via `fetch` when configured, falling back to the per-instance bucket. Added `tests/rate-limit.test.ts` (7 tests) and documented env keys in `.env.example`.
 - Verified in an isolated worktree: lint, typecheck, 56 tests, and build all pass. After merging both agent branches, the main tree passes lint/typecheck and 64 tests.
 - Next: offline outbox merge, then apply the two migrations and run the RLS script.
+
+### 2026-11-27 — Phase 3 complete: offline outbox
+
+- Added `src/lib/offline/*`: Dexie database with `outbox` and `menuSnapshots` tables, pure queue-ordering/dedupe/backoff logic, sequential sync worker, client UUID generation, and a server-authoritative menu snapshot action.
+- Staff order creation now uses a client-generated `orderId`; queued writes replay safely, duplicate primary keys are treated as success, and a mismatched `restaurantId` is rejected. The active tenant still comes from the session, not from form data.
+- Added a global `QueueStatus` indicator in the app provider plus a retry control; sign-out purges outbox entries and menu snapshots so shared tablets stay clean.
+- Service worker now caches only static assets and public `/r/` menu pages. Authenticated pages and API responses remain uncached.
+- Added `tests/outbox.test.ts` (8 tests) and EN/FR `offlineQueue` copy.
+- Verified in an isolated worktree: lint, typecheck, 57 tests, and build all pass. After merging all three agent branches, the main tree passes lint, typecheck, 72 tests, and `npm run build`.
+- Phase 3 is now code-complete. Next: apply migrations 0003/0004, run the RLS script, complete the browser smoke test, then start Phase 4 (staff invitations, KDS, reservations, reports, payments).

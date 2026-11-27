@@ -358,7 +358,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot |
 | 6. Floor plan & table service (post-MVP) | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
 
-As of 2026-11-27, Phases 1–2 are code-complete. Phase 3 staff order intake, anonymous QR ordering, and table management with printable QR sheets are done; the Dexie outbox, reservations, and realtime kitchen display are still pending. Tenant-boundary hardening migrations are prepared but require manual application.
+As of 2026-11-27, Phases 1–3 are code-complete: staff order intake, anonymous QR ordering, table management with printable QR sheets, and the Dexie outbox are shipped. Reservations and realtime kitchen display are still pending. Tenant-boundary hardening migrations are prepared but require manual application.
 
 Phase scope follows the tiers in `product-strategy.md`: the 12-week plan is the narrow wedge (orders, QR, menu, tables, KDS, offline, EN/FR, CAD). Delivery, AI phone, gift cards, SMS marketing, and a website builder are add-ons or partners, not MVP deliverables.
 
