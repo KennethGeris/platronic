@@ -49,6 +49,16 @@ function isBookingError(value: unknown): value is BookingErrorCode {
   );
 }
 
+function bookingErrorFromResponse(body: unknown): BookingErrorCode {
+  if (typeof body === "object" && body !== null && "error" in body) {
+    const code = (body as { error: unknown }).error;
+    if (isBookingError(code)) {
+      return code;
+    }
+  }
+  return "generic";
+}
+
 export function GuestBooking({
   slug,
   restaurantName,
@@ -65,7 +75,7 @@ export function GuestBooking({
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [slots, setSlots] = useState<BookingSlot[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<BookingErrorCode | null>(null);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -105,7 +115,7 @@ export function GuestBooking({
       if (!hasLoadedRef.current) {
         setLoading(true);
       }
-      setLoadError(false);
+      setLoadError(null);
 
       try {
         const params = new URLSearchParams({
@@ -117,7 +127,9 @@ export function GuestBooking({
           cache: "no-store",
         });
         if (!response.ok) {
-          throw new Error("Availability request failed");
+          throw new Error(
+            bookingErrorFromResponse(await response.json().catch(() => null)),
+          );
         }
 
         const parsed = bookingAvailabilitySchema.safeParse(
@@ -145,9 +157,13 @@ export function GuestBooking({
         }
         setLastChecked(new Date());
         hasLoadedRef.current = true;
-      } catch {
+      } catch (error) {
+        const code =
+          error instanceof Error && isBookingError(error.message)
+            ? error.message
+            : "generic";
         if (active && currentRequest === requestSequence) {
-          setLoadError(true);
+          setLoadError(code);
         }
       } finally {
         if (active && currentRequest === requestSequence) {
@@ -244,7 +260,7 @@ export function GuestBooking({
     selectedTimeRef.current = null;
     setSelectedTime(null);
     setSlots([]);
-    setLoadError(false);
+    setLoadError(null);
     setSubmitError(null);
     setLastChecked(null);
     hasLoadedRef.current = false;
@@ -382,7 +398,7 @@ export function GuestBooking({
 
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold">{t("day")}</legend>
-              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
                 {dayLabels.map((day, index) => (
                   <button
                     key={day.value}
@@ -393,7 +409,7 @@ export function GuestBooking({
                       setDayIndex(index);
                     }}
                     className={cn(
-                      "flex min-w-[84px] shrink-0 flex-col items-center rounded-md border px-3 py-2 text-sm transition-colors",
+                      "flex min-w-0 flex-col items-center rounded-md border px-2 py-2 text-xs transition-colors sm:text-sm",
                       index === dayIndex
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-card hover:bg-muted",
@@ -434,7 +450,13 @@ export function GuestBooking({
                   {t("loading")}
                 </p>
               ) : loadError ? (
-                <Alert variant="danger">{t("loadError")}</Alert>
+                <Alert variant="danger">
+                  {loadError === "rateLimited"
+                    ? t("errors.rateLimited")
+                    : loadError === "restaurantUnavailable"
+                      ? t("errors.restaurantUnavailable")
+                      : t("loadError")}
+                </Alert>
               ) : availableTimes.length === 0 ? (
                 <Alert>{t("noSlots")}</Alert>
               ) : (

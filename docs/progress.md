@@ -30,6 +30,8 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Platepoint-inspired guest shell: Order/Book tabs on the QR menu, `/r/[slug]/book`, party stepper, 14-day chips, 30-minute time chips, contact form, confirmation card, and `slotUnavailable` recovery
 - [x] Live guest availability polls a service-role RPC; staff `dining_tables.status` changes and active reservations both remove slots, and the Book tab keeps the table token so guests can return to Order
 - [x] Public booking writes use UUID idempotency, same-origin/trusted-IP checks, rate limits, restaurant-timezone validation, and an atomic `create_public_booking` RPC with row locking and replay; no anon base-table access to table tokens, reservations, or guest phone numbers
+- [x] Live availability reads use a separate scoped 30/minute bucket instead of the strict 5/minute write bucket, so 20-second polling and quick day/party changes no longer look like outages; rate-limited reads show a specific message
+- [x] The 14-day picker wraps into a responsive grid inside the booking card instead of a single horizontal scroll strip
 - [x] New tests: `tests/app-url.test.ts`, `tests/portal.test.ts`, `tests/public-request.test.ts`, `tests/quick-start.test.ts`, `tests/booking-dates.test.ts`, `tests/booking-schemas.test.ts`, expanded order/payment/reservation/role/module tests
 - [x] Manual Supabase updates now include 0004/0005/0007/0008/0009 objects, confirmed by read-only probes; 0010 is added for guest bookings and still needs manual application
 - [ ] Apply `supabase/migrations/0010_public_table_bookings.sql`, confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
@@ -168,7 +170,7 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which now requires a same-origin write, a proxy-trusted IP (fail-closed in production), a published slug, a live table token, and complete replay rows before using the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
 - Migrations `0003`–`0010` and `supabase/tests/two_tenant_rls.sql` still need manual application by the user in the Supabase SQL editor; `0008`, `0009`, and `0010` are not confirmed applied. The RPC-backed invite, loyalty, order-status, and cash-payment flows depend on `0008`; contact fields and owner payment controls depend on `0009`; guest availability and booking depend on `0010`.
 - `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs; the app-origin helper rejects request-derived origins there.
-- Automated checks pass on this working tree (`lint`, `typecheck`, 29 test files / 192 tests, `build`); no Supabase migration was applied, and no browser, guest-booking, or production PWA check was completed in this pass.
+- Automated checks pass on this working tree (`lint`, `typecheck`, 29 test files / 195 tests, `build`); no Supabase migration was applied, and no browser, guest-booking, or production PWA check was completed in this pass.
 
 ## Environment notes
 
@@ -437,4 +439,12 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Added migration `0010_public_table_bookings.sql` with service-role-only `get_public_booking_availability` and `create_public_booking` RPCs. Availability follows restaurant-local time, past times, `dining_tables.status`, and active overlapping reservations; a waiter marking a table occupied or reserved removes it from the guest picker within the 20-second poll.
 - Booking is atomic: the RPC locks a sufficiently large available table, respects the existing overlap exclusion, writes a `confirmed` reservation with `created_by = null`, and replays by request id through `booking_requests`. Guests never receive base-table access to QR tokens, reservations, or other contact details.
 - Added same-origin/trusted-IP/rate-limit checks, restaurant-timezone validation, narrow RPC response parsing, staff revalidation, EN/FR copy, `tests/booking-dates.test.ts`, `tests/booking-schemas.test.ts`, and runtime-key coverage in `tests/messages.test.ts`.
-- A production HTTP smoke test caught missing `today`/`tomorrow` messages; they were added and the build plus public-route smoke test were re-run. Full checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (29 files, 192 tests), `npm run build`. Migration 0010 and browser end-to-end booking still need manual verification.
+- A production HTTP smoke test caught missing `today`/`tomorrow` messages; they were added and the build plus public-route smoke test were re-run. Full checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (29 files, 195 tests), `npm run build`. Migration 0010 and browser end-to-end booking still need manual verification.
+
+### 2026-11-27 — Guest booking availability and day picker fixes
+
+- Reproduced the intermittent "Availability is unavailable right now" message: the GET availability route shared the strict 5/minute write bucket, while the guest polls every 20 seconds and reloads after every party/day change. Confirmed the RPC itself returned slots successfully with the server key.
+- Added scoped rate-limit stores with configurable limits. Live availability now uses a separate `public-read` bucket with 30 requests/minute in both Upstash and the in-memory fallback; writes keep the original 5/minute bucket and Redis key prefix.
+- Guest reads now surface the specific rate-limit message instead of the generic outage text, while other availability failures keep the existing error.
+- Changed the day picker from a 14-chip horizontal scroll strip to a responsive 4/7-column grid so all dates stay inside the card on phones.
+- Added rate-limit tests for custom limits, scoped bucket separation, and scoped Upstash keys. Full checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (29 files, 195 tests), `npm run build`.

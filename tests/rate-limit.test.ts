@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   allowRequest,
+  createPublicReadRateLimitStore,
   createRateLimitStore,
   FallbackRateLimitStore,
   InMemoryRateLimitStore,
+  PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS,
   RATE_LIMIT_MAX_REQUESTS,
   RATE_LIMIT_WINDOW_MS,
   UpstashRateLimitStore,
@@ -39,6 +41,15 @@ describe("InMemoryRateLimitStore", () => {
 
     // The oldest timestamp is exactly one window old, so it falls out.
     expect(store.consume("token:ip", start + RATE_LIMIT_WINDOW_MS)).toBe(true);
+  });
+
+  it("uses a configured limit instead of the default", () => {
+    const store = new InMemoryRateLimitStore(3);
+
+    for (let i = 0; i < 3; i += 1) {
+      expect(store.consume("token:ip", 3_000 + i)).toBe(true);
+    }
+    expect(store.consume("token:ip", 3_003)).toBe(false);
   });
 
   it("enforces the limit per key", () => {
@@ -113,6 +124,26 @@ describe("UpstashRateLimitStore", () => {
 
     expect(await store.consume("token:ip", 1)).toBe(false);
   });
+
+  it("uses scoped keys and the public read limit", async () => {
+    let body: string | undefined;
+    const fetchImpl = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = String(init?.body);
+      return new Response("1", { status: 200 });
+    }) as typeof fetch;
+    const store = new UpstashRateLimitStore(
+      "https://redis.example.invalid",
+      "test-token",
+      fetchImpl,
+      PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS,
+      "platoric:ratelimit:public-read:",
+    );
+
+    expect(await store.consume("token:ip", 5_000)).toBe(true);
+    const command = JSON.parse(body ?? "[]") as unknown[];
+    expect(command[3]).toBe("platoric:ratelimit:public-read:token:ip");
+    expect(command[6]).toBe(String(PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS));
+  });
 });
 
 describe("allowRequest", () => {
@@ -135,5 +166,22 @@ describe("allowRequest", () => {
 
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
     expect(createRateLimitStore()).toBeInstanceOf(InMemoryRateLimitStore);
+  });
+
+  it("keeps live-read quota separate from write quota", async () => {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+
+    const writes = createRateLimitStore();
+    for (let i = 0; i < RATE_LIMIT_MAX_REQUESTS; i += 1) {
+      expect(await writes.consume("shared:ip", 9_000)).toBe(true);
+    }
+    expect(await writes.consume("shared:ip", 9_000)).toBe(false);
+
+    const reads = createPublicReadRateLimitStore();
+    for (let i = 0; i < PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS; i += 1) {
+      expect(await reads.consume("shared:ip", 9_000)).toBe(true);
+    }
+    expect(await reads.consume("shared:ip", 9_000)).toBe(false);
   });
 });

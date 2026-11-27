@@ -1,6 +1,6 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (29 files, 192 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (29 files, 195 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 
@@ -47,7 +47,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 22. As an owner, open `/settings`, toggle Interac off and on, confirm the card option is disabled when Stripe is absent, and confirm export mode is disabled when `POS_ADAPTER`/`POS_EXPORT_URL` are absent.
 23. As a manager, confirm `/settings` payment controls are read-only and a direct POST to the action is refused; confirm no Stripe key or export URL is visible anywhere in the page source.
 24. Confirm the sidebar footer no longer shows `Offline-ready · EN / FR · CAD` and there is no language toggle in the authenticated header. Open `/profile`, switch to French, confirm the whole app (including the public QR menu) changes language, sign out and back in, and confirm the choice persists via `profiles.locale`.
-25. Open the QR menu and confirm the Order tab is active with a Book tab beside it. Follow Book, confirm the table token is preserved so Order works again, choose a party/day/time, submit contact details, and confirm a reference card appears and the reservation is visible in `/reservations`.
+25. Open the QR menu and confirm the Order tab is active with a Book tab beside it. Follow Book, confirm the table token is preserved so Order works again, and confirm all 14 day chips wrap inside the card rather than scrolling off-screen. Choose a party/day/time, submit contact details, and confirm a reference card appears and the reservation is visible in `/reservations`.
 26. In `/tables`, mark the booked table `occupied` or `reserved`, then reload the guest Book tab. Confirm the table's slots become unavailable within the 20-second refresh window and return to `available` when staff restore the status. Try a full slot and confirm the guest is asked to pick another time instead of creating a duplicate booking.
 27. Replay the same booking request id twice and confirm only one reservation exists. Confirm a foreign `Origin` POST is rejected and that an unknown client IP is rejected in production.
 

@@ -1,8 +1,15 @@
 import { randomUUID } from "node:crypto";
 
-/** Sliding-window limits used by the public QR order route. */
+/** Sliding-window limits used by public routes. */
 export const RATE_LIMIT_WINDOW_MS = 60_000;
+/** Writes stay strict because they create real orders and reservations. */
 export const RATE_LIMIT_MAX_REQUESTS = 5;
+/**
+ * Live availability polls every 20 seconds and refreshes after each party/day
+ * change, so reads need a separate, higher bucket. Otherwise a few quick
+ * changes exhaust the write quota and the guest sees a false outage.
+ */
+export const PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS = 30;
 const MAX_KEYS = 1_000;
 const UPSTASH_KEY_PREFIX = "platoric:ratelimit:";
 
@@ -22,12 +29,14 @@ export interface RateLimitStore {
 export class InMemoryRateLimitStore implements RateLimitStore {
   private readonly buckets = new Map<string, number[]>();
 
+  constructor(private readonly maxRequests = RATE_LIMIT_MAX_REQUESTS) {}
+
   consume(key: string, now: number): boolean {
     const recent = (this.buckets.get(key) ?? []).filter(
       (timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS,
     );
 
-    if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    if (recent.length >= this.maxRequests) {
       this.buckets.set(key, recent);
       return false;
     }
@@ -80,6 +89,8 @@ export class UpstashRateLimitStore implements RateLimitStore {
     private readonly url: string,
     private readonly token: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly maxRequests = RATE_LIMIT_MAX_REQUESTS,
+    private readonly keyPrefix = UPSTASH_KEY_PREFIX,
   ) {}
 
   async consume(key: string, now: number): Promise<boolean> {
@@ -93,10 +104,10 @@ export class UpstashRateLimitStore implements RateLimitStore {
         "EVAL",
         SLIDING_WINDOW_SCRIPT,
         "1",
-        `${UPSTASH_KEY_PREFIX}${key}`,
+        `${this.keyPrefix}${key}`,
         String(now),
         String(RATE_LIMIT_WINDOW_MS),
-        String(RATE_LIMIT_MAX_REQUESTS),
+        String(this.maxRequests),
         randomUUID(),
       ]),
       cache: "no-store",
@@ -136,22 +147,58 @@ export class FallbackRateLimitStore implements RateLimitStore {
   }
 }
 
-// One fallback bucket per server instance, matching the previous behaviour.
-const inMemoryFallbackStore = new InMemoryRateLimitStore();
+interface RateLimitStoreOptions {
+  /** Isolates buckets so live reads cannot consume write quota. */
+  scope?: string;
+  maxRequests?: number;
+}
+
+// One fallback bucket per scope and limit on this server instance.
+const inMemoryFallbackStores = new Map<string, InMemoryRateLimitStore>();
+
+function getInMemoryFallbackStore(
+  scope: string,
+  maxRequests: number,
+): InMemoryRateLimitStore {
+  const cacheKey = `${scope}:${maxRequests}`;
+  let store = inMemoryFallbackStores.get(cacheKey);
+  if (!store) {
+    store = new InMemoryRateLimitStore(maxRequests);
+    inMemoryFallbackStores.set(cacheKey, store);
+  }
+  return store;
+}
 
 /** Resolve the store at call time so environment changes are respected. */
-export function createRateLimitStore(): RateLimitStore {
+export function createRateLimitStore({
+  scope = "public",
+  maxRequests = RATE_LIMIT_MAX_REQUESTS,
+}: RateLimitStoreOptions = {}): RateLimitStore {
+  const fallback = getInMemoryFallbackStore(scope, maxRequests);
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
 
   if (url && token) {
+    // Keep the legacy prefix for writes; add a namespace for new scopes.
+    const keyPrefix =
+      scope === "public"
+        ? UPSTASH_KEY_PREFIX
+        : `${UPSTASH_KEY_PREFIX}${scope}:`;
     return new FallbackRateLimitStore(
-      new UpstashRateLimitStore(url, token),
-      inMemoryFallbackStore,
+      new UpstashRateLimitStore(url, token, fetch, maxRequests, keyPrefix),
+      fallback,
     );
   }
 
-  return inMemoryFallbackStore;
+  return fallback;
+}
+
+/** Higher-quota bucket for no-store guest availability polling. */
+export function createPublicReadRateLimitStore(): RateLimitStore {
+  return createRateLimitStore({
+    scope: "public-read",
+    maxRequests: PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS,
+  });
 }
 
 /** Check and consume one request slot; injectable for tests. */

@@ -13,7 +13,10 @@ import {
   isSameOrigin,
   requestIpFromHeaders,
 } from "@/lib/orders/public-request";
-import { allowRequest } from "@/lib/rate-limit";
+import {
+  allowRequest,
+  createPublicReadRateLimitStore,
+} from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -54,6 +57,7 @@ export async function GET(request: NextRequest) {
   if (
     !(await allowRequest(
       `public-booking-read:${parsed.data.slug}:${requestIpFromHeaders(request.headers)}`,
+      createPublicReadRateLimitStore(),
     ))
   ) {
     return errorResponse("rateLimited", 429);
