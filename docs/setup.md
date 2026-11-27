@@ -40,9 +40,10 @@ supabase/migrations/0006_realtime_publication.sql
 supabase/migrations/0007_order_item_modifiers.sql
 supabase/migrations/0008_db_invariants_and_rpcs.sql
 supabase/migrations/0009_order_contact_and_payment_settings.sql
+supabase/migrations/0010_public_table_bookings.sql
 ```
 
-0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
+0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. 0010 adds the service-role-only availability and booking RPCs, the booking idempotency ledger, and the rule that only tables currently marked `available` are offered to guests; apply it before using `/r/[slug]/book`. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
 
 Optionally, run `supabase/seed.sql` to add a demo restaurant with a bilingual menu and tables. The demo is published, so you can visit `/r/demo-bistro/t1` without signing in.
 
@@ -72,7 +73,7 @@ On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`. 
 
 In production, a missing or invalid `NEXT_PUBLIC_APP_URL` prevents QR URL generation; the auth callback redirects to `/login?error=config`. If `NEXT_PUBLIC_PORTAL_URL` is set, staff invitations and signup confirmations use it instead. Local development may fall back to the request origin, but production never trusts `Host`/`Origin` headers for these URLs.
 
-For a two-domain deployment, add both hostnames to the same Vercel project, set `NEXT_PUBLIC_APP_URL` to the public promotion domain and `NEXT_PUBLIC_PORTAL_URL` to the staff subdomain, then configure Supabase redirects to use the portal callback URL. The public domain serves `/`, `/r/[slug]/[table]`, `/offline`, and public API routes; requests for `/login`, `/signup`, and back-office paths are redirected away.
+For a two-domain deployment, add both hostnames to the same Vercel project, set `NEXT_PUBLIC_APP_URL` to the public promotion domain and `NEXT_PUBLIC_PORTAL_URL` to the staff subdomain, then configure Supabase redirects to use the portal callback URL. The public domain serves `/`, `/r/[slug]`, `/r/[slug]/[table]`, `/r/[slug]/book`, `/offline`, and public API routes; requests for `/login`, `/signup`, and back-office paths are redirected away.
 
 Optional integration environment variables: `STRIPE_SECRET_KEY` enables the card option in owner payment settings, and `POS_ADAPTER=export` plus `POS_EXPORT_URL` enable per-restaurant export mode. Only configured/unconfigured status is shown in the UI; keys and URLs are never sent to the browser.
 

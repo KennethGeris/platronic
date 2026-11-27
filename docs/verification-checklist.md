@@ -1,6 +1,6 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (25 files, 170 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on this working tree (29 files, 192 tests). An HTTP smoke check against `next dev` also returned 200 for `/`, `/login`, `/signup`, `/offline`, and `/r/demo-bistro/t1`, and 307 redirects to sign-in for the protected app routes. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
 
 ## Supabase SQL editor
 
@@ -15,6 +15,7 @@ Apply migrations in this order. Do not run them against a database that has not 
 7. `supabase/migrations/0007_order_item_modifiers.sql` — persisted modifier selections.
 8. `supabase/migrations/0008_db_invariants_and_rpcs.sql` — `accept_staff_invitation`, `adjust_customer_loyalty`, `update_order_status`, and `record_cash_payment` RPCs; loyalty/payment write guards and audit logging; an immutable UTC reservation overlap exclusion constraint that fails loudly on legacy conflicts; replica identity FULL; guarded 0003 FK validation; membership unique-index guard; orphan sequence cleanup. Required before invite acceptance, loyalty adjustments, order-status changes, or counter payment recording will work.
 9. `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns on orders and per-restaurant payment method / POS mode settings. Required before QR contact fields and owner payment controls persist.
+10. `supabase/migrations/0010_public_table_bookings.sql` — `get_public_booking_availability` and `create_public_booking` service-role RPCs plus the `booking_requests` idempotency ledger. Required before the Book tab can read live availability or confirm a reservation.
 
 Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four RPCs exist and that 0008/0009 raised no unexpected errors before testing those flows.
 
@@ -46,6 +47,9 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 22. As an owner, open `/settings`, toggle Interac off and on, confirm the card option is disabled when Stripe is absent, and confirm export mode is disabled when `POS_ADAPTER`/`POS_EXPORT_URL` are absent.
 23. As a manager, confirm `/settings` payment controls are read-only and a direct POST to the action is refused; confirm no Stripe key or export URL is visible anywhere in the page source.
 24. Confirm the sidebar footer no longer shows `Offline-ready · EN / FR · CAD` and there is no language toggle in the authenticated header. Open `/profile`, switch to French, confirm the whole app (including the public QR menu) changes language, sign out and back in, and confirm the choice persists via `profiles.locale`.
+25. Open the QR menu and confirm the Order tab is active with a Book tab beside it. Follow Book, confirm the table token is preserved so Order works again, choose a party/day/time, submit contact details, and confirm a reference card appears and the reservation is visible in `/reservations`.
+26. In `/tables`, mark the booked table `occupied` or `reserved`, then reload the guest Book tab. Confirm the table's slots become unavailable within the 20-second refresh window and return to `available` when staff restore the status. Try a full slot and confirm the guest is asked to pick another time instead of creating a duplicate booking.
+27. Replay the same booking request id twice and confirm only one reservation exists. Confirm a foreign `Origin` POST is rejected and that an unknown client IP is rejected in production.
 
 ## Offline / PWA production test
 
@@ -62,7 +66,7 @@ Use a clean browser profile so no stale cookies or IndexedDB data remain.
 - Set `NEXT_PUBLIC_APP_URL` to the public production origin before deployment: it is required for QR URLs, and request-derived origins are rejected in production. QR sheets should use that origin.
 - Set `NEXT_PUBLIC_PORTAL_URL` to the staff subdomain when separating the promotion site from the app. Verify `/login`, `/signup`, and back-office paths redirect away from the public domain, and that staff links use the portal origin.
 - Confirm the edge overwrites client-supplied `X-Real-IP` / `X-Forwarded-For` values; public QR writes fail closed without a trusted IP.
-- Confirm the 0003 composite FKs, 0006 realtime publication, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0009 objects are present but were applied manually outside this repo.
+- Confirm the 0003 composite FKs, 0006 realtime publication, 0010 booking RPCs, and `supabase/tests/two_tenant_rls.sql` before pilot traffic; the other 0004–0009 objects are present but were applied manually outside this repo.
 - Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` before multi-instance traffic.
 - Set Stripe/POS env keys only in the deployment environment; never commit them.
 - Upgrade Node to 22+ before deployment and re-run `npm audit`.

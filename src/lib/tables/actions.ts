@@ -38,6 +38,7 @@ function newQrToken(): string {
 function revalidateTablePaths(): void {
   revalidatePath("/tables");
   revalidatePath("/r/[slug]/[table]", "page");
+  revalidatePath("/r/[slug]/book", "page");
 }
 
 function formValues(formData: FormData) {

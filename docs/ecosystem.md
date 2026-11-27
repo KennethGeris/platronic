@@ -10,13 +10,14 @@ Living visual index of the product. Diagrams are plain Mermaid so they render on
 flowchart TB
   subgraph Clients["Clients"]
     Staff["Staff tablet / phone<br/>PWA + Dexie outbox"]
-    Guest["Guest phone<br/>public QR menu"]
+    Guest["Guest phone<br/>public Order + Book tabs"]
   end
 
   subgraph Edge["Vercel - Next.js 16"]
     Proxy["proxy.ts<br/>session refresh"]
-    Public["Public QR menu + cart<br/>service-role read + live token"]
+    Public["Guest shell<br/>Order + Book tabs<br/>service-role read + live token"]
     QRRoute["POST /api/public/orders<br/>same-origin + trusted IP + guest contact"]
+    BookingRoute["GET/POST /api/public/bookings<br/>live slots + idempotent confirmation"]
     Dashboard["Authenticated app<br/>permission-based UI + actions"]
     QuickStart["Quick start<br/>first item + table + QR + test order"]
     Resolver["Tenant resolver<br/>active restaurant cookie + memberships"]
@@ -28,7 +29,7 @@ flowchart TB
 
   subgraph Data["Supabase - ca-central-1"]
     Auth["Auth and cookie sessions"]
-    RPCs["Trusted RPCs<br/>0008: invite + loyalty + status + cash tender"]
+    RPCs["Trusted RPCs<br/>0008: invite + loyalty + status + cash tender<br/>0010: guest availability + booking"]
     DB["Postgres<br/>restaurant_id + RLS + guards"]
     Realtime["Realtime<br/>tenant-filtered kitchen updates"]
   end
@@ -39,6 +40,7 @@ flowchart TB
 
   Staff --> Proxy --> Dashboard
   Guest --> Public --> QRRoute --> DB
+  Guest --> Public --> BookingRoute --> RPCs --> DB
   Public -->|service-role read| DB
   Dashboard --> Resolver --> Registry --> Modules --> Repos --> DB
   Dashboard --> QuickStart --> Repos
@@ -90,6 +92,8 @@ erDiagram
   RESTAURANTS ||--o{ ORDER_ITEMS : scopes
   ORDERS ||--o{ ORDER_ITEMS : contains
   RESTAURANTS ||--o{ RESERVATIONS : has
+  RESTAURANTS ||--o{ BOOKING_REQUESTS : logs
+  RESERVATIONS ||--o{ BOOKING_REQUESTS : replayed_by
   RESTAURANTS ||--o{ FLOOR_PLANS : has
   FLOOR_PLANS ||--o{ DINING_TABLES : positions
   DINING_TABLES ||--o{ TABLE_SESSIONS : hosts
@@ -109,6 +113,12 @@ erDiagram
     uuid user_id FK
     text role
     boolean is_active
+  }
+  BOOKING_REQUESTS {
+    uuid id PK
+    uuid restaurant_id FK
+    uuid reservation_id FK
+    timestamptz created_at
   }
   DINING_TABLES {
     uuid id PK
@@ -145,7 +155,7 @@ erDiagram
   }
 ```
 
-`FLOOR_PLANS`, `TABLE_SESSIONS`, and `orders.table_session_id` are post-MVP (phase 6). Every tenant table carries `restaurant_id`, including `order_items` (now in the generated types); composite foreign keys and tenant-scoped realtime filters keep cross-tenant references and feeds out of the wrong restaurant.
+`BOOKING_REQUESTS` is live in migration 0010: guest bookings replay by request id and never expose anon base-table access to reservations. `FLOOR_PLANS`, `TABLE_SESSIONS`, and `orders.table_session_id` are post-MVP (phase 6). Every tenant table carries `restaurant_id`, including `order_items` (now in the generated types); composite foreign keys and tenant-scoped realtime filters keep cross-tenant references and feeds out of the wrong restaurant.
 
 ## 4. Delivery roadmap
 
@@ -169,6 +179,7 @@ flowchart LR
     B["Staff + QR orders live"]
     C["Menu, inventory, settings live"]
     D["Tables + QR sheets live"]
+    D2["Guest booking tabs<br/>live availability"]
     E["Offline, EN/FR, CAD"]
   end
 
@@ -194,6 +205,7 @@ flowchart LR
     R["Debit terminal and Z report"]
   end
 
+  D2 --> D
   Core --> Next --> Addons
   Next --> Partner
 ```
@@ -213,12 +225,16 @@ flowchart LR
     B["src/lib/orders/public-request.ts<br/>same-origin + trusted IP"]
     C["src/lib/orders/integrity.ts<br/>replay completeness"]
     D["src/app/(app)/not-found.tsx<br/>404 keeps locked UI"]
+    G2["src/components/bookings/*<br/>guest tabs + availability picker"]
+    R2["src/app/api/public/bookings/route.ts<br/>public booking boundary"]
+    L2["src/lib/bookings/*<br/>schemas + dates + RPC repository"]
     Gates["Module and role gates<br/>defense-in-depth"]
   end
 
   subgraph Database["New database invariants"]
     E["supabase/migrations/0008_db_invariants_and_rpcs.sql<br/>RPCs, guards, audit, overlap"]
     M["supabase/migrations/0009_order_contact_and_payment_settings.sql<br/>guest contact + integration controls"]
+    N2["supabase/migrations/0010_public_table_bookings.sql<br/>availability + booking RPCs"]
     SQL["Supabase SQL editor<br/>manual application"]
     P["src/lib/payments/actions.ts + schemas.ts<br/>owner-only settings"]
     U["src/components/settings/payment-settings-form.tsx"]
@@ -228,6 +244,7 @@ flowchart LR
     F["tests/app-url.test.ts"]
     G["tests/public-request.test.ts"]
     H["tests/stubs/server-only.ts<br/>Vitest alias"]
+    T2["tests/booking-dates.test.ts + booking-schemas.test.ts"]
   end
 
   A --> F
@@ -239,6 +256,10 @@ flowchart LR
   M -.->|manual apply| SQL
   P --> U
   P -.->|env status only| U
+  G2 --> R2 --> L2
+  L2 -.->|service-role RPC| N2
+  N2 -.->|manual apply| SQL
+  T2 -.-> L2
 ```
 
 - `src/lib/app-url.ts` — canonical public/portal origin helpers; `NEXT_PUBLIC_APP_URL` is required in production for QR URLs, while `NEXT_PUBLIC_PORTAL_URL` is preferred for invite, signup, and auth-callback URLs.
@@ -248,6 +269,10 @@ flowchart LR
 - `src/app/(app)/not-found.tsx` — keeps the locked-module UI when a page gate returns 404; API routes return a JSON 404.
 - `supabase/migrations/0008_db_invariants_and_rpcs.sql` — invite/loyalty/status/cash-tender RPCs, write guards, audit logging, immutable UTC reservation overlap constraint, replica identity FULL, guarded FK validation, membership index guard, and orphan sequence cleanup. Present in the current project; verify during pilot checks.
 - `supabase/migrations/0009_order_contact_and_payment_settings.sql` — guest contact columns and per-restaurant payment/POS settings; present in the current project.
+- `supabase/migrations/0010_public_table_bookings.sql` — service-role-only availability/create RPCs, idempotency ledger, and table-status/reservation checks for guest bookings. Apply manually before using the Book tab.
+- `src/app/api/public/bookings/route.ts` and `src/lib/bookings/*` — same-origin/trusted-IP public boundary, validated date/party/time schemas, restaurant-timezone date chips, and narrow RPC response parsing.
+- `src/components/bookings/*` and `src/app/r/[slug]/book/page.tsx` — guest Order/Book tabs, party/day/time picker, contact form, confirmation card, conflict recovery, and live polling that follows staff table-status changes.
+- `tests/booking-dates.test.ts` and `tests/booking-schemas.test.ts` — timezone/date window, guest input validation, and public RPC response parsing coverage.
 - `src/lib/payments/actions.ts` and `src/lib/payments/schemas.ts` — owner-only Server Action and validation; `src/components/settings/payment-settings-form.tsx` — owner controls with read-only env status.
 - `src/lib/auth/roles.ts` — `canViewReports`, `canManageInventory`, and `landingPathForRole` keep financial/inventory surfaces and the kitchen station boundary in one place.
 - `tests/app-url.test.ts` and `tests/public-request.test.ts` — unit coverage for origin/IP rules; `tests/stubs/server-only.ts` — Vitest alias for server-only imports.

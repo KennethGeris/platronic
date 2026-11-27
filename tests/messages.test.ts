@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import en from "@/messages/en.json";
 import fr from "@/messages/fr.json";
+import { BOOKING_ERROR_CODES } from "@/lib/bookings/schemas";
 
 function keyPaths(value: Record<string, unknown>, prefix = ""): string[] {
   return Object.entries(value).flatMap(([key, child]) => {
@@ -14,5 +15,16 @@ function keyPaths(value: Record<string, unknown>, prefix = ""): string[] {
 describe("message catalogs", () => {
   it("has the same keys in English and French", () => {
     expect(keyPaths(fr).sort()).toEqual(keyPaths(en).sort());
+  });
+
+  it("has guest booking copy for every runtime key", () => {
+    for (const code of BOOKING_ERROR_CODES) {
+      expect(en.booking.errors).toHaveProperty(code);
+      expect(fr.booking.errors).toHaveProperty(code);
+    }
+    for (const key of ["today", "tomorrow", "loadError", "noSlots"] as const) {
+      expect(en.booking).toHaveProperty(key);
+      expect(fr.booking).toHaveProperty(key);
+    }
   });
 });

@@ -788,5 +788,66 @@
       "invalidModifier": "Un modificateur n'est plus disponible. Vérifiez votre choix.",
       "generic": "Impossible d'enregistrer le modificateur. Veuillez réessayer."
     }
+  },
+  "guestNav": {
+    "label": "Options du client",
+    "order": "Commander",
+    "book": "Réserver une table"
+  },
+  "guestHome": {
+    "eyebrow": "Bienvenue",
+    "subtitle": "Commandez à votre table ou réservez avant d'arriver.",
+    "orderTitle": "Commander à votre table",
+    "orderBody": "Scannez le code QR sur votre table pour voir le menu et envoyer votre commande à la cuisine.",
+    "scanHint": "Scannez le code QR de la table",
+    "bookTitle": "Réserver une table",
+    "bookBody": "Choisissez le nombre de personnes, le jour et l'heure. Les disponibilités suivent les changements de statut des tables.",
+    "bookAction": "Voir les disponibilités",
+    "poweredBy": "Propulsé par Platoric"
+  },
+  "booking": {
+    "title": "Réserver une table",
+    "subtitle": "Disponibilités en direct chez {restaurant}.",
+    "live": "Disponibilités en direct",
+    "confirmedTitle": "Table réservée",
+    "confirmedBody": "Votre réservation est enregistrée. Montrez cette référence à votre arrivée.",
+    "reference": "Référence",
+    "partyLabel": "Personnes",
+    "when": "Quand",
+    "tableLabel": "Table",
+    "again": "Réserver une autre table",
+    "backToOrder": "Retour à la commande",
+    "findTable": "Trouver une table",
+    "findTableHint": "Les heures sont affichées dans l'heure locale du restaurant.",
+    "partySize": "Nombre de personnes",
+    "fewerGuests": "Retirer une personne",
+    "moreGuests": "Ajouter une personne",
+    "day": "Jour",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "time": "Heure",
+    "checkedAt": "Vérifié à {time}",
+    "loading": "Vérification des disponibilités…",
+    "loadError": "Les disponibilités sont momentanément indisponibles. Veuillez réessayer.",
+    "noSlots": "Aucune table n'est libre pour ce nombre de personnes et ce jour. Essayez une autre date ou heure.",
+    "name": "Nom",
+    "namePlaceholder": "Votre nom",
+    "phone": "Téléphone",
+    "phonePlaceholder": "Un numéro où nous joindre",
+    "notes": "Notes",
+    "notesPlaceholder": "Chaise haute, célébration, besoins d'accessibilité",
+    "consent": "Vos renseignements sont partagés seulement avec ce restaurant pour cette réservation.",
+    "confirm": "Réserver {time}",
+    "pickTime": "Choisissez une heure",
+    "errors": {
+      "forbidden": "Cette demande de réservation a été refusée. Rechargez la page.",
+      "invalidInput": "Vérifiez vos renseignements et réessayez.",
+      "invalidSlot": "Cette heure n'est plus disponible. Choisissez-en une autre.",
+      "invalidDate": "Choisissez une date valide.",
+      "restaurantUnavailable": "Ce restaurant n'accepte pas les réservations en ligne.",
+      "slotUnavailable": "Cette heure vient d'être prise. Choisissez une autre heure libre.",
+      "rateLimited": "Trop de demandes. Attendez un moment et réessayez.",
+      "generic": "Impossible d'enregistrer la réservation. Veuillez réessayer."
+    }
   }
 }

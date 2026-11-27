@@ -195,7 +195,7 @@ All IDs are UUIDs except where noted. All tenant tables include `restaurant_id` 
 
 - **dining_tables** — `id`, `restaurant_id`, `label`, `seats`, `status`, `qr_token` (unique), timestamps.
 - **customers** — `id`, `restaurant_id`, `name`, `email`, `phone`, `notes`, `loyalty_points`, timestamps.
-- **reservations** — `id`, `restaurant_id`, `table_id`, customer name/phone, `party_size`, `reserved_at`, `duration_minutes`, `status`, `notes`.
+- **reservations** — `id`, `restaurant_id`, `table_id`, customer name/phone, `party_size`, `reserved_at`, `duration_minutes`, `status`, `notes`. Guest bookings insert `confirmed` rows with `created_by = null`; `booking_requests` stores the request id for idempotent replay. Public availability is derived from live `dining_tables.status` plus active, overlapping reservations in a service-role RPC.
 
 ### Sales
 
@@ -243,7 +243,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 
 ### Write queue (outbox)
 
-- Currently queued in Dexie: create order (staff and QR). Add item, update status, and create reservation are future outbox operations; each needs an idempotent server replay path first. Queued operations carry:
+- Currently queued in Dexie: create order (staff and QR). Add item, update status, and offline create reservation are future outbox operations; each needs an idempotent server replay path first. The online guest booking path already has idempotent replay through `booking_requests`, but it is not queued offline. Queued operations carry:
   - client-generated UUID,
   - operation type,
   - payload,
@@ -292,7 +292,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 
 ## 10. Testing and observability
 
-- **Unit:** Vitest for money formatting, role/permission helpers, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 25 test files / 170 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
+- **Unit:** Vitest for money formatting, role/permission helpers, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 29 test files / 192 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
 - **E2E (Phase 3+):** Playwright for signup → menu → order → payment and QR ordering is planned; no config or tests exist yet.
 - **CI:** GitHub Actions running lint, typecheck, unit tests, and build. All four pass on this working tree (`npm test -- --run`).
 - **Errors:** Sentry is planned for Phase 5; no SDK is integrated.
@@ -377,7 +377,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot — browser/pilot checks still outstanding |
 | 6. Floor plan & table service (post-MVP) | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
 
-As of 2026-11-27, Phases 1–4 and this hardening pass are committed on `master`: staff order intake, anonymous QR ordering, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, and the Dexie create-order outbox. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Most migrations 0003–0009 are present in the current project; confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 25 test files / 170 tests, and build pass on this tree.
+As of 2026-11-27, Phases 1–4 and this hardening pass are committed on `master`: staff order intake, anonymous QR ordering, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, and the Dexie create-order outbox. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Most migrations 0003–0009 are present in the current project; 0010 adds public table booking RPCs and still needs manual application. Confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 29 test files / 192 tests, and build pass on this tree.
 
 Phase scope follows the tiers in `product-strategy.md`: the 12-week plan is the narrow wedge (orders, QR, menu, tables, KDS, offline, EN/FR, CAD). Delivery, AI phone, gift cards, SMS marketing, and a website builder are add-ons or partners, not MVP deliverables.
 

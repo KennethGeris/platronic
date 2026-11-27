@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { GuestTabs } from "@/components/bookings/guest-tabs";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { PublicMenu } from "@/components/qr/public-menu";
@@ -98,6 +99,8 @@ export default async function PublicMenuPage({ params }: PageParams) {
   }
 
   const { restaurant, diningTable, categories, items } = data;
+  const encodedSlug = encodeURIComponent(slug);
+  const encodedTable = encodeURIComponent(table);
 
   return (
     <div className="min-h-dvh bg-background">
@@ -107,7 +110,12 @@ export default async function PublicMenuPage({ params }: PageParams) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl px-4 pb-16 pt-8">
+      <main className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-16 pt-8">
+        <GuestTabs
+          active="order"
+          orderHref={`/r/${encodedSlug}/${encodedTable}`}
+          bookHref={`/r/${encodedSlug}/book?table=${encodedTable}`}
+        />
         <PublicMenu
           slug={slug}
           tableToken={table}

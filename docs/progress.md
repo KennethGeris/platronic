@@ -27,10 +27,13 @@ Goal: close the review findings across the existing surfaces without changing pr
 - [x] Invite links carry a sanitized return path through sign-in/sign-up; invited staff create accounts without restaurant onboarding or email-rate-limit failures and land back on the invitation
 - [x] Public promotion page no longer offers sign-in/sign-up; optional `NEXT_PUBLIC_PORTAL_URL` host gate keeps staff routes on a separate subdomain while public QR routes stay available
 - [x] Guided `/quick-start` flow takes a new owner from signup to first item, table, QR menu, and real test order; the dashboard links to it and its checklist checks live data
-- [x] New tests: `tests/app-url.test.ts`, `tests/portal.test.ts`, `tests/public-request.test.ts`, `tests/quick-start.test.ts`, expanded order/payment/reservation/role/module tests
-- [x] Manual Supabase updates now include 0004/0005/0007/0008/0009 objects, confirmed by read-only probes
-- [ ] Confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
-- [ ] Complete browser and production/PWA checks in `docs/verification-checklist.md`
+- [x] Platepoint-inspired guest shell: Order/Book tabs on the QR menu, `/r/[slug]/book`, party stepper, 14-day chips, 30-minute time chips, contact form, confirmation card, and `slotUnavailable` recovery
+- [x] Live guest availability polls a service-role RPC; staff `dining_tables.status` changes and active reservations both remove slots, and the Book tab keeps the table token so guests can return to Order
+- [x] Public booking writes use UUID idempotency, same-origin/trusted-IP checks, rate limits, restaurant-timezone validation, and an atomic `create_public_booking` RPC with row locking and replay; no anon base-table access to table tokens, reservations, or guest phone numbers
+- [x] New tests: `tests/app-url.test.ts`, `tests/portal.test.ts`, `tests/public-request.test.ts`, `tests/quick-start.test.ts`, `tests/booking-dates.test.ts`, `tests/booking-schemas.test.ts`, expanded order/payment/reservation/role/module tests
+- [x] Manual Supabase updates now include 0004/0005/0007/0008/0009 objects, confirmed by read-only probes; 0010 is added for guest bookings and still needs manual application
+- [ ] Apply `supabase/migrations/0010_public_table_bookings.sql`, confirm 0003 composite FKs and 0006 realtime publication, then run `supabase/tests/two_tenant_rls.sql` in the Supabase SQL editor
+- [ ] Complete browser and production/PWA checks, including the guest booking flow, in `docs/verification-checklist.md`
 
 ### Phase 3 delivered checklist
 
@@ -163,9 +166,9 @@ Goal: close the review findings across the existing surfaces without changing pr
 - The service worker is not registered in development by design. Test offline behavior with `npm run build && npm run start`.
 - Authenticated pages are intentionally not cached by the service worker; shared tablets must not leak a previous user's data. Staff order writes and menu snapshots live in per-browser Dexie storage and are purged on sign-out.
 - Anonymous QR ordering deliberately bypasses RLS through `POST /api/public/orders`, which now requires a same-origin write, a proxy-trusted IP (fail-closed in production), a published slug, a live table token, and complete replay rows before using the service role. Rate limiting supports Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise it falls back to a per-instance in-memory bucket. Set the shared store before multi-instance production traffic.
-- Migrations `0003`–`0009` and `supabase/tests/two_tenant_rls.sql` still need manual application by the user in the Supabase SQL editor; `0008` and `0009` are not applied. The RPC-backed invite, loyalty, order-status, and cash-payment flows depend on `0008`; contact fields and owner payment controls depend on `0009`.
+- Migrations `0003`–`0010` and `supabase/tests/two_tenant_rls.sql` still need manual application by the user in the Supabase SQL editor; `0008`, `0009`, and `0010` are not confirmed applied. The RPC-backed invite, loyalty, order-status, and cash-payment flows depend on `0008`; contact fields and owner payment controls depend on `0009`; guest availability and booking depend on `0010`.
 - `NEXT_PUBLIC_APP_URL` is required in production for invite, signup, auth-callback, and QR URLs; the app-origin helper rejects request-derived origins there.
-- Automated checks pass on this working tree (`lint`, `typecheck`, 22 test files / 164 tests, `build`); no Supabase migration was applied, and no browser or production PWA check was completed in this pass.
+- Automated checks pass on this working tree (`lint`, `typecheck`, 29 test files / 192 tests, `build`); no Supabase migration was applied, and no browser, guest-booking, or production PWA check was completed in this pass.
 
 ## Environment notes
 
@@ -426,3 +429,12 @@ Goal: close the review findings across the existing surfaces without changing pr
 - Menu/table actions revalidate `/quick-start`, and the public order Route Handler revalidates quick-start, dashboard, and orders after a guest order so the final step updates on the next visit.
 - The auth callback now consumes pending restaurant metadata after email confirmation and clears it, closing the gap that previously dropped owner signup details.
 - Added `tests/quick-start.test.ts` and EN/FR copy. Verified on this tree: `npm run lint`, `npm run typecheck`, `npm test -- --run` (27 files, 182 tests), and `npm run build`. Browser verification of the guest test-order loop is still outstanding.
+
+### 2026-11-27 — Guest Order/Book experience with live availability
+
+- Reviewed the Platepoint demo guest shell and rebuilt the interaction pattern in Platoric: Order/Book tabs on the table QR menu, `/r/[slug]` landing, and `/r/[slug]/book` with the table token preserved for a clean return to ordering.
+- Added party stepper, 14-day and 30-minute time chips, guest contact form, confirmation card with reference, live refresh timestamp, and conflict recovery that clears an unavailable selection and asks for another time.
+- Added migration `0010_public_table_bookings.sql` with service-role-only `get_public_booking_availability` and `create_public_booking` RPCs. Availability follows restaurant-local time, past times, `dining_tables.status`, and active overlapping reservations; a waiter marking a table occupied or reserved removes it from the guest picker within the 20-second poll.
+- Booking is atomic: the RPC locks a sufficiently large available table, respects the existing overlap exclusion, writes a `confirmed` reservation with `created_by = null`, and replays by request id through `booking_requests`. Guests never receive base-table access to QR tokens, reservations, or other contact details.
+- Added same-origin/trusted-IP/rate-limit checks, restaurant-timezone validation, narrow RPC response parsing, staff revalidation, EN/FR copy, `tests/booking-dates.test.ts`, `tests/booking-schemas.test.ts`, and runtime-key coverage in `tests/messages.test.ts`.
+- A production HTTP smoke test caught missing `today`/`tomorrow` messages; they were added and the build plus public-route smoke test were re-run. Full checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run` (29 files, 192 tests), `npm run build`. Migration 0010 and browser end-to-end booking still need manual verification.
