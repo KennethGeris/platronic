@@ -8,6 +8,7 @@ import {
   BarChart3,
   Boxes,
   CalendarClock,
+  ChefHat,
   LayoutDashboard,
   Receipt,
   Settings,
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
 const moduleIcons: Record<ModuleId, LucideIcon> = {
   dashboard: LayoutDashboard,
   orders: Receipt,
+  kitchen: ChefHat,
   tables: Armchair,
   reservations: CalendarClock,
   menu: UtensilsCrossed,

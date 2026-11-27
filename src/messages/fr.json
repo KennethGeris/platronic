@@ -97,7 +97,8 @@
     "groupCatalog": "Catalogue",
     "groupBusiness": "Entreprise",
     "openMenu": "Ouvrir le menu",
-    "closeMenu": "Fermer le menu"
+    "closeMenu": "Fermer le menu",
+    "kitchenDisplay": "Affichage cuisine"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -624,5 +625,25 @@
       "signInRequired": "Connectez-vous d'abord avec le courriel invité.",
       "emailMismatch": "Cette invitation est pour un autre courriel. Connectez-vous avec le courriel invité."
     }
+  },
+  "kitchenDisplay": {
+    "title": "Affichage cuisine",
+    "subtitle": "Billets en direct pour les commandes placées, en préparation et prêtes.",
+    "empty": "Aucun billet actif. Les nouvelles commandes apparaissent ici automatiquement.",
+    "loadError": "Impossible de charger l'affichage cuisine. Vérifiez votre connexion et réessayez.",
+    "updateError": "Impossible de mettre à jour ce billet. Actualisez et réessayez.",
+    "refresh": "Actualiser",
+    "realtimeLive": "Mises à jour en direct activées",
+    "realtimeConnecting": "Connexion aux mises à jour en direct…",
+    "realtimeOffline": "Mises à jour en direct indisponibles — utilisez Actualiser",
+    "elapsedLabel": "Écoulé",
+    "orderNumber": "Commande n° {number}",
+    "tableLabel": "Table {table}",
+    "noTable": "À emporter",
+    "items": "Articles",
+    "noItems": "Aucun article indiqué",
+    "startPreparing": "Commencer la préparation",
+    "markReady": "Marquer prête",
+    "markServed": "Marquer servie"
   }
 }

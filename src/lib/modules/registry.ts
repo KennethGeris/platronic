@@ -4,6 +4,7 @@ import type { MemberRole } from "@/types/database";
 export const MODULE_IDS = [
   "dashboard",
   "orders",
+  "kitchen",
   "tables",
   "reservations",
   "menu",
@@ -54,6 +55,16 @@ export const MODULES: readonly ModuleDefinition[] = [
     core: false,
     defaultEnabled: true,
     phase: "3",
+  },
+  {
+    id: "kitchen",
+    href: "/kitchen",
+    labelKey: "kitchenDisplay",
+    group: "groupOperations",
+    allowedRoles: ["owner", "manager", "kitchen"],
+    core: false,
+    defaultEnabled: true,
+    phase: "4",
   },
   {
     id: "tables",

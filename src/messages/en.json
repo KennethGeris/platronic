@@ -97,7 +97,8 @@
     "groupCatalog": "Catalog",
     "groupBusiness": "Business",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "kitchenDisplay": "Kitchen display"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -624,5 +625,25 @@
       "signInRequired": "Sign in with the invited email first.",
       "emailMismatch": "This invitation is for a different email. Sign in with the invited email first."
     }
+  },
+  "kitchenDisplay": {
+    "title": "Kitchen display",
+    "subtitle": "Live tickets for placed, preparing, and ready orders.",
+    "empty": "No active tickets. New orders appear here automatically.",
+    "loadError": "Could not load the kitchen board. Check your connection and try again.",
+    "updateError": "Could not update this ticket. Refresh and try again.",
+    "refresh": "Refresh",
+    "realtimeLive": "Live updates on",
+    "realtimeConnecting": "Connecting to live updates…",
+    "realtimeOffline": "Live updates unavailable — use Refresh",
+    "elapsedLabel": "Elapsed",
+    "orderNumber": "Order #{number}",
+    "tableLabel": "Table {table}",
+    "noTable": "Takeout",
+    "items": "Items",
+    "noItems": "No items listed",
+    "startPreparing": "Start preparing",
+    "markReady": "Mark ready",
+    "markServed": "Mark served"
   }
 }
