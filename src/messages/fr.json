@@ -360,6 +360,18 @@
     "body": "L'application n'a pas pu joindre le serveur. Vérifiez votre connexion et réessayez. Les commandes en attente seront synchronisées automatiquement.",
     "retry": "Réessayer"
   },
+  "offlineQueue": {
+    "title": "File d'attente hors ligne",
+    "pending": "{count, plural, one {# commande en attente de synchronisation} other {# commandes en attente de synchronisation}}",
+    "failed": "{count, plural, one {# commande n'a pas pu être synchronisée} other {# commandes n'ont pas pu être synchronisées}}",
+    "syncing": "Synchronisation…",
+    "offline": "Hors ligne — les commandes sont enregistrées sur cet appareil.",
+    "retry": "Réessayer maintenant",
+    "lastError": "Dernier problème de synchronisation : {error}",
+    "queued": "Commande enregistrée hors ligne. Elle sera synchronisée automatiquement.",
+    "queueUnavailable": "Impossible d'enregistrer cette commande sur l'appareil. Veuillez réessayer.",
+    "menuCached": "Le menu est disponible hors ligne."
+  },
   "setup": {
     "title": "Connectez Supabase pour terminer la configuration",
     "body": "Ce projet est prêt, mais il lui faut une base de données et un fournisseur d'authentification. Créez un projet Supabase gratuit, puis exécutez la migration SQL dans supabase/migrations.",

@@ -6,9 +6,11 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth/dal";
 import { canRecordPayments, canTakeOrders } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
+import { listMenu } from "@/lib/menu/repository";
 import { calculateOrderTotals } from "@/lib/orders/pricing";
 import { canTransitionOrder } from "@/lib/orders/permissions";
 import {
+  clientCreatedAtSchema,
   itemQuantitySchema,
   optionalId,
   orderIdSchema,
@@ -18,7 +20,11 @@ import {
 } from "@/lib/orders/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { OrderStatus } from "@/types/database";
+import type {
+  MenuCategoryRow,
+  MenuItemRow,
+  OrderStatus,
+} from "@/types/database";
 
 export type OrderFormState = {
   error?:
@@ -33,6 +39,29 @@ export type OrderFormState = {
 };
 
 const notesSchema = z.string().trim().max(500).default("");
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/**
+ * A replayed order is only idempotent for the tenant that originally created
+ * it. A matching id from another restaurant is refused, never overwritten.
+ */
+async function findReplay(
+  admin: AdminClient,
+  orderId: string,
+  tenantId: string,
+): Promise<"absent" | "owned" | "foreign"> {
+  const { data: existing } = await admin
+    .from("orders")
+    .select("restaurant_id")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (!existing) {
+    return "absent";
+  }
+  return existing.restaurant_id === tenantId ? "owned" : "foreign";
+}
 
 function parseQuantities(formData: FormData): Map<string, number> {
   const quantities = new Map<string, number>();
@@ -58,17 +87,27 @@ export async function createOrderAction(
     return { error: "forbidden" };
   }
 
-  const idResult = optionalId.safeParse(formData.get("id") ?? "");
+  const idResult = optionalId.safeParse(
+    formData.get("orderId") ?? formData.get("id") ?? "",
+  );
+  const restaurantScopeResult = optionalId.safeParse(
+    formData.get("restaurantId") ?? "",
+  );
   const typeResult = orderTypeSchema.safeParse(formData.get("orderType"));
   const tableResult = optionalId.safeParse(formData.get("tableId") ?? "");
   const notesResult = notesSchema.safeParse(formData.get("notes") ?? "");
+  const clientCreatedAtResult = clientCreatedAtSchema.safeParse(
+    formData.get("clientCreatedAt") ?? undefined,
+  );
   const quantities = parseQuantities(formData);
 
   if (
     !idResult.success ||
+    !restaurantScopeResult.success ||
     !typeResult.success ||
     !tableResult.success ||
     !notesResult.success ||
+    !clientCreatedAtResult.success ||
     quantities.size === 0
   ) {
     return { error: "invalidInput" };
@@ -78,8 +117,28 @@ export async function createOrderAction(
   const orderId = idResult.data ?? randomUUID();
   const tableId = tableResult.data;
 
+  // Queued writes carry the tenant they were created for. A replay after a
+  // restaurant switch must never land in the newly active restaurant.
+  if (
+    restaurantScopeResult.data &&
+    restaurantScopeResult.data !== tenantId
+  ) {
+    return { error: "forbidden" };
+  }
+
   try {
     const admin = createAdminClient();
+
+    // Check before any table/menu validation: a replay is already authoritative.
+    const replay = await findReplay(admin, orderId, tenantId);
+    if (replay === "owned") {
+      revalidatePath("/orders");
+      revalidatePath("/dashboard");
+      return { success: true, orderId };
+    }
+    if (replay === "foreign") {
+      return { error: "forbidden" };
+    }
 
     if (tableId) {
       const { data: table } = await admin
@@ -128,8 +187,21 @@ export async function createOrderAction(
       total_cents: totals.totalCents,
       notes: notesResult.data || null,
       created_by: session.user.id,
+      client_created_at: clientCreatedAtResult.data,
     });
     if (orderError) {
+      // A concurrent replay can win the primary key race after the check above.
+      if (orderError.code === "23505") {
+        const raced = await findReplay(admin, orderId, tenantId);
+        if (raced === "owned") {
+          revalidatePath("/orders");
+          revalidatePath("/dashboard");
+          return { success: true, orderId };
+        }
+        if (raced === "foreign") {
+          return { error: "forbidden" };
+        }
+      }
       return { error: "generic" };
     }
 
@@ -252,4 +324,29 @@ export async function recordCashPaymentAction(
   revalidatePath("/orders");
   revalidatePath("/dashboard");
   return { success: true };
+}
+
+/** Used only to label client-generated outbox rows with the active tenant. */
+export async function getActiveRestaurantIdAction(): Promise<string> {
+  const session = await requireSession();
+  return session.restaurant.id;
+}
+
+/**
+ * Server-authoritative menu snapshot for offline display. The client may keep
+ * a copy in IndexedDB, but it can only be refreshed through this action and
+ * only for the restaurant in the current session.
+ */
+export async function fetchMenuSnapshotAction(
+  restaurantId: string,
+): Promise<{ categories: MenuCategoryRow[]; items: MenuItemRow[] }> {
+  const session = await requireSession();
+  if (
+    !canAccessModule(session.role, "orders") ||
+    session.restaurant.id !== restaurantId
+  ) {
+    throw new Error("forbidden");
+  }
+
+  return listMenu(session.restaurant.id);
 }

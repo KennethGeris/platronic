@@ -3,6 +3,9 @@ import { parseAmountToCents } from "@/lib/money";
 
 export const orderIdSchema = z.string().uuid();
 export const orderTypeSchema = z.enum(["dine_in", "takeout"]);
+export const clientCreatedAtSchema = z
+  .union([z.string().datetime(), z.literal("")])
+  .transform((value) => value || null);
 
 const optionalId = z
   .union([z.string().uuid(), z.literal("")])

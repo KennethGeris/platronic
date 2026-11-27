@@ -1,15 +1,16 @@
 /* Platoric service worker.
  *
- * Phase 1 scope:
+ * Scope:
  *  - precache the offline fallback page, manifest, and icons
- *  - cache static assets and public QR menu pages
+ *  - cache static assets and non-authenticated public QR menu pages
  *  - serve the offline page when a navigation cannot reach the network
  *
- * Authenticated app pages are intentionally NOT cached: shared tablets must not
- * leave a previous user's data in a shared cache. Phase 3 adds a per-user cache
- * that is purged on sign-out.
+ * Authenticated app pages and API responses are intentionally NOT cached:
+ * shared tablets must not leave a previous user's data in a shared cache.
+ * Staff outbox and menu snapshots live in per-browser IndexedDB and are purged
+ * on sign-out instead.
  */
-const VERSION = "platoric-v1";
+const VERSION = "platoric-v2";
 const CORE = [
   "/offline",
   "/manifest.webmanifest",
@@ -70,8 +71,10 @@ self.addEventListener("fetch", (event) => {
           return cached;
         }
         return fetch(request).then((response) => {
-          const copy = response.clone();
-          caches.open(VERSION).then((cache) => cache.put(request, copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(request, copy));
+          }
           return response;
         });
       }),
@@ -79,12 +82,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/r/")) {
+  // Only public QR menu pages are eligible. Never cache /app, /orders, /api,
+  // or any other authenticated route on a shared tablet.
+  const isPublicMenuPage = url.pathname === "/r" || url.pathname.startsWith("/r/");
+
+  if (isPublicMenuPage) {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(VERSION).then((cache) => cache.put(request, copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(request, copy));
+          }
           return response;
         })
         .catch(() =>
