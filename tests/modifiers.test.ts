@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateOrderTotals,
+  effectiveUnitPriceCents,
+  resolveModifierSelections,
+  sumModifierDeltaCents,
+} from "@/lib/orders/pricing";
+import type { ServerMenuModifier } from "@/lib/orders/types";
+
+const TENANT = "11111111-1111-4111-8111-111111111111";
+const OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
+const ITEM = "33333333-3333-4333-8333-333333333333";
+const OTHER_ITEM = "44444444-4444-4444-8444-444444444444";
+const ADDON = "55555555-5555-4555-8555-555555555555";
+const DISCOUNT = "66666666-6666-4666-8666-666666666666";
+const INACTIVE = "77777777-7777-4777-8777-777777777777";
+const FOREIGN = "88888888-8888-4888-8888-888888888888";
+
+function modifier(
+  id: string,
+  priceDeltaCents: number,
+  overrides: Partial<ServerMenuModifier> = {},
+): ServerMenuModifier {
+  return {
+    id,
+    restaurant_id: TENANT,
+    menu_item_id: ITEM,
+    name_en: "Modifier",
+    name_fr: "Modificateur",
+    price_delta_cents: priceDeltaCents,
+    is_active: true,
+    ...overrides,
+  };
+}
+
+const available = [
+  modifier(ADDON, 250),
+  modifier(DISCOUNT, -100),
+  modifier(INACTIVE, 500, { is_active: false }),
+  modifier(FOREIGN, 999, { restaurant_id: OTHER_TENANT }),
+  modifier("99999999-9999-4999-8999-999999999999", 75, {
+    menu_item_id: OTHER_ITEM,
+  }),
+];
+
+describe("modifier price deltas", () => {
+  it("sums positive and negative integer cent deltas", () => {
+    expect(sumModifierDeltaCents([{ priceDeltaCents: 250 }, { priceDeltaCents: -100 }])).toBe(150);
+    expect(effectiveUnitPriceCents(1200, 150)).toBe(1350);
+  });
+
+  it("rejects non-integer deltas and negative final prices", () => {
+    expect(() => sumModifierDeltaCents([{ priceDeltaCents: 1.5 }])).toThrow();
+    expect(() => effectiveUnitPriceCents(100, -200)).toThrow();
+  });
+});
+
+describe("resolveModifierSelections", () => {
+  it("accepts active modifiers belonging to the tenant and menu item", () => {
+    const result = resolveModifierSelections(
+      [ADDON, DISCOUNT],
+      available,
+      TENANT,
+      ITEM,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.modifiers.map((entry) => entry.id)).toEqual([ADDON, DISCOUNT]);
+    expect(result.deltaCents).toBe(150);
+  });
+
+  it("rejects inactive, cross-tenant, and foreign-item IDs", () => {
+    expect(
+      resolveModifierSelections([INACTIVE], available, TENANT, ITEM).ok,
+    ).toBe(false);
+    expect(resolveModifierSelections([FOREIGN], available, TENANT, ITEM).ok).toBe(
+      false,
+    );
+    expect(
+      resolveModifierSelections(
+        ["99999999-9999-4999-8999-999999999999"],
+        available,
+        TENANT,
+        ITEM,
+      ).ok,
+    ).toBe(false);
+  });
+
+  it("rejects unknown, duplicated, and wrong-tenant requests", () => {
+    const unknown = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    expect(resolveModifierSelections([unknown], available, TENANT, ITEM).ok).toBe(
+      false,
+    );
+    expect(resolveModifierSelections([ADDON, ADDON], available, TENANT, ITEM).ok).toBe(
+      false,
+    );
+    expect(resolveModifierSelections([ADDON], available, OTHER_TENANT, ITEM).ok).toBe(
+      false,
+    );
+  });
+});
+
+describe("server-side totals with modifiers", () => {
+  it("recalculates subtotal, tax, and total from server deltas", () => {
+    const totals = calculateOrderTotals([
+      { unitPriceCents: 1000, modifierDeltaCents: 250, taxRateBps: 500, quantity: 2 },
+      { unitPriceCents: 425, modifierDeltaCents: -100, taxRateBps: 500, quantity: 1 },
+    ]);
+
+    expect(totals).toEqual({
+      subtotalCents: 2825,
+      taxCents: 141,
+      totalCents: 2966,
+    });
+  });
+
+  it("ignores modifier deltas supplied as zero for legacy callers", () => {
+    expect(
+      calculateOrderTotals([
+        { unitPriceCents: 1000, taxRateBps: 500, quantity: 2 },
+      ]),
+    ).toEqual({ subtotalCents: 2000, taxCents: 100, totalCents: 2100 });
+  });
+});

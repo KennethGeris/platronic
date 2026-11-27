@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { requireSession } from "@/lib/auth/dal";
 import { canEditMenu } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
-import { listMenu } from "@/lib/menu/repository";
+import { listMenu, listMenuModifiers } from "@/lib/menu/repository";
 import { MenuManager } from "@/components/menu/menu-manager";
 import { ModuleLocked } from "@/components/module-locked";
 import { Alert } from "@/components/ui/alert";
@@ -17,8 +17,12 @@ export default async function MenuPage() {
   const t = await getTranslations("menuAdmin");
 
   let data;
+  let modifiers;
   try {
-    data = await listMenu(session.restaurant.id);
+    [data, modifiers] = await Promise.all([
+      listMenu(session.restaurant.id),
+      listMenuModifiers(session.restaurant.id),
+    ]);
   } catch {
     return <Alert variant="danger">{t("loadError")}</Alert>;
   }
@@ -27,6 +31,7 @@ export default async function MenuPage() {
     <MenuManager
       categories={data.categories}
       items={data.items}
+      modifiers={modifiers}
       canEdit={canEditMenu(session.role)}
     />
   );

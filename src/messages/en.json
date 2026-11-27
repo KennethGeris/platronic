@@ -645,5 +645,28 @@
     "startPreparing": "Start preparing",
     "markReady": "Mark ready",
     "markServed": "Mark served"
+  },
+  "modifiersUi": {
+    "title": "Modifiers",
+    "add": "Add modifier",
+    "choose": "Choose modifiers",
+    "empty": "No modifiers for this item yet.",
+    "nameEn": "Modifier name (English)",
+    "nameFr": "Modifier name (French)",
+    "priceDelta": "Price change (CAD)",
+    "priceWithModifiers": "Price with modifiers",
+    "archived": "Archived",
+    "archive": "Archive",
+    "restore": "Restore",
+    "edit": "Edit modifier",
+    "up": "Move up",
+    "down": "Move down",
+    "saved": "Modifier saved",
+    "errors": {
+      "invalidInput": "Check the modifier name and price change, then try again.",
+      "forbidden": "You don't have permission to manage modifiers.",
+      "invalidModifier": "A modifier is no longer available. Review your selection.",
+      "generic": "Could not save the modifier. Please try again."
+    }
   }
 }

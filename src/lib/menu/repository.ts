@@ -1,8 +1,16 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import type { MenuCategoryRow, MenuItemRow } from "@/types/database";
-import type { CategoryInput, MenuItemInput } from "./schemas";
+import type {
+  MenuCategoryRow,
+  MenuItemRow,
+  MenuModifierRow,
+} from "@/types/database";
+import type {
+  CategoryInput,
+  MenuItemInput,
+  MenuModifierInput,
+} from "./schemas";
 
 export type MenuData = {
   categories: MenuCategoryRow[];
@@ -175,5 +183,195 @@ export async function setMenuItemFields(
     .eq("restaurant_id", tenantId);
   if (error) {
     throw new Error(error.message);
+  }
+}
+
+/** All reads below take an explicit tenant id; RLS remains the backstop. */
+export async function listMenuModifiers(
+  tenantId: string,
+  menuItemIds?: readonly string[],
+): Promise<MenuModifierRow[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("menu_modifiers")
+    .select("*")
+    .eq("restaurant_id", tenantId);
+  if (menuItemIds) {
+    query = query.in("menu_item_id", [...menuItemIds]);
+  }
+
+  const { data, error } = await query
+    .order("menu_item_id", { ascending: true })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data ?? [];
+}
+
+export async function listActiveMenuModifiers(
+  tenantId: string,
+): Promise<MenuModifierRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("menu_modifiers")
+    .select("*")
+    .eq("restaurant_id", tenantId)
+    .eq("is_active", true)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data ?? [];
+}
+
+export async function menuItemBelongsToTenant(
+  tenantId: string,
+  menuItemId: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("menu_items")
+    .select("id")
+    .eq("id", menuItemId)
+    .eq("restaurant_id", tenantId)
+    .maybeSingle();
+  return !error && Boolean(data);
+}
+
+export async function menuModifierBelongsToTenant(
+  tenantId: string,
+  id: string,
+  menuItemId?: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("menu_modifiers")
+    .select("id")
+    .eq("id", id)
+    .eq("restaurant_id", tenantId);
+  if (menuItemId) {
+    query = query.eq("menu_item_id", menuItemId);
+  }
+  const { data, error } = await query.maybeSingle();
+  return !error && Boolean(data);
+}
+
+export async function insertMenuModifier(
+  tenantId: string,
+  menuItemId: string,
+  input: MenuModifierInput,
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("menu_modifiers").insert({
+    restaurant_id: tenantId,
+    menu_item_id: menuItemId,
+    name_en: input.nameEn,
+    name_fr: input.nameFr,
+    price_delta_cents: input.priceDeltaCents,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function updateMenuModifier(
+  tenantId: string,
+  id: string,
+  input: MenuModifierInput,
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("menu_modifiers")
+    .update({
+      name_en: input.nameEn,
+      name_fr: input.nameFr,
+      price_delta_cents: input.priceDeltaCents,
+    })
+    .eq("id", id)
+    .eq("restaurant_id", tenantId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function setMenuModifierActive(
+  tenantId: string,
+  id: string,
+  isActive: boolean,
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("menu_modifiers")
+    .update({ is_active: isActive })
+    .eq("id", id)
+    .eq("restaurant_id", tenantId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/**
+ * menu_modifiers has no sort_order column, so display order is the stable order
+ * of created_at (with id as tie-breaker). Moving a modifier swaps its timestamp
+ * with its neighbour; rows are always scoped to the tenant and menu item.
+ */
+export async function moveMenuModifier(
+  tenantId: string,
+  id: string,
+  menuItemId: string,
+  direction: "up" | "down",
+): Promise<void> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("menu_modifiers")
+    .select("id,created_at")
+    .eq("restaurant_id", tenantId)
+    .eq("menu_item_id", menuItemId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const rows = data ?? [];
+  const index = rows.findIndex((row) => row.id === id);
+  const neighbourIndex = direction === "up" ? index - 1 : index + 1;
+  if (index < 0 || neighbourIndex < 0 || neighbourIndex >= rows.length) {
+    return;
+  }
+
+  const current = rows[index];
+  const neighbour = rows[neighbourIndex];
+  const neighbourTime = Date.parse(neighbour.created_at);
+  if (Number.isNaN(neighbourTime)) {
+    return;
+  }
+  const currentCreatedAt = new Date(
+    direction === "up" ? neighbourTime - 1 : neighbourTime + 1,
+  ).toISOString();
+
+  const first = await supabase
+    .from("menu_modifiers")
+    // created_at is the stable display order for modifiers; the generated
+    // update type omits it, but the column exists in migration 0001.
+    .update({ created_at: currentCreatedAt } as never)
+    .eq("id", current.id)
+    .eq("restaurant_id", tenantId)
+    .eq("menu_item_id", menuItemId);
+  if (first.error) {
+    throw new Error(first.error.message);
+  }
+
+  const second = await supabase
+    .from("menu_modifiers")
+    .update({ created_at: current.created_at } as never)
+    .eq("id", neighbour.id)
+    .eq("restaurant_id", tenantId)
+    .eq("menu_item_id", menuItemId);
+  if (second.error) {
+    throw new Error(second.error.message);
   }
 }

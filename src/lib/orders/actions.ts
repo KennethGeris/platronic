@@ -6,18 +6,30 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth/dal";
 import { canRecordPayments, canTakeOrders } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
-import { listMenu } from "@/lib/menu/repository";
-import { calculateOrderTotals } from "@/lib/orders/pricing";
+import { listActiveMenuModifiers, listMenu } from "@/lib/menu/repository";
+import {
+  calculateOrderTotals,
+  effectiveUnitPriceCents,
+  MAX_MODIFIERS_PER_ITEM,
+  resolveModifierSelections,
+} from "@/lib/orders/pricing";
 import { canTransitionOrder } from "@/lib/orders/permissions";
 import {
   clientCreatedAtSchema,
+  decodeOrderItemRef,
   itemQuantitySchema,
+  ORDER_ITEM_REF_SEPARATOR,
   optionalId,
   orderIdSchema,
   orderTypeSchema,
   paymentSchema,
   statusSchema,
 } from "@/lib/orders/schemas";
+import type {
+  OrderItemModifierInsert,
+  PublicMenuModifier,
+  ServerMenuModifier,
+} from "@/lib/orders/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -32,6 +44,7 @@ export type OrderFormState = {
     | "forbidden"
     | "invalidTable"
     | "invalidItem"
+    | "invalidModifier"
     | "invalidStatus"
     | "generic";
   success?: boolean;
@@ -63,19 +76,100 @@ async function findReplay(
   return existing.restaurant_id === tenantId ? "owned" : "foreign";
 }
 
-function parseQuantities(formData: FormData): Map<string, number> {
-  const quantities = new Map<string, number>();
+type ParsedItemLine = {
+  menuItemId: string;
+  modifierIds: string[];
+  quantity: number;
+};
+
+/**
+ * Staff forms keep the existing `item-<id>` quantity fields. Selected modifier
+ * IDs are either encoded in that field name (the offline outbox shape) or sent
+ * as repeated `modifier-<itemId>` fields by the live client. Both forms carry
+ * IDs only; every price is re-read from the tenant menu below.
+ */
+function parseItemLines(formData: FormData): ParsedItemLine[] {
+  const modifiersByItem = new Map<string, string[]>();
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith("modifier-")) {
+      continue;
+    }
+    const itemResult = orderIdSchema.safeParse(key.slice("modifier-".length));
+    const modifierResult = orderIdSchema.safeParse(value);
+    if (!itemResult.success || !modifierResult.success) {
+      continue;
+    }
+    const ids = modifiersByItem.get(itemResult.data) ?? [];
+    if (ids.length < MAX_MODIFIERS_PER_ITEM) {
+      ids.push(modifierResult.data);
+      modifiersByItem.set(itemResult.data, ids);
+    }
+  }
+
+  const lines = new Map<string, ParsedItemLine>();
   for (const [key, value] of formData.entries()) {
     if (!key.startsWith("item-")) {
       continue;
     }
-    const idResult = orderIdSchema.safeParse(key.slice(5));
-    const quantityResult = itemQuantitySchema.safeParse(value);
-    if (idResult.success && quantityResult.success && quantityResult.data > 0) {
-      quantities.set(idResult.data, quantityResult.data);
+
+    const rawRef = key.slice("item-".length);
+    const decoded = decodeOrderItemRef(rawRef);
+    const encodedRef = rawRef.includes(ORDER_ITEM_REF_SEPARATOR);
+    let menuItemId: string;
+    let modifierIds: string[];
+    if (encodedRef) {
+      // Offline replays and the live form send IDs inside the item reference.
+      if (!decoded) {
+        continue;
+      }
+      menuItemId = decoded.menuItemId;
+      modifierIds = decoded.modifierIds;
+    } else if (orderIdSchema.safeParse(rawRef).success) {
+      // Legacy clients may send plain item IDs plus `modifier-<itemId>` fields.
+      menuItemId = rawRef;
+      modifierIds = modifiersByItem.get(rawRef) ?? [];
+    } else {
+      continue;
     }
+
+    const quantityResult = itemQuantitySchema.safeParse(value);
+    if (!quantityResult.success || quantityResult.data < 1) {
+      continue;
+    }
+    if (modifierIds.length > MAX_MODIFIERS_PER_ITEM) {
+      continue;
+    }
+
+    const lineKey = JSON.stringify([menuItemId, modifierIds]);
+    lines.set(lineKey, {
+      menuItemId,
+      modifierIds,
+      quantity: quantityResult.data,
+    });
   }
-  return quantities;
+
+  return [...lines.values()];
+}
+
+/** Migration 0007 is not in the generated Database type yet, so use a narrow local view. */
+type ModifierInsertAdmin = {
+  from(table: "order_item_modifiers"): {
+    insert(rows: OrderItemModifierInsert[]): Promise<{
+      error: { message: string; code?: string } | null;
+    }>;
+  };
+};
+
+async function insertOrderItemModifierRows(
+  admin: AdminClient,
+  rows: OrderItemModifierInsert[],
+): Promise<boolean> {
+  if (rows.length === 0) {
+    return true;
+  }
+  const table = admin as unknown as ModifierInsertAdmin;
+  const { error } = await table.from("order_item_modifiers").insert(rows);
+  return !error;
 }
 
 export async function createOrderAction(
@@ -99,7 +193,7 @@ export async function createOrderAction(
   const clientCreatedAtResult = clientCreatedAtSchema.safeParse(
     formData.get("clientCreatedAt") ?? undefined,
   );
-  const quantities = parseQuantities(formData);
+  const lines = parseItemLines(formData);
 
   if (
     !idResult.success ||
@@ -108,7 +202,7 @@ export async function createOrderAction(
     !tableResult.success ||
     !notesResult.success ||
     !clientCreatedAtResult.success ||
-    quantities.size === 0
+    lines.length === 0
   ) {
     return { error: "invalidInput" };
   }
@@ -152,27 +246,89 @@ export async function createOrderAction(
       }
     }
 
+    const menuItemIds = [...new Set(lines.map((line) => line.menuItemId))];
     const { data: menuRows, error: menuError } = await admin
       .from("menu_items")
       .select("id,name_en,name_fr,price_cents,tax_rate_bps")
       .eq("restaurant_id", tenantId)
       .eq("is_active", true)
       .eq("is_available", true)
-      .in("id", [...quantities.keys()]);
+      .in("id", menuItemIds);
 
-    if (menuError || !menuRows || menuRows.length !== quantities.size) {
+    if (menuError || !menuRows || menuRows.length !== menuItemIds.length) {
+      return { error: "invalidItem" };
+    }
+    const menuById = new Map(menuRows.map((menuItem) => [menuItem.id, menuItem]));
+    if (menuItemIds.some((id) => !menuById.has(id))) {
       return { error: "invalidItem" };
     }
 
-    const lines = menuRows.map((menuItem) => ({
-      menuItem,
-      quantity: quantities.get(menuItem.id) as number,
-    }));
+    // Re-read active modifiers for this tenant and these menu items. Any ID
+    // that is inactive, foreign, or attached to another item is refused.
+    const { data: modifierRows, error: modifierError } = await admin
+      .from("menu_modifiers")
+      .select(
+        "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_active",
+      )
+      .eq("restaurant_id", tenantId)
+      .eq("is_active", true)
+      .in("menu_item_id", menuItemIds);
+
+    if (modifierError || !modifierRows) {
+      return { error: "invalidModifier" };
+    }
+    const modifiersByItem = new Map<string, ServerMenuModifier[]>();
+    for (const modifier of modifierRows) {
+      const list = modifiersByItem.get(modifier.menu_item_id) ?? [];
+      list.push(modifier);
+      modifiersByItem.set(modifier.menu_item_id, list);
+    }
+
+    const pricedLines: {
+      menuItem: (typeof menuRows)[number];
+      quantity: number;
+      modifiers: ServerMenuModifier[];
+      unitPriceCents: number;
+    }[] = [];
+
+    for (const line of lines) {
+      const menuItem = menuById.get(line.menuItemId);
+      if (!menuItem) {
+        return { error: "invalidItem" };
+      }
+      const resolution = resolveModifierSelections(
+        line.modifierIds,
+        modifiersByItem.get(line.menuItemId) ?? [],
+        tenantId,
+        line.menuItemId,
+      );
+      if (!resolution.ok) {
+        return { error: "invalidModifier" };
+      }
+
+      let unitPriceCents: number;
+      try {
+        unitPriceCents = effectiveUnitPriceCents(
+          menuItem.price_cents,
+          resolution.deltaCents,
+        );
+      } catch {
+        return { error: "invalidItem" };
+      }
+
+      pricedLines.push({
+        menuItem,
+        quantity: line.quantity,
+        modifiers: resolution.modifiers,
+        unitPriceCents,
+      });
+    }
+
     const totals = calculateOrderTotals(
-      lines.map(({ menuItem, quantity }) => ({
-        unitPriceCents: menuItem.price_cents,
-        taxRateBps: menuItem.tax_rate_bps,
-        quantity,
+      pricedLines.map((line) => ({
+        unitPriceCents: line.unitPriceCents,
+        taxRateBps: line.menuItem.tax_rate_bps,
+        quantity: line.quantity,
       })),
     );
 
@@ -205,20 +361,52 @@ export async function createOrderAction(
       return { error: "generic" };
     }
 
-    const { error: itemsError } = await admin.from("order_items").insert(
-      lines.map(({ menuItem, quantity }) => ({
-        order_id: orderId,
-        menu_item_id: menuItem.id,
-        name_en: menuItem.name_en,
-        name_fr: menuItem.name_fr,
-        unit_price_cents: menuItem.price_cents,
-        quantity,
-        line_total_cents: menuItem.price_cents * quantity,
-      })),
+    const insertedLines: {
+      orderItemId: string;
+      modifiers: ServerMenuModifier[];
+    }[] = [];
+
+    for (const line of pricedLines) {
+      const { data: insertedItem, error: itemError } = await admin
+        .from("order_items")
+        .insert({
+          order_id: orderId,
+          menu_item_id: line.menuItem.id,
+          name_en: line.menuItem.name_en,
+          name_fr: line.menuItem.name_fr,
+          unit_price_cents: line.unitPriceCents,
+          quantity: line.quantity,
+          line_total_cents: line.unitPriceCents * line.quantity,
+          notes:
+            line.modifiers.map((modifier) => modifier.name_en).join(", ") || null,
+        })
+        .select("id")
+        .single();
+
+      if (itemError || !insertedItem) {
+        await admin.from("orders").delete().eq("id", orderId);
+        return { error: "generic" };
+      }
+      insertedLines.push({
+        orderItemId: insertedItem.id,
+        modifiers: line.modifiers,
+      });
+    }
+
+    const modifierRowsToInsert: OrderItemModifierInsert[] = insertedLines.flatMap(
+      ({ orderItemId, modifiers }) =>
+        modifiers.map((modifier) => ({
+          restaurant_id: tenantId,
+          order_id: orderId,
+          order_item_id: orderItemId,
+          menu_modifier_id: modifier.id,
+          name_en: modifier.name_en,
+          name_fr: modifier.name_fr,
+          price_delta_cents: modifier.price_delta_cents,
+        })),
     );
 
-    if (itemsError) {
-      // Avoid leaving a totals-only order if the second write fails.
+    if (!(await insertOrderItemModifierRows(admin, modifierRowsToInsert))) {
       await admin.from("orders").delete().eq("id", orderId);
       return { error: "generic" };
     }
@@ -349,4 +537,24 @@ export async function fetchMenuSnapshotAction(
   }
 
   return listMenu(session.restaurant.id);
+}
+
+/** Active, tenant-scoped modifiers for the staff order form. */
+export async function fetchActiveModifiersAction(): Promise<PublicMenuModifier[]> {
+  const session = await requireSession();
+  if (
+    !canAccessModule(session.role, "orders") ||
+    !canTakeOrders(session.role)
+  ) {
+    throw new Error("forbidden");
+  }
+
+  const modifiers = await listActiveMenuModifiers(session.restaurant.id);
+  return modifiers.map((modifier) => ({
+    id: modifier.id,
+    menuItemId: modifier.menu_item_id,
+    nameEn: modifier.name_en,
+    nameFr: modifier.name_fr,
+    priceDeltaCents: modifier.price_delta_cents,
+  }));
 }

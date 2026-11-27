@@ -1,7 +1,16 @@
 import type { NextRequest } from "next/server";
 import type { ErrorCode } from "@/lib/orders/public-errors";
-import { calculateOrderTotals } from "@/lib/orders/pricing";
-import { qrOrderSchema } from "@/lib/orders/schemas";
+import {
+  calculateOrderTotals,
+  effectiveUnitPriceCents,
+  resolveModifierSelections,
+} from "@/lib/orders/pricing";
+import { publicMenuQuerySchema, qrOrderSchema } from "@/lib/orders/schemas";
+import type {
+  OrderItemModifierInsert,
+  PublicMenuModifier,
+  ServerMenuModifier,
+} from "@/lib/orders/types";
 import { allowRequest } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -36,34 +45,191 @@ function errorResponse(code: ErrorCode, status: number) {
 type AdminClient = ReturnType<typeof createAdminClient>;
 type QrOrderInput = ReturnType<typeof qrOrderSchema.parse>;
 
+function toPublicModifier(modifier: ServerMenuModifier): PublicMenuModifier {
+  return {
+    id: modifier.id,
+    menuItemId: modifier.menu_item_id,
+    nameEn: modifier.name_en,
+    nameFr: modifier.name_fr,
+    priceDeltaCents: modifier.price_delta_cents,
+  };
+}
+
+/** Migration 0007 is not in the generated Database type yet. */
+type ModifierInsertAdmin = {
+  from(table: "order_item_modifiers"): {
+    insert(rows: OrderItemModifierInsert[]): Promise<{
+      error: { message: string; code?: string } | null;
+    }>;
+  };
+};
+
+async function insertOrderItemModifierRows(
+  admin: AdminClient,
+  rows: OrderItemModifierInsert[],
+): Promise<boolean> {
+  if (rows.length === 0) {
+    return true;
+  }
+  const table = admin as unknown as ModifierInsertAdmin;
+  const { error } = await table.from("order_item_modifiers").insert(rows);
+  return !error;
+}
+
+/**
+ * The QR page loads display-only modifier data here. The POST handler below
+ * always re-reads and revalidates the same rows before pricing an order.
+ */
+export async function GET(request: NextRequest) {
+  if (!isSameOrigin(request)) {
+    return errorResponse("forbidden", 403);
+  }
+
+  const parsed = publicMenuQuerySchema.safeParse({
+    slug: request.nextUrl.searchParams.get("slug") ?? "",
+    tableToken: request.nextUrl.searchParams.get("tableToken") ?? "",
+  });
+  if (!parsed.success) {
+    return errorResponse("invalidInput", 400);
+  }
+  if (
+    !(await allowRequest(`menu:${parsed.data.tableToken}:${requestIp(request)}`))
+  ) {
+    return errorResponse("rateLimited", 429);
+  }
+
+  const admin = createAdminClient();
+
+  try {
+    const { data: restaurant } = await admin
+      .from("restaurants")
+      .select("id")
+      .eq("slug", parsed.data.slug)
+      .eq("is_published", true)
+      .maybeSingle();
+    if (!restaurant) {
+      return errorResponse("invalidTable", 404);
+    }
+
+    const { data: table } = await admin
+      .from("dining_tables")
+      .select("id")
+      .eq("qr_token", parsed.data.tableToken)
+      .eq("restaurant_id", restaurant.id)
+      .maybeSingle();
+    if (!table) {
+      return errorResponse("invalidTable", 404);
+    }
+
+    const { data: modifiers, error } = await admin
+      .from("menu_modifiers")
+      .select(
+        "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_active",
+      )
+      .eq("restaurant_id", restaurant.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+
+    if (error || !modifiers) {
+      return errorResponse("generic", 500);
+    }
+
+    return Response.json(
+      { modifiers: modifiers.map(toPublicModifier) },
+      { status: 200 },
+    );
+  } catch {
+    return errorResponse("generic", 500);
+  }
+}
+
 async function placeQrOrder(
   admin: AdminClient,
   input: QrOrderInput,
   restaurantId: string,
   tableId: string,
-) {
-  const quantities = new Map<string, number>();
-  for (const item of input.items) {
-    quantities.set(item.menuItemId, item.quantity);
-  }
-
+): Promise<Response> {
+  const menuItemIds = [...new Set(input.items.map((item) => item.menuItemId))];
   const { data: menuRows, error: menuError } = await admin
     .from("menu_items")
     .select("id,name_en,name_fr,price_cents,tax_rate_bps")
     .eq("restaurant_id", restaurantId)
     .eq("is_active", true)
     .eq("is_available", true)
-    .in("id", [...quantities.keys()]);
+    .in("id", menuItemIds);
 
-  if (menuError || !menuRows || menuRows.length !== quantities.size) {
+  if (menuError || !menuRows || menuRows.length !== menuItemIds.length) {
     return errorResponse("invalidItem", 400);
+  }
+  const menuById = new Map(menuRows.map((menuItem) => [menuItem.id, menuItem]));
+
+  // Never trust client prices: re-fetch active tenant modifiers and validate
+  // every submitted ID against its menu item before calculating anything.
+  const { data: modifierRows, error: modifierError } = await admin
+    .from("menu_modifiers")
+    .select(
+      "id,restaurant_id,menu_item_id,name_en,name_fr,price_delta_cents,is_active",
+    )
+    .eq("restaurant_id", restaurantId)
+    .eq("is_active", true)
+    .in("menu_item_id", menuItemIds);
+
+  if (modifierError || !modifierRows) {
+    return errorResponse("invalidItem", 400);
+  }
+  const modifiersByItem = new Map<string, ServerMenuModifier[]>();
+  for (const modifier of modifierRows) {
+    const list = modifiersByItem.get(modifier.menu_item_id) ?? [];
+    list.push(modifier);
+    modifiersByItem.set(modifier.menu_item_id, list);
+  }
+
+  const pricedLines: {
+    menuItem: (typeof menuRows)[number];
+    quantity: number;
+    modifiers: ServerMenuModifier[];
+    unitPriceCents: number;
+  }[] = [];
+
+  for (const item of input.items) {
+    const menuItem = menuById.get(item.menuItemId);
+    if (!menuItem) {
+      return errorResponse("invalidItem", 400);
+    }
+    const resolution = resolveModifierSelections(
+      item.modifierIds,
+      modifiersByItem.get(item.menuItemId) ?? [],
+      restaurantId,
+      item.menuItemId,
+    );
+    if (!resolution.ok) {
+      return errorResponse("invalidItem", 400);
+    }
+
+    let unitPriceCents: number;
+    try {
+      unitPriceCents = effectiveUnitPriceCents(
+        menuItem.price_cents,
+        resolution.deltaCents,
+      );
+    } catch {
+      return errorResponse("invalidItem", 400);
+    }
+
+    pricedLines.push({
+      menuItem,
+      quantity: item.quantity,
+      modifiers: resolution.modifiers,
+      unitPriceCents,
+    });
   }
 
   const totals = calculateOrderTotals(
-    menuRows.map((menuItem) => ({
-      unitPriceCents: menuItem.price_cents,
-      taxRateBps: menuItem.tax_rate_bps,
-      quantity: quantities.get(menuItem.id) as number,
+    pricedLines.map((line) => ({
+      unitPriceCents: line.unitPriceCents,
+      taxRateBps: line.menuItem.tax_rate_bps,
+      quantity: line.quantity,
     })),
   );
 
@@ -105,22 +271,51 @@ async function placeQrOrder(
     return errorResponse("generic", 500);
   }
 
-  const { error: itemsError } = await admin.from("order_items").insert(
-    menuRows.map((menuItem) => {
-      const quantity = quantities.get(menuItem.id) as number;
-      return {
+  const insertedLines: {
+    orderItemId: string;
+    modifiers: ServerMenuModifier[];
+  }[] = [];
+
+  for (const line of pricedLines) {
+    const { data: insertedItem, error: itemError } = await admin
+      .from("order_items")
+      .insert({
         order_id: order.id,
-        menu_item_id: menuItem.id,
-        name_en: menuItem.name_en,
-        name_fr: menuItem.name_fr,
-        unit_price_cents: menuItem.price_cents,
-        quantity,
-        line_total_cents: menuItem.price_cents * quantity,
-      };
-    }),
+        menu_item_id: line.menuItem.id,
+        name_en: line.menuItem.name_en,
+        name_fr: line.menuItem.name_fr,
+        unit_price_cents: line.unitPriceCents,
+        quantity: line.quantity,
+        line_total_cents: line.unitPriceCents * line.quantity,
+        notes: line.modifiers.map((modifier) => modifier.name_en).join(", ") || null,
+      })
+      .select("id")
+      .single();
+
+    if (itemError || !insertedItem) {
+      await admin.from("orders").delete().eq("id", order.id);
+      return errorResponse("generic", 500);
+    }
+    insertedLines.push({
+      orderItemId: insertedItem.id,
+      modifiers: line.modifiers,
+    });
+  }
+
+  const modifierRowsToInsert: OrderItemModifierInsert[] = insertedLines.flatMap(
+    ({ orderItemId, modifiers }) =>
+      modifiers.map((modifier) => ({
+        restaurant_id: restaurantId,
+        order_id: order.id,
+        order_item_id: orderItemId,
+        menu_modifier_id: modifier.id,
+        name_en: modifier.name_en,
+        name_fr: modifier.name_fr,
+        price_delta_cents: modifier.price_delta_cents,
+      })),
   );
 
-  if (itemsError) {
+  if (!(await insertOrderItemModifierRows(admin, modifierRowsToInsert))) {
     await admin.from("orders").delete().eq("id", order.id);
     return errorResponse("generic", 500);
   }
