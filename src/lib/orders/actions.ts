@@ -624,6 +624,9 @@ export async function recordCashPaymentAction(
 
   revalidatePath("/orders");
   revalidatePath("/dashboard");
+  // The floor bill is computed from this tender too; without this the next
+  // navigation could render a stale server snapshot.
+  revalidatePath("/floor");
   return { success: true };
 }
 

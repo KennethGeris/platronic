@@ -668,8 +668,14 @@ export function LiveFloorView({
             table,
             filter: `restaurant_id=eq.${tenantId}`,
           },
-          () => {
+          (payload) => {
             void refresh();
+            // The bill detail is fetched separately from the floor snapshot.
+            // Order/payment writes must invalidate that detail too, otherwise
+            // a payment made on /orders stays stale on an already-open floor.
+            if (payload.table === "orders" || payload.table === "payments") {
+              setDetailVersion((version) => version + 1);
+            }
           },
         );
       }

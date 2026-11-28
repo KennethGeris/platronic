@@ -26,6 +26,22 @@ type RpcClient = {
   ): Promise<{ data: unknown; error: { message: string } | null }>;
 };
 
+/**
+ * A tender recorded from the Orders screen may only carry `order_id` (the
+ * legacy four-argument RPC). Session RPCs tag `table_session_id` directly.
+ * Accept either so the bill cannot undercount a paid order.
+ */
+export function paymentBelongsToSession(
+  payment: Pick<PaymentRow, "order_id" | "table_session_id">,
+  sessionId: string,
+  sessionOrderIds: ReadonlySet<string>,
+): boolean {
+  return (
+    payment.table_session_id === sessionId ||
+    sessionOrderIds.has(payment.order_id)
+  );
+}
+
 const sessionResultSchema = z
   .object({
     ok: z.boolean(),
@@ -165,6 +181,7 @@ export async function getSessionDetail(
 
   const orders = (ordersResult.data ?? []) as OrderRow[];
   const allItems = (itemsResult.data ?? []) as OrderItemRow[];
+  const sessionOrderIds = new Set(orders.map((order) => order.id));
   const splitIds = new Set(
     (splitsResult.data ?? []).map((split) => (split as BillSplitRow).id),
   );
@@ -175,8 +192,8 @@ export async function getSessionDetail(
       ...order,
       items: allItems.filter((item) => item.order_id === order.id),
     })),
-    payments: ((paymentsResult.data ?? []) as PaymentRow[]).filter(
-      (payment) => payment.table_session_id === sessionId,
+    payments: ((paymentsResult.data ?? []) as PaymentRow[]).filter((payment) =>
+      paymentBelongsToSession(payment, sessionId, sessionOrderIds),
     ),
     splits: (splitsResult.data ?? []) as BillSplitRow[],
     splitItems: ((splitItemsResult.data ?? []) as BillSplitItemRow[]).filter(
