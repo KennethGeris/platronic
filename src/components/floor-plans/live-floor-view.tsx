@@ -1085,6 +1085,7 @@ export function LiveFloorView({
                     canEditSplits={canEditBillSplits(role)}
                     canRecordPayments={canRecordPayments(role)}
                     paymentMethods={DEFAULT_PAYMENT_METHODS}
+                    onSaved={handleSaved}
                   />
 
                   {canManageSession ? (

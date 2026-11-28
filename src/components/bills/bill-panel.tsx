@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useCallback, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   recordSessionPaymentAction,
@@ -8,6 +8,7 @@ import {
 } from "@/lib/bills/actions";
 import {
   BILL_SPLIT_MODES,
+  billIsSettled,
   calculateEvenSplits,
   type BillSplitAssignment,
   type BillSplitMode,
@@ -28,6 +29,7 @@ type BillPanelProps = {
   canEditSplits: boolean;
   canRecordPayments: boolean;
   paymentMethods: ("cash" | "interac")[];
+  onSaved?: () => void;
 };
 
 const initialState: BillFormState = {};
@@ -48,6 +50,7 @@ function BillPanelContent({
   canEditSplits,
   canRecordPayments,
   paymentMethods,
+  onSaved,
 }: BillPanelProps & { bill: BillDetail }) {
   const t = useTranslations("billAdmin");
   const errors = useTranslations("billAdmin.errors");
@@ -57,13 +60,35 @@ function BillPanelContent({
   const locale = useLocale();
   const isFrench = locale.startsWith("fr");
   const moneyLocale = isFrench ? "fr-CA" : "en-CA";
+  const settled = billIsSettled(bill.balanceCents);
+
+  const handleSplitAction = useCallback(
+    async (previous: BillFormState, formData: FormData) => {
+      const result = await saveBillSplitsAction(previous, formData);
+      if (result.success) {
+        onSaved?.();
+      }
+      return result;
+    },
+    [onSaved],
+  );
+  const handlePaymentAction = useCallback(
+    async (previous: BillFormState, formData: FormData) => {
+      const result = await recordSessionPaymentAction(previous, formData);
+      if (result.success) {
+        onSaved?.();
+      }
+      return result;
+    },
+    [onSaved],
+  );
 
   const [splitState, splitAction, splitPending] = useActionState(
-    saveBillSplitsAction,
+    handleSplitAction,
     initialState,
   );
   const [paymentState, paymentAction, paymentPending] = useActionState(
-    recordSessionPaymentAction,
+    handlePaymentAction,
     initialState,
   );
   const [mode, setMode] = useState<BillSplitMode>("even");
@@ -137,6 +162,10 @@ function BillPanelContent({
           </dl>
         ) : null}
 
+        {settled ? (
+          <p className="text-sm font-medium text-emerald-700">{t("settled")}</p>
+        ) : null}
+
         {bill.splits.length > 0 ? (
           <ul className="divide-y divide-border rounded-md border border-border">
             {bill.splits.map((split) => (
@@ -160,7 +189,7 @@ function BillPanelContent({
           </ul>
         ) : null}
 
-        {canEditSplits ? (
+        {canEditSplits && !settled ? (
           <form action={splitAction} className="space-y-3 rounded-md border border-border bg-muted/30 p-4">
             <input type="hidden" name="sessionId" value={bill.sessionId} />
             <input
@@ -283,7 +312,7 @@ function BillPanelContent({
           </form>
         ) : null}
 
-        {canRecordPayments ? (
+        {canRecordPayments && !settled ? (
           <form
             action={paymentAction}
             className="space-y-3 rounded-md border border-border bg-muted/30 p-4"

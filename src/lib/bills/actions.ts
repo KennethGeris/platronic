@@ -7,7 +7,7 @@ import { requireSession } from "@/lib/auth/dal";
 import { canEditBillSplits, canRecordPayments } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { parseAmountToCents } from "@/lib/money";
-import { billSplitSchema } from "@/lib/bills/split";
+import { billIsSettled, billSplitSchema } from "@/lib/bills/split";
 import { getBillDetail } from "@/lib/bills/repository";
 import { createClient } from "@/lib/supabase/server";
 import type { BillFormState } from "./types";
@@ -80,8 +80,12 @@ export async function saveBillSplitsAction(
   if (!sessionId.success || !parsed.success) {
     return { error: "invalidInput" };
   }
-  if (!(await getBillDetail(session.restaurant.id, sessionId.data))) {
+  const bill = await getBillDetail(session.restaurant.id, sessionId.data);
+  if (!bill) {
     return { error: "invalidInput" };
+  }
+  if (billIsSettled(bill.balanceCents)) {
+    return { error: "alreadyPaid" };
   }
 
   const supabase = await createClient();
@@ -142,6 +146,9 @@ export async function recordSessionPaymentAction(
   const bill = await getBillDetail(session.restaurant.id, sessionId.data);
   if (!bill || !bill.orders.some((order) => order.id === orderId.data)) {
     return { error: "invalidInput" };
+  }
+  if (billIsSettled(bill.balanceCents)) {
+    return { error: "alreadyPaid" };
   }
 
   const supabase = await createClient();

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BILL_SPLIT_MODES,
   billBalanceCents,
+  billIsSettled,
   billSplitSchema,
   calculateEvenSplits,
   calculateGuestSplits,
@@ -233,6 +234,14 @@ describe("billBalanceCents", () => {
     expect(billBalanceCents(1000, 300)).toBe(700);
     expect(billBalanceCents(1000, 1000)).toBe(0);
     expect(billBalanceCents(1000, 1200)).toBe(0);
+  });
+});
+
+describe("billIsSettled", () => {
+  it("hides checkout controls only when nothing is owing", () => {
+    expect(billIsSettled(billBalanceCents(1000, 400))).toBe(false);
+    expect(billIsSettled(billBalanceCents(1000, 1000))).toBe(true);
+    expect(billIsSettled(billBalanceCents(0, 0))).toBe(true);
   });
 });
 

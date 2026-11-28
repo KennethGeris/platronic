@@ -167,6 +167,11 @@ export function billBalanceCents(totalCents: number, paidCents: number): number 
   return Math.max(0, totalCents - paidCents);
 }
 
+/** A settled bill has no tender left to record and no split work left to do. */
+export function billIsSettled(balanceCents: number): boolean {
+  return balanceCents <= 0;
+}
+
 export const billSplitAssignmentSchema = z.object({
   orderItemId: z.string().min(1),
   splitIndex: z.number().int().min(0).max(MAX_SPLIT_COUNT - 1),

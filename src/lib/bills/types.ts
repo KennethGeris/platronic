@@ -20,7 +20,7 @@ export type BillDetail = {
 
 export type BillFormState = {
   success?: true;
-  error?: "forbidden" | "invalidInput" | "conflict" | "generic";
+  error?: "forbidden" | "invalidInput" | "conflict" | "alreadyPaid" | "generic";
 };
 
 export type BillSplitFormInput = BillSplitInput;

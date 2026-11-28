@@ -1026,10 +1026,12 @@
     "total": "Total",
     "paidTotal": "Total payé",
     "splitSaved": "Part enregistrée",
+    "settled": "Facture réglée",
     "errors": {
       "forbidden": "Vous n'avez pas la permission de gérer cette facture.",
       "invalidInput": "Vérifiez les montants des parts et les détails du paiement, puis réessayez.",
       "conflict": "Cette facture a été modifiée ailleurs. Actualisez et réessayez.",
+      "alreadyPaid": "Cette facture est déjà réglée.",
       "generic": "Impossible d'enregistrer la facture. Veuillez réessayer."
     }
   }

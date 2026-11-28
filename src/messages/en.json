@@ -1026,10 +1026,12 @@
     "total": "Total",
     "paidTotal": "Paid total",
     "splitSaved": "Split saved",
+    "settled": "Bill settled",
     "errors": {
       "forbidden": "You do not have permission to manage this bill.",
       "invalidInput": "Check the split amounts and payment details, then try again.",
       "conflict": "This bill changed elsewhere. Refresh and try again.",
+      "alreadyPaid": "This bill is already paid.",
       "generic": "Could not save the bill. Please try again."
     }
   }
