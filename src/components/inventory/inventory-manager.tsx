@@ -9,6 +9,7 @@ import {
   updateInventoryItemAction,
   type InventoryFormState,
 } from "@/lib/inventory/actions";
+import { formatInventoryMeasurement } from "@/lib/inventory/format";
 import { isLowStock } from "@/lib/inventory/stock";
 import type { InventoryItemRow } from "@/types/database";
 import { Alert } from "@/components/ui/alert";
@@ -130,10 +131,9 @@ export function InventoryManager({ items, canEdit, canDelete }: Props) {
   const isFrench = locale.startsWith("fr");
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const formatQuantity = (value: number) =>
-    new Intl.NumberFormat(isFrench ? "fr-CA" : "en-CA", {
-      maximumFractionDigits: 2,
-    }).format(value);
+  const quantityLocale = isFrench ? "fr-CA" : "en-CA";
+  const measurement = (value: number, unit: string) =>
+    formatInventoryMeasurement(value, unit, quantityLocale);
 
   return (
     <div className="space-y-8">
@@ -232,7 +232,7 @@ export function InventoryManager({ items, canEdit, canDelete }: Props) {
                   <p>
                     <span className="text-muted-foreground">{t("quantity")}: </span>
                     <span className="font-semibold">
-                      {formatQuantity(item.quantity)} {item.unit}
+                      {measurement(item.quantity, item.unit)}
                     </span>
                   </p>
                   <p>
@@ -240,7 +240,7 @@ export function InventoryManager({ items, canEdit, canDelete }: Props) {
                       {t("lowStockThreshold")}:{" "}
                     </span>
                     <span className="font-semibold">
-                      {formatQuantity(item.low_stock_threshold)} {item.unit}
+                      {measurement(item.low_stock_threshold, item.unit)}
                     </span>
                   </p>
                 </CardContent>

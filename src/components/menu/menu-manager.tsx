@@ -2,7 +2,16 @@
 
 import { useEffect, useState, useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Archive, ArrowDown, ArrowUp, Pencil, Plus, RotateCcw } from "lucide-react";
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  Pencil,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import {
   createCategoryAction,
   createMenuModifierAction,
@@ -593,8 +602,12 @@ export function MenuManager({
               <p className="font-medium">
                 {localizedText(item.name_en, item.name_fr, isFrench)}
               </p>
-              {!item.is_active ? <Badge>{t("archived")}</Badge> : null}
-              {!item.is_available ? <Badge>{t("unavailable")}</Badge> : null}
+              {!item.is_active ? (
+                <Badge variant="neutral">{t("archived")}</Badge>
+              ) : null}
+              {!item.is_available ? (
+                <Badge variant="warning">{t("unavailable")}</Badge>
+              ) : null}
             </div>
             {item.description_en || item.description_fr ? (
               <p className="text-sm text-muted-foreground">
@@ -620,7 +633,13 @@ export function MenuManager({
                 field="is_available"
                 value={String(!item.is_available)}
                 label={item.is_available ? t("markUnavailable") : t("markAvailable")}
-                icon={<Archive className="size-4" />}
+                icon={
+                  item.is_available ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )
+                }
               />
               <ToggleForm
                 action={toggleMenuItemAction}

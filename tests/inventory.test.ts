@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatInventoryMeasurement } from "@/lib/inventory/format";
 import { inventoryItemSchema, parseQuantity } from "@/lib/inventory/schemas";
 import { isLowStock } from "@/lib/inventory/stock";
 
@@ -45,6 +46,33 @@ describe("inventoryItemSchema", () => {
         lowStockThreshold: "0",
       }).success,
     ).toBe(false);
+  });
+
+  it("rejects a numeric-only unit", () => {
+    expect(
+      inventoryItemSchema.safeParse({
+        name: "Chicken",
+        unit: "0.5",
+        quantity: "30",
+        lowStockThreshold: "5",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("formatInventoryMeasurement", () => {
+  it("renders a normal unit after the quantity", () => {
+    expect(formatInventoryMeasurement(30, "kg", "en-CA")).toBe("30 kg");
+  });
+
+  it("renders a numeric-only unit as an explicit pack size", () => {
+    expect(formatInventoryMeasurement(30, "0.5", "en-CA")).toBe("30 × 0.5");
+    expect(formatInventoryMeasurement(5, "0.5 kg", "en-CA")).toBe(
+      "5 × 0.5 kg",
+    );
+    expect(formatInventoryMeasurement(5, "kg 0.5", "en-CA")).toBe(
+      "5 kg × 0.5",
+    );
   });
 });
 

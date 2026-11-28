@@ -24,7 +24,13 @@ const quantityField = z
 
 export const inventoryItemSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
-  unit: z.string().trim().min(1).max(20).default("unit"),
+  unit: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20)
+    .refine((value) => /[^\d\s.,]/.test(value), "Unit must include a label")
+    .default("unit"),
   quantity: quantityField,
   lowStockThreshold: quantityField,
 });
