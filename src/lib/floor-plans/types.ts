@@ -27,6 +27,7 @@ export type SectionWrite = {
 
 export type TablePlacementWrite = {
   id: string;
+  label: string;
   seats: number;
   x: number;
   y: number;

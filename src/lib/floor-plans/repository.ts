@@ -240,6 +240,7 @@ export async function saveFloorPlan(
       .update({
         floor_plan_id: planId,
         section_id: sectionId,
+        label: placement.label,
         seats: placement.seats,
         x: placement.x,
         y: placement.y,

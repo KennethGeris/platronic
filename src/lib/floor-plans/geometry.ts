@@ -148,4 +148,19 @@ export const floorPlanSchema = z.object({
   gridSize: z.number().int().min(10).max(100),
 });
 
+/** Placement payload accepted by the save action; labels can be renamed here. */
+export const tablePlacementSchema = z.object({
+  id: z.string().uuid(),
+  label: z.string().trim().min(1).max(80),
+  seats: z.coerce.number().int().min(1).max(200),
+  x: z.coerce.number(),
+  y: z.coerce.number(),
+  width: z.coerce.number(),
+  height: z.coerce.number(),
+  shape: z.enum(TABLE_SHAPES),
+  rotation: z.coerce.number(),
+  sectionIndex: z.union([z.null(), z.coerce.number().int().min(0).max(100)]),
+  isActive: z.boolean(),
+});
+
 export type FloorPlanInput = z.infer<typeof floorPlanSchema>;

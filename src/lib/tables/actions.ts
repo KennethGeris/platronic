@@ -37,6 +37,12 @@ function newQrToken(): string {
 
 function revalidateTablePaths(): void {
   revalidatePath("/tables");
+  revalidatePath("/floor-plan");
+  revalidatePath("/floor");
+  revalidatePath("/kitchen");
+  revalidatePath("/orders");
+  revalidatePath("/reservations");
+  revalidatePath("/reports");
   revalidatePath("/r/[slug]/[table]", "page");
   revalidatePath("/r/[slug]/book", "page");
 }

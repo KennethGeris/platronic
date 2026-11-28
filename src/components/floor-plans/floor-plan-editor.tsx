@@ -9,9 +9,10 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { useTranslations } from "next-intl";
-import { Minus, Plus, Printer, RotateCcw, Trash } from "lucide-react";
+import { ChevronDown, Minus, Plus, Printer, RotateCcw, Trash } from "lucide-react";
 import {
   archiveFloorTableAction,
   createFloorTableAction,
@@ -43,6 +44,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 type Props = {
   snapshot: FloorSnapshot;
@@ -54,6 +56,7 @@ type Props = {
 
 type EditorPlan = FloorPlanInput;
 type EditorSection = SectionWrite & { id: string };
+type EditorPanel = "plan" | "sections" | "table" | "addTable" | "removeTable";
 type DragState = { id: string; offsetX: number; offsetY: number } | null;
 
 const INITIAL_STATE: FloorPlanFormState = {};
@@ -132,6 +135,48 @@ function FormFeedback({
   return null;
 }
 
+function AccordionCard({
+  panel,
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  panel: EditorPanel;
+  title: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const contentId = `floor-panel-${panel}`;
+
+  return (
+    <Card>
+      <CardHeader className="p-0">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={contentId}
+          className="flex w-full items-center justify-between gap-3 rounded-t-lg px-5 py-4 text-left text-lg font-semibold leading-tight tracking-tight hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+        >
+          <span className="min-w-0 break-words">{title}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              open ? "rotate-180" : "",
+            )}
+          />
+        </button>
+      </CardHeader>
+      <CardContent id={contentId} className="pt-0" hidden={!open}>
+        {children}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function FloorPlanEditor({
   snapshot,
   canEdit,
@@ -156,6 +201,7 @@ export function FloorPlanEditor({
   );
   const [tables, setTables] = useState<DiningTableRow[]>(snapshot.tables);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [openPanel, setOpenPanel] = useState<EditorPanel | null>("plan");
   const [syncedSnapshotKey, setSyncedSnapshotKey] = useState<string | null>(null);
   const [scale, setScale] = useState(1);
   const [dirty, setDirty] = useState(false);
@@ -261,6 +307,7 @@ export function FloorPlanEditor({
     () =>
       tables.map((table) => ({
         id: table.id,
+        label: table.label,
         seats: safeInt(table.seats, 1, 200, 2),
         x: safeNumber(table.x, 0),
         y: safeNumber(table.y, 0),
@@ -285,6 +332,17 @@ export function FloorPlanEditor({
     if (canEdit) {
       setDirty(true);
     }
+  }
+
+  function togglePanel(panel: EditorPanel) {
+    setOpenPanel((current) => (current === panel ? null : panel));
+  }
+
+  function selectTable(id: string | null) {
+    setSelectedId(id);
+    setOpenPanel((current) =>
+      id ? "table" : current === "table" ? null : current,
+    );
   }
 
   function updatePlan(patch: Partial<EditorPlan>) {
@@ -408,7 +466,7 @@ export function FloorPlanEditor({
       offsetX: point.x - table.x,
       offsetY: point.y - table.y,
     });
-    setSelectedId(table.id);
+    selectTable(table.id);
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -571,7 +629,7 @@ export function FloorPlanEditor({
                     width={plan.width}
                     height={plan.height}
                     fill={`url(#${gridPatternId})`}
-                    onClick={() => setSelectedId(null)}
+                    onClick={() => selectTable(null)}
                   />
 
                   {sections.map((section, index) => {
@@ -643,12 +701,12 @@ export function FloorPlanEditor({
                         onPointerCancel={(event) => handlePointerUp(event, table)}
                         onClick={(event) => {
                           event.stopPropagation();
-                          setSelectedId(table.id);
+                          selectTable(table.id);
                         }}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            setSelectedId(table.id);
+                            selectTable(table.id);
                             return;
                           }
                           if (!canEdit) {
@@ -851,11 +909,13 @@ export function FloorPlanEditor({
               <form action={saveAction} className="space-y-4">
                 <FormFeedback state={saveState} successMessage={t("saved")} />
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t("planName")}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 sm:grid-cols-2">
+                <AccordionCard
+                  panel="plan"
+                  title={t("planName")}
+                  open={openPanel === "plan"}
+                  onToggle={() => togglePanel("plan")}
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor="floor-plan-name">{t("planName")}</Label>
                       <Input
@@ -928,12 +988,16 @@ export function FloorPlanEditor({
                         }
                       />
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </AccordionCard>
 
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between gap-2">
-                    <CardTitle>{t("sections")}</CardTitle>
+                <AccordionCard
+                  panel="sections"
+                  title={t("sections")}
+                  open={openPanel === "sections"}
+                  onToggle={() => togglePanel("sections")}
+                >
+                  <div className="mb-3 flex justify-end">
                     <Button
                       type="button"
                       size="sm"
@@ -943,8 +1007,8 @@ export function FloorPlanEditor({
                       <Plus className="size-4" />
                       {t("addSection")}
                     </Button>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
+                  </div>
+                  <div className="space-y-3">
                     {sections.length === 0 ? (
                       <p className="text-sm text-muted-foreground">{t("empty")}</p>
                     ) : (
@@ -1027,22 +1091,38 @@ export function FloorPlanEditor({
                         </div>
                       ))
                     )}
-                  </CardContent>
-                </Card>
+                  </div>
+                </AccordionCard>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>
-                      {selectedTable ? selectedTable.label : t("selectTable")}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
+                <AccordionCard
+                  panel="table"
+                  title={selectedTable ? selectedTable.label : t("selectTable")}
+                  open={openPanel === "table"}
+                  onToggle={() => togglePanel("table")}
+                >
+                  <div className="space-y-3">
                     {!selectedTable ? (
                       <p className="text-sm text-muted-foreground">
                         {t("selectTable")}
                       </p>
                     ) : (
                       <>
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`table-label-${selectedTable.id}`}>
+                            {t("tableLabel")}
+                          </Label>
+                          <Input
+                            id={`table-label-${selectedTable.id}`}
+                            value={selectedTable.label}
+                            maxLength={80}
+                            required
+                            onChange={(event) =>
+                              updateTable(selectedTable.id, {
+                                label: event.target.value,
+                              })
+                            }
+                          />
+                        </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant={STATUS_VARIANTS[selectedTable.status]}>
                             {statusT(selectedTable.status)}
@@ -1271,8 +1351,8 @@ export function FloorPlanEditor({
                         </a>
                       </>
                     )}
-                  </CardContent>
-                </Card>
+                  </div>
+                </AccordionCard>
 
                 <input
                   type="hidden"
@@ -1300,88 +1380,88 @@ export function FloorPlanEditor({
                 </Button>
               </form>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>{t("addTable")}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <form action={createAction} className="space-y-3">
-                    <FormFeedback
-                      state={createState}
-                      successMessage={tablesT("saved")}
-                    />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5 sm:col-span-2">
-                        <Label htmlFor="new-floor-table-label">
-                          {t("tableLabel")}
-                        </Label>
-                        <Input
-                          id="new-floor-table-label"
-                          name="label"
-                          maxLength={80}
-                          required
-                          placeholder="T4"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="new-floor-table-seats">
-                          {t("seats")}
-                        </Label>
-                        <Input
-                          id="new-floor-table-seats"
-                          name="seats"
-                          type="number"
-                          min={1}
-                          max={200}
-                          defaultValue={2}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="new-floor-table-shape">
-                          {t("shape")}
-                        </Label>
-                        <select
-                          id="new-floor-table-shape"
-                          name="shape"
-                          defaultValue="round"
-                          className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
-                        >
-                          {TABLE_SHAPES.map((shape) => (
-                            <option key={shape} value={shape}>
-                              {t(shape)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+              <AccordionCard
+                panel="addTable"
+                title={t("addTable")}
+                open={openPanel === "addTable"}
+                onToggle={() => togglePanel("addTable")}
+              >
+                <form action={createAction} className="space-y-3">
+                  <FormFeedback
+                    state={createState}
+                    successMessage={tablesT("saved")}
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="new-floor-table-label">
+                        {t("tableLabel")}
+                      </Label>
+                      <Input
+                        id="new-floor-table-label"
+                        name="label"
+                        maxLength={80}
+                        required
+                        placeholder="T4"
+                      />
                     </div>
-                    <Button type="submit" disabled={createPending} className="w-full">
-                      {createPending ? common("saving") : t("addTable")}
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="new-floor-table-seats">
+                        {t("seats")}
+                      </Label>
+                      <Input
+                        id="new-floor-table-seats"
+                        name="seats"
+                        type="number"
+                        min={1}
+                        max={200}
+                        defaultValue={2}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="new-floor-table-shape">
+                        {t("shape")}
+                      </Label>
+                      <select
+                        id="new-floor-table-shape"
+                        name="shape"
+                        defaultValue="round"
+                        className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
+                      >
+                        {TABLE_SHAPES.map((shape) => (
+                          <option key={shape} value={shape}>
+                            {t(shape)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <Button type="submit" disabled={createPending} className="w-full">
+                    {createPending ? common("saving") : t("addTable")}
+                  </Button>
+                </form>
+              </AccordionCard>
 
               {selectedTable ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{selectedTable.label}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <form action={archiveFloorTableAction}>
-                      <input type="hidden" name="id" value={selectedTable.id} />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        variant="danger"
-                        className="w-full"
-                      >
-                        <Trash className="size-4" />
-                        {t("remove")}
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
+                <AccordionCard
+                  panel="removeTable"
+                  title={selectedTable.label}
+                  open={openPanel === "removeTable"}
+                  onToggle={() => togglePanel("removeTable")}
+                >
+                  <form action={archiveFloorTableAction}>
+                    <input type="hidden" name="id" value={selectedTable.id} />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="danger"
+                      className="w-full"
+                    >
+                      <Trash className="size-4" />
+                      {t("remove")}
+                    </Button>
+                  </form>
+                </AccordionCard>
               ) : null}
             </>
           )}

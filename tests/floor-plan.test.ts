@@ -5,6 +5,7 @@ import {
   clampPlacement,
   floorPlanSchema,
   snapToGrid,
+  tablePlacementSchema,
   type FloorTablePlacement,
 } from "@/lib/floor-plans/geometry";
 
@@ -176,5 +177,33 @@ describe("floorPlanSchema", () => {
     expect(floorPlanSchema.safeParse({ ...valid, gridSize: 9 }).success).toBe(false);
     expect(floorPlanSchema.safeParse({ ...valid, gridSize: 101 }).success).toBe(false);
     expect(floorPlanSchema.safeParse({ ...valid, gridSize: 12.5 }).success).toBe(false);
+  });
+});
+
+describe("tablePlacementSchema", () => {
+  const base = {
+    id: "22222222-2222-4222-8222-222222222222",
+    label: "T1",
+    seats: 4,
+    x: 100,
+    y: 100,
+    width: 80,
+    height: 80,
+    shape: "round",
+    rotation: 0,
+    sectionIndex: null,
+    isActive: true,
+  };
+
+  it("accepts a renamed table label", () => {
+    expect(tablePlacementSchema.parse({ ...base, label: "  Window 2  " })).toEqual({
+      ...base,
+      label: "Window 2",
+    });
+  });
+
+  it("rejects blank and overlong labels", () => {
+    expect(tablePlacementSchema.safeParse({ ...base, label: "   " }).success).toBe(false);
+    expect(tablePlacementSchema.safeParse({ ...base, label: "x".repeat(81) }).success).toBe(false);
   });
 });

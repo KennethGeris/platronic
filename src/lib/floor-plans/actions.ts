@@ -11,6 +11,7 @@ import { listTables } from "@/lib/tables/repository";
 import {
   clampPlacement,
   floorPlanSchema,
+  tablePlacementSchema,
   TABLE_SHAPES,
 } from "@/lib/floor-plans/geometry";
 import { archiveFloorTable, createFloorTable, getFloorSnapshot, saveFloorPlan } from "@/lib/floor-plans/repository";
@@ -23,19 +24,6 @@ const sectionSchema = z.object({
     .trim()
     .regex(/^#[0-9a-fA-F]{6}$/, "Section colour must be a hex value"),
   sortOrder: z.coerce.number().int().min(0).max(100),
-});
-
-const placementSchema = z.object({
-  id: z.string().uuid(),
-  seats: z.coerce.number().int().min(1).max(200),
-  x: z.coerce.number(),
-  y: z.coerce.number(),
-  width: z.coerce.number(),
-  height: z.coerce.number(),
-  shape: z.enum(TABLE_SHAPES),
-  rotation: z.coerce.number(),
-  sectionIndex: z.union([z.null(), z.coerce.number().int().min(0).max(100)]),
-  isActive: z.boolean(),
 });
 
 async function requirePlanEditor(): Promise<ActiveSession | null> {
@@ -68,6 +56,11 @@ function revalidateFloorPaths(): void {
   revalidatePath("/floor-plan");
   revalidatePath("/floor");
   revalidatePath("/tables");
+  revalidatePath("/kitchen");
+  revalidatePath("/orders");
+  revalidatePath("/reservations");
+  revalidatePath("/reports");
+  revalidatePath("/r/[slug]/[table]", "page");
 }
 
 export async function saveFloorPlanAction(
@@ -82,7 +75,7 @@ export async function saveFloorPlanAction(
   const plan = floorPlanSchema.safeParse(parseJson(formData.get("plan")));
   const sections = z.array(sectionSchema).max(20).safeParse(parseJson(formData.get("sections")));
   const placements = z
-    .array(placementSchema)
+    .array(tablePlacementSchema)
     .max(500)
     .safeParse(parseJson(formData.get("tables")));
   if (!plan.success || !sections.success || !placements.success) {
@@ -111,7 +104,7 @@ export async function saveFloorPlanAction(
         ...clampPlacement(
           {
             id: table.id,
-            label: table.label,
+            label: placement.label,
             seats: placement.seats,
             x: placement.x,
             y: placement.y,
