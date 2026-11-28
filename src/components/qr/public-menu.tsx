@@ -511,6 +511,38 @@ export function PublicMenu({
                 </fieldset>
               ) : null}
 
+              {mode === "online" ? (
+                <fieldset className="space-y-2 rounded-lg border border-border p-3">
+                  <legend className="px-1 text-sm font-semibold">
+                    {t("paymentTitle")}
+                  </legend>
+                  <div className="flex items-start gap-2 rounded-md border border-dashed border-border p-3 opacity-80">
+                    <input
+                      id="qr-payment-card"
+                      type="radio"
+                      name="paymentMethod"
+                      disabled
+                      aria-describedby="qr-payment-card-hint"
+                      className="mt-1"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Label htmlFor="qr-payment-card">
+                        {t("cardPaymentLabel")}
+                      </Label>
+                      <p
+                        id="qr-payment-card-hint"
+                        className="text-xs text-muted-foreground"
+                      >
+                        {t("cardPaymentHint")}
+                      </p>
+                    </div>
+                    <Badge variant="warning" className="shrink-0">
+                      {common("comingSoon")}
+                    </Badge>
+                  </div>
+                </fieldset>
+              ) : null}
+
               <div className="space-y-1.5">
                 <Label htmlFor="qr-notes">{t("notesLabel")}</Label>
                 <Input
