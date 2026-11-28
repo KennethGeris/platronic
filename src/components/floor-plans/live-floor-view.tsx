@@ -25,6 +25,7 @@ import {
   canRecordPayments,
   canViewBillTotals,
 } from "@/lib/auth/roles";
+import { billableOrders } from "@/lib/bills/eligibility";
 import { billBalanceCents } from "@/lib/bills/split";
 import type { BillDetail } from "@/lib/bills/types";
 import { fetchFloorSnapshotAction } from "@/lib/floor-plans/actions";
@@ -149,7 +150,8 @@ function elapsedMinutes(openedAt: string, now: number): number | null {
 }
 
 function toBillDetail(detail: SessionDetail): BillDetail {
-  const totalCents = detail.orders.reduce(
+  const orders = billableOrders(detail.orders);
+  const totalCents = orders.reduce(
     (sum, order) => sum + order.total_cents,
     0,
   );
@@ -162,7 +164,7 @@ function toBillDetail(detail: SessionDetail): BillDetail {
     totalCents,
     paidCents,
     balanceCents: billBalanceCents(totalCents, paidCents),
-    orders: detail.orders,
+    orders,
     payments: detail.payments,
     splits: detail.splits,
     splitItems: detail.splitItems,

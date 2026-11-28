@@ -152,6 +152,7 @@ export async function getSessionDetail(
         .select("*")
         .eq("restaurant_id", tenantId)
         .eq("table_session_id", sessionId)
+        .neq("status", "cancelled")
         .order("created_at", { ascending: true }),
       supabase
         .from("order_items")

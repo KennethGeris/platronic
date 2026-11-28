@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSessionDetail } from "@/lib/table-sessions/repository";
+import { billableOrders } from "@/lib/bills/eligibility";
 import { billBalanceCents } from "@/lib/bills/split";
 import type { BillDetail } from "./types";
 
@@ -13,7 +14,8 @@ export async function getBillDetail(
     return null;
   }
 
-  const totalCents = detail.orders.reduce(
+  const orders = billableOrders(detail.orders);
+  const totalCents = orders.reduce(
     (sum, order) => sum + order.total_cents,
     0,
   );
@@ -27,7 +29,7 @@ export async function getBillDetail(
     totalCents,
     paidCents,
     balanceCents: billBalanceCents(totalCents, paidCents),
-    orders: detail.orders,
+    orders,
     payments: detail.payments,
     splits: detail.splits,
     splitItems: detail.splitItems,
