@@ -45,6 +45,7 @@ import {
   linkOrderToSessionAction,
   mergeTableSessionAction,
   openTableSessionAction,
+  reconcileOpenSessionOrdersAction,
   seatReservationAction,
   transferTableSessionAction,
 } from "@/lib/table-sessions/actions";
@@ -359,7 +360,7 @@ function SeatForm({
           required
         />
       </div>
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" size="md" disabled={pending}>
         {pending ? common("saving") : t("seat")}
       </Button>
     </form>
@@ -414,7 +415,7 @@ function TransferForm({
           ))}
         </select>
       </div>
-      <Button type="submit" size="sm" variant="outline" disabled={pending || tables.length === 0}>
+      <Button type="submit" size="md" variant="outline" disabled={pending || tables.length === 0}>
         {pending ? common("saving") : t("transfer")}
       </Button>
     </form>
@@ -471,7 +472,7 @@ function MergeForm({
       </div>
       <Button
         type="submit"
-        size="sm"
+        size="md"
         variant="outline"
         disabled={pending || sessions.length === 0}
       >
@@ -536,7 +537,7 @@ function CloseForm({
       {queued ? <Alert variant="success">{t("queued")}</Alert> : null}
       {queueFailed ? <Alert variant="danger">{t("queueFailed")}</Alert> : null}
       <input type="hidden" name="sessionId" value={sessionId} />
-      <Button type="submit" size="sm" variant="danger" disabled={pending}>
+      <Button type="submit" size="md" variant="danger" disabled={pending}>
         {pending ? common("saving") : sessionT("closeSession")}
       </Button>
     </form>
@@ -620,6 +621,29 @@ export function LiveFloorView({
     void refresh();
     setDetailVersion((version) => version + 1);
   }, [refresh]);
+
+  useEffect(() => {
+    if (!canManageSession) {
+      return;
+    }
+    let disposed = false;
+    void (async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return;
+      }
+      try {
+        await reconcileOpenSessionOrdersAction();
+      } catch {
+        // Refresh below still shows the current authoritative snapshot.
+      }
+      if (!disposed) {
+        await refresh();
+      }
+    })();
+    return () => {
+      disposed = true;
+    };
+  }, [canManageSession, refresh]);
 
   // New server snapshots replace local realtime drafts without an effect.
   if (snapshot !== syncedSnapshot) {
@@ -811,7 +835,7 @@ export function LiveFloorView({
           </span>
           <Button
             type="button"
-            size="sm"
+            size="md"
             variant="outline"
             onClick={() => void refresh()}
           >
@@ -967,7 +991,7 @@ export function LiveFloorView({
                               name="reservationId"
                               value={reservation.id}
                             />
-                            <Button type="submit" size="sm" variant="outline">
+                            <Button type="submit" size="md" variant="outline">
                               {t("seatReservation")}
                             </Button>
                           </form>
@@ -1132,7 +1156,7 @@ export function LiveFloorView({
                                 ))}
                               </select>
                             </div>
-                            <Button type="submit" size="sm" variant="outline">
+                            <Button type="submit" size="md" variant="outline">
                               {sessionT("linkOrder")}
                             </Button>
                           </form>

@@ -9,6 +9,7 @@ import {
   canViewBillTotals,
 } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
+import { getFloorSnapshot } from "@/lib/floor-plans/repository";
 import { tableBelongsToTenant } from "@/lib/tables/repository";
 import { getReservation } from "@/lib/reservations/repository";
 import {
@@ -275,6 +276,35 @@ export async function linkOrderToSessionAction(formData: FormData): Promise<void
     return;
   }
   if (await linkOrderToSession(session.restaurant.id, orderId.data, sessionId.data)) {
+    revalidateFloorPaths();
+  }
+}
+
+/**
+ * Recovery pass for visits opened before the automatic adoption code shipped,
+ * or for a seating where the adoption write was retried and failed. The client
+ * calls this once when the live floor mounts; it is still a server action with
+ * the same role and tenant checks as every other session mutation.
+ */
+export async function reconcileOpenSessionOrdersAction(): Promise<void> {
+  const session = await requireSessionActor();
+  if (!session) {
+    return;
+  }
+
+  const snapshot = await getFloorSnapshot(session.restaurant.id);
+  const openSessions = snapshot.sessions.filter(
+    (candidate) => candidate.status === "open",
+  );
+  let linked = 0;
+  for (const candidate of openSessions) {
+    linked += await linkOrdersToSession(
+      session.restaurant.id,
+      candidate.table_id,
+      candidate.id,
+    );
+  }
+  if (linked > 0) {
     revalidateFloorPaths();
   }
 }
