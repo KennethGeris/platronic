@@ -6,6 +6,27 @@ Docker provides an isolated Node.js 22 runtime without installing Node 22 on the
 
 - Docker Desktop or Docker Engine with the Compose plugin
 - A filled `.env.local` (`Copy-Item .env.example .env.local` on Windows)
+- Git Bash or WSL for `app.sh`, or PowerShell for the `./app` alias
+
+## Launcher script
+
+The root `app.sh` script wraps the common Docker and local workflows. PowerShell users can call the small `app.ps1` wrapper as `./app`; Git Bash and WSL users call `./app.sh`. A root file literally named `app` would conflict with Next.js's App Router directory convention, so the shell script keeps the `.sh` extension.
+
+```bash
+./app.sh start     # Dockerized development (Node 22) at http://localhost:3001
+./app.sh prod      # Build and start the production container at http://localhost:3000
+./app.sh local     # Native npm run dev at http://localhost:3000
+./app.sh stop      # Stop containers without removing them
+./app.sh down      # Stop and remove containers/network
+./app.sh restart   # Restart the production container
+./app.sh logs      # Follow logs for the running service
+./app.sh status    # Show Compose status
+./app.sh node -v   # Run Node inside the production image
+./app.sh check     # Lint, typecheck, tests, and build
+./app.sh help      # Show all commands
+```
+
+In PowerShell, replace `./app.sh` with `./app`. `./app start` creates `.env.local` from `.env.example` when it is missing, then starts the bind-mounted development container. Rebuild or restart after changing environment variables; `NEXT_PUBLIC_*` values are inlined at image build time.
 
 ## Production build and run
 
@@ -18,10 +39,16 @@ The app is available at <http://localhost:3000>. `--env-file` is required for Co
 Useful commands:
 
 ```bash
+./app.sh logs
+./app.sh restart
+./app.sh down
+./app.sh node -v   # prints v22.x
+
+# Equivalent raw Compose commands:
 docker compose --env-file .env.local logs -f app
 docker compose --env-file .env.local restart app
 docker compose --env-file .env.local down
-docker compose run --rm app node -v   # prints v22.x
+docker compose --env-file .env.local run --rm app node -v
 ```
 
 ## Development container

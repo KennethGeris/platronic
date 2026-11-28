@@ -308,7 +308,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | Preview | Vercel preview per PR, pointed at a staging Supabase project |
 | Production | Vercel production or the Node 22 Docker image + Supabase production |
 
-- Secrets live in Vercel/Supabase environment settings or runtime container env files, never in git. The Docker image uses Next.js standalone output and passes only `NEXT_PUBLIC_*` values as build arguments; see [`docker.md`](docker.md).
+- Secrets live in Vercel/Supabase environment settings or runtime container env files, never in git. The Docker image uses Next.js standalone output and passes only `NEXT_PUBLIC_*` values as build arguments. The root `app.sh` launcher (with a PowerShell `./app` alias) wraps local, Dockerized dev, and production workflows; see [`docker.md`](docker.md).
 - `NEXT_PUBLIC_APP_URL` is required in production for public QR URLs; `NEXT_PUBLIC_PORTAL_URL` is required there for a separate staff portal and is preferred for invite, signup, and auth-callback URLs. `src/lib/app-url.ts` rejects request-derived origins. With `NEXT_PUBLIC_PORTAL_URL` set, `src/proxy.ts` redirects staff routes away from the public domain. The edge must overwrite client-supplied IP headers before QR writes will be accepted.
 - Migrations are versioned SQL files in `supabase/migrations/`; most 0003–0009 objects are present in the current project, but confirm the 0003 composite FKs and 0006 realtime publication, then run the two-tenant RLS script before pilot.
 - Backups: Supabase daily backups on paid plans; document a restore drill.

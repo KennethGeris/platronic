@@ -27,14 +27,20 @@ npm run dev
 
 Open <http://localhost:3000>. Without Supabase credentials the landing page shows a setup checklist instead of crashing.
 
-For an isolated Node 22 container (no host Node install):
+For an isolated Node 22 container (no host Node install), use the launcher script. PowerShell users can run `./app`; Git Bash/WSL users run `./app.sh`:
 
-```bash
-cp .env.example .env.local   # Windows: Copy-Item .env.example .env.local
-docker compose --env-file .env.local --profile dev up dev
+```powershell
+./app start        # Dockerized development at http://localhost:3001
+./app local        # Native host development at http://localhost:3000
+./app prod         # Production container at http://localhost:3000
+./app help         # All commands
 ```
 
-Open <http://localhost:3001>. Production uses `docker compose --env-file .env.local up --build -d app` on port 3000. See [`docs/docker.md`](docs/docker.md).
+```bash
+./app.sh start     # Same commands from Git Bash or WSL
+```
+
+The script creates `.env.local` from `.env.example` if needed and wraps the Compose commands in [`docs/docker.md`](docs/docker.md).
 
 For production, set `NEXT_PUBLIC_PORTAL_URL` to a staff subdomain to keep sign-in and back-office routes off the public promotion domain. See [`docs/setup.md`](docs/setup.md) for the two-domain configuration.
 

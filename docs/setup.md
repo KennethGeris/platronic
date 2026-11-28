@@ -98,7 +98,7 @@ Also configure Supabase **Authentication → URL Configuration**: set the Site U
 npm run dev
 ```
 
-Open <http://localhost:3000>. To use the isolated Node 22 development container instead, run `docker compose --env-file .env.local --profile dev up dev` and open <http://localhost:3001>.
+Open <http://localhost:3000>. To use the isolated Node 22 development container instead, run `./app.sh start` from Git Bash/WSL or `./app start` from PowerShell and open <http://localhost:3001>. The launcher also provides `local`, `prod`, `down`, and `help` commands.
 
 If Supabase is not configured, the landing page shows a setup checklist instead of failing.
 
@@ -182,9 +182,11 @@ See [`docker.md`](docker.md) for build arguments, non-root runtime details, and 
 ## Useful commands
 
 ```bash
-npm run dev        # development
+./app.sh start     # Dockerized development (Node 22)
+./app.sh prod      # Docker production container
+./app.sh local     # Host development
+./app.sh down      # Stop and remove containers
 npm run build      # production build
-npm run start      # serve production build
 npm run lint       # ESLint
 npm run typecheck  # tsc --noEmit
 npm test           # Vitest
