@@ -29,6 +29,10 @@ import { billableOrders } from "@/lib/bills/eligibility";
 import { billBalanceCents } from "@/lib/bills/split";
 import type { BillDetail } from "@/lib/bills/types";
 import { fetchFloorSnapshotAction } from "@/lib/floor-plans/actions";
+import {
+  invalidatesBillDetail,
+  LIVE_FLOOR_REALTIME_TABLES,
+} from "@/lib/floor-plans/realtime";
 import type { FloorSnapshot } from "@/lib/floor-plans/types";
 import { formatCurrency } from "@/lib/money";
 import {
@@ -66,13 +70,6 @@ type ConnectionState = "connecting" | "live" | "offline";
 type DetailState = Awaited<ReturnType<typeof fetchSessionDetailAction>> | null;
 
 const initialSessionState: SessionFormState = {};
-const REALTIME_TABLES = [
-  "dining_tables",
-  "table_sessions",
-  "orders",
-  "payments",
-  "reservations",
-] as const;
 const LONG_STAY_MINUTES = 120;
 const POLL_INTERVAL_MS = 30_000;
 // FloorSnapshot carries no restaurant settings; mirror the fallback used by
@@ -661,7 +658,7 @@ export function LiveFloorView({
     try {
       client = createClient();
       channel = client.channel(`floor:${tenantId}`);
-      for (const table of REALTIME_TABLES) {
+      for (const table of LIVE_FLOOR_REALTIME_TABLES) {
         channel.on(
           "postgres_changes",
           {
@@ -673,9 +670,9 @@ export function LiveFloorView({
           (payload) => {
             void refresh();
             // The bill detail is fetched separately from the floor snapshot.
-            // Order/payment writes must invalidate that detail too, otherwise
-            // a payment made on /orders stays stale on an already-open floor.
-            if (payload.table === "orders" || payload.table === "payments") {
+            // Order/payment/split writes must invalidate it so changes made in
+            // another tab or by another staff member are not left stale.
+            if (invalidatesBillDetail(payload.table)) {
               setDetailVersion((version) => version + 1);
             }
           },
