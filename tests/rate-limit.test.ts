@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   allowRequest,
   createPublicReadRateLimitStore,
+  createPublicWriteRateLimitStore,
   createRateLimitStore,
+  DenyAllRateLimitStore,
   FallbackRateLimitStore,
   InMemoryRateLimitStore,
   PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS,
@@ -25,6 +27,7 @@ function restoreEnv(name: string, value: string | undefined) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   restoreEnv("UPSTASH_REDIS_REST_URL", originalUrl);
   restoreEnv("UPSTASH_REDIS_REST_TOKEN", originalToken);
 });
@@ -183,5 +186,23 @@ describe("allowRequest", () => {
       expect(await reads.consume("shared:ip", 9_000)).toBe(true);
     }
     expect(await reads.consume("shared:ip", 9_000)).toBe(false);
+  });
+
+  it("fails closed for production writes without a shared store", async () => {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    vi.stubEnv("NODE_ENV", "production");
+    expect(createPublicWriteRateLimitStore()).toBeInstanceOf(
+      DenyAllRateLimitStore,
+    );
+    expect(await allowRequest("write:ip", createPublicWriteRateLimitStore())).toBe(
+      false,
+    );
+
+    process.env.UPSTASH_REDIS_REST_URL = "https://redis.example.invalid";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "test-token";
+    expect(createPublicWriteRateLimitStore()).toBeInstanceOf(
+      FallbackRateLimitStore,
+    );
   });
 });

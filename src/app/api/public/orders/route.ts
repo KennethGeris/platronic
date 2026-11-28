@@ -15,7 +15,10 @@ import {
 } from "@/lib/orders/pricing";
 import {
   isSameOrigin,
+  isTrustedHost,
   requestIpFromHeaders,
+  requestProtocol,
+  trustProxyHeaders,
 } from "@/lib/orders/public-request";
 import { publicMenuQuerySchema, qrOrderSchema } from "@/lib/orders/schemas";
 import type {
@@ -24,23 +27,37 @@ import type {
   ResolvedModifier,
   ServerMenuModifier,
 } from "@/lib/orders/types";
-import { allowRequest } from "@/lib/rate-limit";
+import {
+  allowRequest,
+  createPublicWriteRateLimitStore,
+} from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
-/** Rate-limit key is derived from proxy headers, never from a body field. */
+/** Rate-limit key is derived from trusted proxy headers, never from a body field. */
 function rateLimitKey(request: NextRequest): string {
-  return `qr-ip:${requestIpFromHeaders(request.headers)}`;
+  return `qr-ip:${requestIpFromHeaders(request.headers, trustProxyHeaders())}`;
 }
 
 /**
  * Browser GETs do not always send Origin, so reads reject only an explicitly
- * foreign origin. Writes below require a confirmed same-origin request.
+ * foreign origin or host. Writes require a confirmed same-origin, same-scheme
+ * request.
  */
 function isAllowedRead(request: NextRequest): boolean {
+  if (!isTrustedHost(request.nextUrl.host)) {
+    return false;
+  }
   const origin = request.headers.get("origin");
-  return !origin || isSameOrigin(origin, request.nextUrl.host);
+  if (!origin) {
+    return true;
+  }
+  return isSameOrigin(
+    origin,
+    request.nextUrl.host,
+    requestProtocol(request),
+  );
 }
 
 function errorResponse(code: ErrorCode, status: number) {
@@ -367,7 +384,16 @@ async function placeQrOrder(
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (!origin || !isSameOrigin(origin, request.nextUrl.host)) {
+  const trustProxy = trustProxyHeaders();
+  if (
+    !isTrustedHost(request.nextUrl.host) ||
+    !origin ||
+    !isSameOrigin(
+      origin,
+      request.nextUrl.host,
+      requestProtocol(request, trustProxy),
+    )
+  ) {
     return errorResponse("forbidden", 403);
   }
 
@@ -389,11 +415,16 @@ export async function POST(request: NextRequest) {
   // putting every anonymous caller in the same bucket.
   if (
     process.env.NODE_ENV === "production" &&
-    requestIpFromHeaders(request.headers) === "unknown"
+    requestIpFromHeaders(request.headers, trustProxy) === "unknown"
   ) {
     return errorResponse("forbidden", 403);
   }
-  if (!(await allowRequest(`qr-order:${rateLimitKey(request)}`))) {
+  if (
+    !(await allowRequest(
+      `qr-order:${rateLimitKey(request)}`,
+      createPublicWriteRateLimitStore(),
+    ))
+  ) {
     return errorResponse("rateLimited", 429);
   }
 

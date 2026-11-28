@@ -11,11 +11,15 @@ import {
 } from "@/lib/bookings/schemas";
 import {
   isSameOrigin,
+  isTrustedHost,
   requestIpFromHeaders,
+  requestProtocol,
+  trustProxyHeaders,
 } from "@/lib/orders/public-request";
 import {
   allowRequest,
   createPublicReadRateLimitStore,
+  createPublicWriteRateLimitStore,
 } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -42,8 +46,14 @@ function bookingStatus(error: BookingErrorCode): number {
 
 /** Guest reads reject a foreign Origin; browser GETs often omit it entirely. */
 function isForeignRead(request: NextRequest): boolean {
+  if (!isTrustedHost(request.nextUrl.host)) {
+    return true;
+  }
   const origin = request.headers.get("origin");
-  return Boolean(origin && !isSameOrigin(origin, request.nextUrl.host));
+  return Boolean(
+    origin &&
+      !isSameOrigin(origin, request.nextUrl.host, requestProtocol(request)),
+  );
 }
 
 export async function GET(request: NextRequest) {
@@ -81,17 +91,30 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request.headers.get("origin"), request.nextUrl.host)) {
+  const trustProxy = trustProxyHeaders();
+  if (
+    !isTrustedHost(request.nextUrl.host) ||
+    !isSameOrigin(
+      request.headers.get("origin"),
+      request.nextUrl.host,
+      requestProtocol(request, trustProxy),
+    )
+  ) {
     return errorResponse("forbidden", 403);
   }
 
   // A public write must be attributable in production. The edge overwrites
   // X-Real-IP; fail closed rather than sharing one anonymous rate-limit bucket.
-  const ip = requestIpFromHeaders(request.headers);
+  const ip = requestIpFromHeaders(request.headers, trustProxy);
   if (process.env.NODE_ENV === "production" && ip === "unknown") {
     return errorResponse("forbidden", 403);
   }
-  if (!(await allowRequest(`public-booking:${ip}`))) {
+  if (
+    !(await allowRequest(
+      `public-booking:${ip}`,
+      createPublicWriteRateLimitStore(),
+    ))
+  ) {
     return errorResponse("rateLimited", 429);
   }
 

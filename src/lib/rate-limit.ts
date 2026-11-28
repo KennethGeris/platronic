@@ -83,6 +83,13 @@ redis.call('PEXPIRE', key, window)
 return 1
 `;
 
+/** Production writes deny when no shared store is configured or reachable. */
+export class DenyAllRateLimitStore implements RateLimitStore {
+  consume(): boolean {
+    return false;
+  }
+}
+
 /** Shared store backed by Upstash Redis REST. Uses fetch; no SDK dependency. */
 export class UpstashRateLimitStore implements RateLimitStore {
   constructor(
@@ -151,6 +158,8 @@ interface RateLimitStoreOptions {
   /** Isolates buckets so live reads cannot consume write quota. */
   scope?: string;
   maxRequests?: number;
+  /** Writes must never degrade to a per-instance bucket in production. */
+  failClosed?: boolean;
 }
 
 // One fallback bucket per scope and limit on this server instance.
@@ -169,12 +178,19 @@ function getInMemoryFallbackStore(
   return store;
 }
 
+function denyInProduction(failClosed: boolean): boolean {
+  return failClosed && process.env.NODE_ENV === "production";
+}
+
 /** Resolve the store at call time so environment changes are respected. */
 export function createRateLimitStore({
   scope = "public",
   maxRequests = RATE_LIMIT_MAX_REQUESTS,
+  failClosed = false,
 }: RateLimitStoreOptions = {}): RateLimitStore {
-  const fallback = getInMemoryFallbackStore(scope, maxRequests);
+  const fallback = denyInProduction(failClosed)
+    ? new DenyAllRateLimitStore()
+    : getInMemoryFallbackStore(scope, maxRequests);
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
 
@@ -199,6 +215,11 @@ export function createPublicReadRateLimitStore(): RateLimitStore {
     scope: "public-read",
     maxRequests: PUBLIC_READ_RATE_LIMIT_MAX_REQUESTS,
   });
+}
+
+/** Shared-only bucket for order and reservation writes. */
+export function createPublicWriteRateLimitStore(): RateLimitStore {
+  return createRateLimitStore({ scope: "public-write", failClosed: true });
 }
 
 /** Check and consume one request slot; injectable for tests. */
