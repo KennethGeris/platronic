@@ -5,7 +5,6 @@ import { RestaurantSwitcher } from "@/components/restaurant-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
 import type { ActiveSession } from "@/lib/auth/dal";
 import { uniqueRestaurantOptions } from "@/lib/auth/restaurant-options";
-import { listTables } from "@/lib/tables/repository";
 
 export async function AppHeader({ session }: { session: ActiveSession }) {
   const common = await getTranslations("common");
@@ -25,16 +24,10 @@ export async function AppHeader({ session }: { session: ActiveSession }) {
     ),
   );
 
-  const tables = await listTables(session.restaurant.id).catch(() => []);
-  const orderTable =
-    tables.find((table) => table.status === "occupied") ??
-    tables.find((table) => table.status !== "inactive");
   const slug = encodeURIComponent(session.restaurant.slug);
   const publicHref = `/r/${slug}`;
   const reservationHref = `${publicHref}/book`;
-  const orderHref = orderTable
-    ? `${publicHref}/${encodeURIComponent(orderTable.qr_token)}`
-    : null;
+  const orderHref = `${publicHref}/order`;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur sm:px-6">
@@ -98,20 +91,14 @@ export async function AppHeader({ session }: { session: ActiveSession }) {
             >
               {publicLinks("reservations")}
             </Link>
-            {orderHref ? (
-              <Link
-                href={orderHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block rounded px-3 py-2 text-sm transition-colors hover:bg-muted"
-              >
-                {publicLinks("onlineOrder")}
-              </Link>
-            ) : (
-              <p className="px-3 py-2 text-xs text-muted-foreground">
-                {publicLinks("addTable")}
-              </p>
-            )}
+            <Link
+              href={orderHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block rounded px-3 py-2 text-sm transition-colors hover:bg-muted"
+            >
+              {publicLinks("onlineOrder")}
+            </Link>
           </div>
         </details>
         <SignOutButton />

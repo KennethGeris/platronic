@@ -24,36 +24,7 @@ async function loadRestaurant(slug: string) {
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
-  if (!restaurant) {
-    return null;
-  }
-
-  // Prefer a seated table so the linked QR menu can submit an order. A table
-  // that is merely active would pass the public token check but fail the
-  // server-side occupied-table guard on the first order attempt.
-  const { data: occupiedTable } = await supabase
-    .from("dining_tables")
-    .select("qr_token")
-    .eq("restaurant_id", restaurant.id)
-    .eq("status", "occupied")
-    .order("label", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  let orderTable = occupiedTable;
-  if (!orderTable) {
-    const { data: activeTable } = await supabase
-      .from("dining_tables")
-      .select("qr_token")
-      .eq("restaurant_id", restaurant.id)
-      .neq("status", "inactive")
-      .order("label", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    orderTable = activeTable;
-  }
-
-  return { restaurant, orderTable };
+  return restaurant;
 }
 
 export async function generateMetadata({ params }: PageProps) {
@@ -73,7 +44,7 @@ export default async function RestaurantPage({ params }: PageProps) {
   if (!data) {
     notFound();
   }
-  const { restaurant, orderTable } = data;
+  const restaurant = data;
 
   const today = todayInTimeZone(restaurant.timezone);
   const schedule = await loadPublicSchedule(restaurant.id, today)
@@ -82,9 +53,7 @@ export default async function RestaurantPage({ params }: PageProps) {
 
   const encodedSlug = encodeURIComponent(slug);
   const bookHref = `/r/${encodedSlug}/book`;
-  const orderHref = orderTable
-    ? `/r/${encodedSlug}/${encodeURIComponent(orderTable.qr_token)}`
-    : null;
+  const orderHref = `/r/${encodedSlug}/order`;
 
   return (
     <div className="min-h-dvh bg-background">
@@ -126,19 +95,13 @@ export default async function RestaurantPage({ params }: PageProps) {
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">{t("orderBody")}</p>
-              {orderHref ? (
-                <Link
-                  href={orderHref}
-                  className={buttonClasses({ variant: "outline", size: "sm" })}
-                >
-                  {t("orderAction")}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {t("orderUnavailable")}
-                </p>
-              )}
+              <Link
+                href={orderHref}
+                className={buttonClasses({ variant: "outline", size: "sm" })}
+              >
+                {t("orderAction")}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </CardContent>
           </Card>
 

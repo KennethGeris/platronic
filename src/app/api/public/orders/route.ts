@@ -20,7 +20,11 @@ import {
   requestProtocol,
   trustProxyHeaders,
 } from "@/lib/orders/public-request";
-import { publicMenuQuerySchema, qrOrderSchema } from "@/lib/orders/schemas";
+import {
+  normalizePublicOrderBody,
+  publicMenuQuerySchema,
+  publicOrderSchema,
+} from "@/lib/orders/schemas";
 import {
   checkOrderTableEligibility,
   isOrderTableGuardError,
@@ -41,7 +45,7 @@ export const runtime = "nodejs";
 
 /** Rate-limit key is derived from trusted proxy headers, never from a body field. */
 function rateLimitKey(request: NextRequest): string {
-  return `qr-ip:${requestIpFromHeaders(request.headers, trustProxyHeaders())}`;
+  return `public-order-ip:${requestIpFromHeaders(request.headers, trustProxyHeaders())}`;
 }
 
 /**
@@ -68,7 +72,7 @@ function errorResponse(code: ErrorCode, status: number) {
   return Response.json({ error: code }, { status });
 }
 
-/** Keep staff surfaces fresh after a guest QR order. */
+/** Keep staff surfaces fresh after any guest order. */
 function revalidateOrderViews(): void {
   revalidatePath("/quick-start");
   revalidatePath("/dashboard");
@@ -76,7 +80,7 @@ function revalidateOrderViews(): void {
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;
-type QrOrderInput = ReturnType<typeof qrOrderSchema.parse>;
+type PublicOrderInput = ReturnType<typeof publicOrderSchema.parse>;
 
 function toPublicModifier(modifier: ServerMenuModifier): PublicMenuModifier {
   return {
@@ -112,8 +116,8 @@ async function insertOrderItemModifierRows(
 }
 
 /**
- * The QR page loads display-only modifier data here. The POST handler below
- * always re-reads and revalidates the same rows before pricing an order.
+ * Both guest pages load display-only modifier data here. The POST handler
+ * below always re-reads and revalidates the same rows before pricing an order.
  */
 export async function GET(request: NextRequest) {
   if (!isAllowedRead(request)) {
@@ -122,14 +126,15 @@ export async function GET(request: NextRequest) {
 
   const parsed = publicMenuQuerySchema.safeParse({
     slug: request.nextUrl.searchParams.get("slug") ?? "",
-    tableToken: request.nextUrl.searchParams.get("tableToken") ?? "",
+    scope: request.nextUrl.searchParams.get("scope") ?? undefined,
+    tableToken: request.nextUrl.searchParams.get("tableToken") ?? undefined,
   });
   if (!parsed.success) {
     return errorResponse("invalidInput", 400);
   }
   if (
     !(await allowRequest(
-      `qr-menu:${parsed.data.tableToken}:${rateLimitKey(request)}`,
+      `public-menu:${parsed.data.scope}:${parsed.data.slug}:${rateLimitKey(request)}`,
     ))
   ) {
     return errorResponse("rateLimited", 429);
@@ -148,15 +153,21 @@ export async function GET(request: NextRequest) {
       return errorResponse("invalidTable", 404);
     }
 
-    const { data: table } = await admin
-      .from("dining_tables")
-      .select("id")
-      .eq("qr_token", parsed.data.tableToken)
-      .eq("restaurant_id", restaurant.id)
-      .neq("status", "inactive")
-      .maybeSingle();
-    if (!table) {
-      return errorResponse("invalidTable", 404);
+    if (parsed.data.scope === "qr") {
+      const tableToken = parsed.data.tableToken;
+      if (!tableToken) {
+        return errorResponse("invalidInput", 400);
+      }
+      const { data: table } = await admin
+        .from("dining_tables")
+        .select("id")
+        .eq("qr_token", tableToken)
+        .eq("restaurant_id", restaurant.id)
+        .neq("status", "inactive")
+        .maybeSingle();
+      if (!table) {
+        return errorResponse("invalidTable", 404);
+      }
     }
 
     const { data: modifiers, error } = await admin
@@ -182,11 +193,12 @@ export async function GET(request: NextRequest) {
   }
 }
 
-async function placeQrOrder(
+async function placePublicOrder(
   admin: AdminClient,
-  input: QrOrderInput,
+  input: PublicOrderInput,
   restaurantId: string,
-  tableId: string,
+  tableId: string | null,
+  orderType: "qr" | "takeout",
   defaultTaxRateBps: number,
   fingerprint: string,
 ): Promise<Response> {
@@ -283,7 +295,7 @@ async function placeQrOrder(
       id: input.orderId,
       restaurant_id: restaurantId,
       table_id: tableId,
-      order_type: "qr",
+      order_type: orderType,
       status: "placed",
       subtotal_cents: totals.subtotalCents,
       tax_cents: totals.taxCents,
@@ -435,7 +447,7 @@ export async function POST(request: NextRequest) {
     return errorResponse("invalidInput", 400);
   }
 
-  const parsed = qrOrderSchema.safeParse(body);
+  const parsed = publicOrderSchema.safeParse(normalizePublicOrderBody(body));
   if (!parsed.success) {
     return errorResponse("invalidInput", 400);
   }
@@ -452,7 +464,7 @@ export async function POST(request: NextRequest) {
   }
   if (
     !(await allowRequest(
-      `qr-order:${rateLimitKey(request)}`,
+      `public-order:${input.orderType}:${rateLimitKey(request)}`,
       createPublicWriteRateLimitStore(),
     ))
   ) {
@@ -473,25 +485,28 @@ export async function POST(request: NextRequest) {
       return errorResponse("invalidTable", 404);
     }
 
-    // Prove possession of a live table token before disclosing anything about
-    // a replayed order. Replay checks used to run first and leaked order
-    // numbers to callers who never validated the token.
-    const { data: table } = await admin
-      .from("dining_tables")
-      .select("id")
-      .eq("qr_token", input.tableToken)
-      .eq("restaurant_id", restaurant.id)
-      .neq("status", "inactive")
-      .maybeSingle();
+    // A QR ticket must prove possession of a live table token. A takeout
+    // ticket deliberately has no table ID at all.
+    let tableId: string | null = null;
+    if (input.orderType === "qr") {
+      const { data: table } = await admin
+        .from("dining_tables")
+        .select("id")
+        .eq("qr_token", input.tableToken)
+        .eq("restaurant_id", restaurant.id)
+        .neq("status", "inactive")
+        .maybeSingle();
 
-    if (!table) {
-      return errorResponse("invalidTable", 404);
+      if (!table) {
+        return errorResponse("invalidTable", 404);
+      }
+      tableId = table.id;
     }
 
     const fingerprint = orderFingerprint({
       restaurantId: restaurant.id,
-      tableId: table.id,
-      orderType: "qr",
+      tableId,
+      orderType: input.orderType,
       notes: input.notes,
       clientCreatedAt: input.clientCreatedAt ?? null,
       customerName: input.customerName,
@@ -533,24 +548,27 @@ export async function POST(request: NextRequest) {
     }
 
     // A replay is already authoritative, so this runs only for genuinely new
-    // QR tickets. The status is re-read server-side, never from the guest form.
-    const eligibility = await checkOrderTableEligibility(
-      admin,
-      restaurant.id,
-      table.id,
-    );
-    if (eligibility === "tableNotOccupied") {
-      return errorResponse("tableNotOccupied", 409);
-    }
-    if (eligibility === "invalidTable") {
-      return errorResponse("invalidTable", 404);
+    // tickets. Occupancy is re-read server-side, never from the guest form.
+    if (tableId) {
+      const eligibility = await checkOrderTableEligibility(
+        admin,
+        restaurant.id,
+        tableId,
+      );
+      if (eligibility === "tableNotOccupied") {
+        return errorResponse("tableNotOccupied", 409);
+      }
+      if (eligibility === "invalidTable") {
+        return errorResponse("invalidTable", 404);
+      }
     }
 
-    return await placeQrOrder(
+    return await placePublicOrder(
       admin,
       input,
       restaurant.id,
-      table.id,
+      tableId,
+      input.orderType,
       restaurant.default_tax_rate_bps,
       fingerprint,
     );

@@ -110,21 +110,47 @@ export function decodeOrderItemRef(ref: string): {
   return { menuItemId, modifierIds, removedModifierIds };
 }
 
-/** Query parameters for the anonymous modifier lookup used by the QR page. */
-export const publicMenuQuerySchema = z.object({
-  slug: z
-    .string()
-    .trim()
-    .min(1)
-    .max(80)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  tableToken: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(/^[a-zA-Z0-9_-]+$/),
-});
+const publicSlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+const publicTableTokenSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/);
+
+/**
+ * Query parameters for the anonymous modifier lookup. The takeout page has no
+ * table token; the QR page must send one so the tenant and table are proven
+ * before any menu data is returned.
+ */
+export const publicMenuQuerySchema = z
+  .object({
+    slug: publicSlugSchema,
+    scope: z.enum(["qr", "online"]).default("qr"),
+    tableToken: publicTableTokenSchema.optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.scope === "qr" && !value.tableToken) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["tableToken"],
+        message: "A table token is required for QR menus",
+      });
+    }
+    if (value.scope === "online" && value.tableToken) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["tableToken"],
+        message: "Takeout menus do not use a table token",
+      });
+    }
+  });
 
 /** Caller-generated idempotency id; absent values are generated server-side. */
 export const paymentIdSchema = z.preprocess(
@@ -162,85 +188,126 @@ export const staffOrderStatusSchema = z.enum([
   "cancelled",
 ]);
 
+type PublicOrderItemInput = {
+  menuItemId: string;
+  modifierIds: string[];
+  removedModifierIds: string[];
+};
+
+function refinePublicOrderItems(
+  value: { items: PublicOrderItemInput[] },
+  ctx: z.RefinementCtx,
+) {
+  const seen = new Set<string>();
+  for (const [index, item] of value.items.entries()) {
+    if (seen.has(item.menuItemId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items", index, "menuItemId"],
+        message: "Duplicate menu item",
+      });
+    }
+    seen.add(item.menuItemId);
+
+    const seenModifiers = new Set<string>();
+    for (const [modifierIndex, modifierId] of item.modifierIds.entries()) {
+      if (seenModifiers.has(modifierId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["items", index, "modifierIds", modifierIndex],
+          message: "Duplicate modifier",
+        });
+      }
+      seenModifiers.add(modifierId);
+    }
+
+    for (const [modifierIndex, modifierId] of item.removedModifierIds.entries()) {
+      if (seenModifiers.has(modifierId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["items", index, "removedModifierIds", modifierIndex],
+          message: "Modifier cannot be both selected and removed",
+        });
+      }
+      seenModifiers.add(modifierId);
+    }
+
+    if (
+      item.modifierIds.length + item.removedModifierIds.length >
+      MAX_MODIFIERS_PER_ITEM
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items", index],
+        message: "Too many modifiers",
+      });
+    }
+  }
+}
+
+const publicOrderBase = {
+  slug: publicSlugSchema,
+  orderId: orderIdSchema,
+  items: z
+    .array(
+      z.object({
+        menuItemId: orderIdSchema,
+        quantity: z.number().int().min(1).max(99),
+        // Optional so older clients keep working unchanged.
+        modifierIds: modifierIdsSchema,
+        removedModifierIds: modifierIdsSchema,
+      }),
+    )
+    .min(1)
+    .max(50),
+  notes: z.string().trim().max(500).default(""),
+  clientCreatedAt: z.string().datetime().optional(),
+};
+
+/**
+ * QR tickets belong to the table in the scanned token. Contact details are
+ * optional only for older clients; the current QR page never collects them.
+ */
 export const qrOrderSchema = z
   .object({
-    slug: z
-      .string()
-      .trim()
-      .min(1)
-      .max(80)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-    tableToken: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .regex(/^[a-zA-Z0-9_-]+$/),
-    orderId: orderIdSchema,
+    ...publicOrderBase,
+    // Older QR clients omit the discriminator; normalization sets it too, but
+    // the default keeps direct schema consumers backward compatible.
+    orderType: z.literal("qr").default("qr"),
+    tableToken: publicTableTokenSchema,
     customerName: guestNameSchema.nullable().optional(),
     customerEmail: guestEmailSchema.nullable().optional(),
     customerPhone: guestPhoneSchema.nullable().optional(),
-    items: z
-      .array(
-        z.object({
-          menuItemId: orderIdSchema,
-          quantity: z.number().int().min(1).max(99),
-          // Optional so older QR clients keep working unchanged.
-          modifierIds: modifierIdsSchema,
-          removedModifierIds: modifierIdsSchema,
-        }),
-      )
-      .min(1)
-      .max(50),
-    notes: z.string().trim().max(500).default(""),
-    clientCreatedAt: z.string().datetime().optional(),
   })
-  .superRefine((value, ctx) => {
-    const seen = new Set<string>();
-    for (const [index, item] of value.items.entries()) {
-      if (seen.has(item.menuItemId)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["items", index, "menuItemId"],
-          message: "Duplicate menu item",
-        });
-      }
-      seen.add(item.menuItemId);
+  .superRefine(refinePublicOrderItems);
 
-      const seenModifiers = new Set<string>();
-      for (const [modifierIndex, modifierId] of item.modifierIds.entries()) {
-        if (seenModifiers.has(modifierId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["items", index, "modifierIds", modifierIndex],
-            message: "Duplicate modifier",
-          });
-        }
-        seenModifiers.add(modifierId);
-      }
+/**
+ * Takeout tickets have no table at all. Contact details are required because
+ * the restaurant has no seated guest to associate with the order.
+ */
+export const onlineOrderSchema = z
+  .object({
+    ...publicOrderBase,
+    orderType: z.literal("takeout"),
+    tableToken: z.undefined().optional(),
+    customerName: guestNameSchema,
+    customerEmail: guestEmailSchema,
+    customerPhone: guestPhoneSchema,
+  })
+  .superRefine(refinePublicOrderItems);
 
-      for (const [modifierIndex, modifierId] of item.removedModifierIds.entries()) {
-        if (seenModifiers.has(modifierId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["items", index, "removedModifierIds", modifierIndex],
-            message: "Modifier cannot be both selected and removed",
-          });
-        }
-        seenModifiers.add(modifierId);
-      }
+export const publicOrderSchema = z.union([onlineOrderSchema, qrOrderSchema]);
 
-      if (
-        item.modifierIds.length + item.removedModifierIds.length >
-        MAX_MODIFIERS_PER_ITEM
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["items", index],
-          message: "Too many modifiers",
-        });
-      }
-    }
-  });
+/** Older QR clients omit `orderType`; a table token is enough to classify them. */
+export function normalizePublicOrderBody(body: unknown): unknown {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return body;
+  }
+  const record = body as Record<string, unknown>;
+  if ("orderType" in record || typeof record.tableToken !== "string") {
+    return body;
+  }
+  return { ...record, orderType: "qr" };
+}
 
 export { optionalId };

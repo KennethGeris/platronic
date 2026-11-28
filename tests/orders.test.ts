@@ -7,6 +7,9 @@ import { canTransitionOrder, nextOrderStatuses } from "@/lib/orders/permissions"
 import {
   decodeOrderItemRef,
   encodeOrderItemRef,
+  normalizePublicOrderBody,
+  onlineOrderSchema,
+  publicMenuQuerySchema,
   qrOrderSchema,
 } from "@/lib/orders/schemas";
 
@@ -184,6 +187,91 @@ describe("qrOrderSchema", () => {
             removedModifierIds: [addon],
           },
         ],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("onlineOrderSchema", () => {
+  const itemId = "b4f0e490-b0d2-4f3f-a8b2-24b37a9a39d1";
+  const baseInput = {
+    slug: "demo-bistro",
+    orderId: "7b731ba7-a8f3-40f1-b3f8-6f4b2bfd7f62",
+    orderType: "takeout" as const,
+    customerName: "Marie Tremblay",
+    customerEmail: "marie@example.com",
+    customerPhone: "416-555-1234",
+    items: [{ menuItemId: itemId, quantity: 2 }],
+  };
+
+  it("accepts a takeout order with contact details and no table", () => {
+    const parsed = onlineOrderSchema.safeParse(baseInput);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.tableToken).toBeUndefined();
+      expect(parsed.data.customerName).toBe("Marie Tremblay");
+    }
+  });
+
+  it("rejects missing contact details and a table token", () => {
+    expect(
+      onlineOrderSchema.safeParse({
+        ...baseInput,
+        customerEmail: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      onlineOrderSchema.safeParse({
+        ...baseInput,
+        tableToken: "t1",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("public order body normalization", () => {
+  const orderId = "7b731ba7-a8f3-40f1-b3f8-6f4b2bfd7f62";
+
+  it("treats legacy QR bodies without orderType as QR orders", () => {
+    expect(
+      normalizePublicOrderBody({
+        slug: "demo-bistro",
+        tableToken: "t1",
+        orderId,
+      }),
+    ).toEqual({
+      slug: "demo-bistro",
+      tableToken: "t1",
+      orderId,
+      orderType: "qr",
+    });
+  });
+
+  it("leaves explicit takeout bodies untouched", () => {
+    const body = { slug: "demo-bistro", orderType: "takeout", orderId };
+    expect(normalizePublicOrderBody(body)).toBe(body);
+  });
+});
+
+describe("publicMenuQuerySchema", () => {
+  it("allows online menus without a table token", () => {
+    const parsed = publicMenuQuerySchema.safeParse({
+      slug: "demo-bistro",
+      scope: "online",
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("requires a token for QR menus and forbids one for online menus", () => {
+    expect(
+      publicMenuQuerySchema.safeParse({ slug: "demo-bistro", scope: "qr" })
+        .success,
+    ).toBe(false);
+    expect(
+      publicMenuQuerySchema.safeParse({
+        slug: "demo-bistro",
+        scope: "online",
+        tableToken: "t1",
       }).success,
     ).toBe(false);
   });

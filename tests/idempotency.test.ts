@@ -59,6 +59,14 @@ describe("orderFingerprint", () => {
     ).toBe(orderFingerprint(withoutContact));
   });
 
+  it("separates takeout from QR even when both have no table", () => {
+    const tableless = { ...baseInput, tableId: null };
+
+    expect(
+      orderFingerprint({ ...tableless, orderType: "takeout" }),
+    ).not.toBe(orderFingerprint(tableless));
+  });
+
   it("changes when any authority-bearing choice changes", () => {
     const original = orderFingerprint(baseInput);
 
