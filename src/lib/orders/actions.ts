@@ -54,6 +54,7 @@ export type OrderFormState = {
     | "invalidItem"
     | "invalidModifier"
     | "invalidStatus"
+    | "upstream"
     | "generic";
   success?: boolean;
   orderId?: string;
@@ -274,7 +275,14 @@ export async function createOrderAction(
     if (replay.status === "foreign") {
       return { error: "forbidden" };
     }
-    if (replay.status !== "absent") {
+    if (replay.status === "error") {
+      console.error("[createOrderAction] replay check failed", {
+        orderId,
+        message: replay.message,
+      });
+      return { error: "upstream" };
+    }
+    if (replay.status === "mismatch") {
       return { error: "generic" };
     }
 
@@ -410,8 +418,19 @@ export async function createOrderAction(
         if (raced.status === "foreign") {
           return { error: "forbidden" };
         }
+        if (raced.status === "error") {
+          console.error("[createOrderAction] raced replay check failed", {
+            orderId,
+            message: raced.message,
+          });
+        }
       }
-      return { error: "generic" };
+      console.error("[createOrderAction] order insert failed", {
+        orderId,
+        code: orderError.code,
+        message: orderError.message,
+      });
+      return { error: orderError.code === "23505" ? "generic" : "upstream" };
     }
 
     const insertedLines: {
@@ -441,8 +460,12 @@ export async function createOrderAction(
         .single();
 
       if (itemError || !insertedItem) {
+        console.error("[createOrderAction] order item insert failed", {
+          orderId,
+          message: itemError?.message ?? "Missing inserted item",
+        });
         await admin.from("orders").delete().eq("id", orderId);
-        return { error: "generic" };
+        return { error: "upstream" };
       }
       insertedLines.push({
         orderItemId: insertedItem.id,
@@ -464,21 +487,29 @@ export async function createOrderAction(
     );
 
     if (!(await insertOrderItemModifierRows(admin, modifierRowsToInsert))) {
+      console.error("[createOrderAction] modifier snapshot insert failed", {
+        orderId,
+      });
       await admin.from("orders").delete().eq("id", orderId);
-      return { error: "generic" };
+      return { error: "upstream" };
     }
     if (
       !(await markOrderComplete(admin, orderId, tenantId, fingerprint))
     ) {
+      console.error("[createOrderAction] fingerprint completion failed", {
+        orderId,
+        hint: "Check that migration 0018 is applied",
+      });
       await admin.from("orders").delete().eq("id", orderId);
-      return { error: "generic" };
+      return { error: "upstream" };
     }
 
     revalidatePath("/orders");
     revalidatePath("/dashboard");
     return { success: true, orderId };
-  } catch {
-    return { error: "generic" };
+  } catch (error) {
+    console.error("[createOrderAction] unexpected failure", { orderId, error });
+    return { error: "upstream" };
   }
 }
 

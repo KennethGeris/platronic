@@ -319,6 +319,7 @@
       "invalidTable": "Choose a table from this restaurant.",
       "invalidItem": "One or more menu items are no longer available.",
       "invalidStatus": "This order cannot be paid right now.",
+      "upstream": "Order service is unavailable. Ask an administrator to check the server logs and database migrations.",
       "generic": "Could not save the order. Please try again."
     }
   },
@@ -465,6 +466,7 @@
       "invalidItem": "An item is no longer available. Please review your order.",
       "rateLimited": "Too many orders were sent recently. Please wait a moment.",
       "conflict": "This order was already submitted. Ask a staff member if you need help.",
+      "upstream": "Orders are temporarily unavailable. Please ask a staff member.",
       "generic": "Could not send the order. Please try again."
     }
   },

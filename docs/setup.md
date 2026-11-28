@@ -56,6 +56,16 @@ supabase/migrations/0018_order_idempotency_fingerprints.sql
 
 0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. 0010 adds the service-role-only availability and booking RPCs, the booking idempotency ledger, and the rule that only tables currently marked `available` are offered to guests; apply it before using `/r/[slug]/book`. 0011–0013 add floor plans/sessions, their realtime publication, and hours-aware booking RPCs. 0014 adds the restaurant default tax rate and makes `menu_items.tax_rate_bps` an optional override. 0015 adds default-on, removable modifier fields. 0016 revokes public access to internal session RPCs. 0017 seeds the tax backfill marker on existing databases. 0018 adds server-side replay fingerprints. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
 
+If orders fail with “Order service is unavailable”, check that 0018 was applied to the exact project in `.env.local`. A read-only probe is:
+
+```bash
+curl -H "apikey: $SUPABASE_SECRET_KEY" \
+  -H "Authorization: Bearer $SUPABASE_SECRET_KEY" \
+  "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/orders?select=idempotency_fingerprint&limit=1"
+```
+
+A `400` response containing `column orders.idempotency_fingerprint does not exist` means migration 0018 still needs to be run before order writes will work.
+
 Optionally, run `supabase/seed.sql` to add a demo restaurant with a bilingual menu and tables. The demo is published, so you can visit `/r/demo-bistro/t1` without signing in.
 
 > The Supabase CLI is not installed in the current environment. Once available, `supabase db push` can apply the same files. Until then, paste the SQL into the SQL editor.

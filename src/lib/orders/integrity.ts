@@ -83,7 +83,8 @@ export function orderFingerprint(input: OrderFingerprintInput): string {
 
 export type ReplayResult =
   | { status: "absent" }
-  | { status: "foreign" | "mismatch" | "error" }
+  | { status: "foreign" | "mismatch" }
+  | { status: "error"; message?: string }
   | { status: "owned"; orderNumber: number };
 
 /**
@@ -104,7 +105,9 @@ export async function checkOrderReplay(
     .maybeSingle();
 
   if (error || !data) {
-    return error ? { status: "error" } : { status: "absent" };
+    return error
+      ? { status: "error", message: error.message }
+      : { status: "absent" };
   }
   if (data.restaurant_id !== tenantId) {
     return { status: "foreign" };

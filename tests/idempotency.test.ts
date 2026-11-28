@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderFingerprint } from "@/lib/orders/integrity";
+import { checkOrderReplay, orderFingerprint } from "@/lib/orders/integrity";
 
 const baseInput = {
   restaurantId: "11111111-1111-4111-8111-111111111111",
@@ -59,5 +59,36 @@ describe("orderFingerprint", () => {
     expect(orderFingerprint({ ...baseInput, tableId: null })).not.toBe(
       original,
     );
+  });
+});
+
+describe("checkOrderReplay", () => {
+  it("preserves the query error message for server logging", async () => {
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: null,
+              error: {
+                message: "column orders.idempotency_fingerprint does not exist",
+              },
+            }),
+          }),
+        }),
+      }),
+    } as never;
+
+    await expect(
+      checkOrderReplay(
+        admin,
+        baseInput.items[0]!.menuItemId,
+        baseInput.restaurantId,
+        "fingerprint",
+      ),
+    ).resolves.toEqual({
+      status: "error",
+      message: "column orders.idempotency_fingerprint does not exist",
+    });
   });
 });

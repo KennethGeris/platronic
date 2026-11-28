@@ -17,6 +17,34 @@ describe("message catalogs", () => {
     expect(keyPaths(fr).sort()).toEqual(keyPaths(en).sort());
   });
 
+  it("has order error copy for every runtime key", () => {
+    for (const key of [
+      "invalidInput",
+      "forbidden",
+      "invalidTable",
+      "invalidItem",
+      "invalidStatus",
+      "upstream",
+      "generic",
+    ] as const) {
+      expect(en.orderAdmin.errors).toHaveProperty(key);
+      expect(fr.orderAdmin.errors).toHaveProperty(key);
+    }
+    for (const key of [
+      "forbidden",
+      "invalidInput",
+      "invalidTable",
+      "invalidItem",
+      "rateLimited",
+      "conflict",
+      "upstream",
+      "generic",
+    ] as const) {
+      expect(en.qr.errors).toHaveProperty(key);
+      expect(fr.qr.errors).toHaveProperty(key);
+    }
+  });
+
   it("has guest booking copy for every runtime key", () => {
     for (const code of BOOKING_ERROR_CODES) {
       expect(en.booking.errors).toHaveProperty(code);

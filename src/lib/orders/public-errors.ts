@@ -6,4 +6,5 @@ export type ErrorCode =
   | "invalidItem"
   | "rateLimited"
   | "conflict"
+  | "upstream"
   | "generic";

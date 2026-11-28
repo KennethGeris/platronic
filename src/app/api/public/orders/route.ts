@@ -314,8 +314,21 @@ async function placeQrOrder(
       if (replay.status === "foreign" || replay.status === "mismatch") {
         return errorResponse("conflict", 409);
       }
+      if (replay.status === "error") {
+        console.error("[public order] raced replay check failed", {
+          orderId: input.orderId,
+          message: replay.message,
+        });
+      }
     }
-    return errorResponse("generic", 500);
+    console.error("[public order] insert failed", {
+      orderId: input.orderId,
+      code: orderError.code,
+      message: orderError.message,
+    });
+    return orderError.code === "23505"
+      ? errorResponse("conflict", 409)
+      : errorResponse("upstream", 500);
   }
 
   const insertedLines: {
@@ -344,8 +357,12 @@ async function placeQrOrder(
       .single();
 
     if (itemError || !insertedItem) {
+      console.error("[public order] item insert failed", {
+        orderId: input.orderId,
+        message: itemError?.message ?? "Missing inserted item",
+      });
       await admin.from("orders").delete().eq("id", order.id);
-      return errorResponse("generic", 500);
+      return errorResponse("upstream", 500);
     }
     insertedLines.push({
       orderItemId: insertedItem.id,
@@ -367,12 +384,19 @@ async function placeQrOrder(
   );
 
   if (!(await insertOrderItemModifierRows(admin, modifierRowsToInsert))) {
+    console.error("[public order] modifier snapshot insert failed", {
+      orderId: input.orderId,
+    });
     await admin.from("orders").delete().eq("id", order.id);
-    return errorResponse("generic", 500);
+    return errorResponse("upstream", 500);
   }
   if (!(await markOrderComplete(admin, order.id, restaurantId, fingerprint))) {
+    console.error("[public order] fingerprint completion failed", {
+      orderId: input.orderId,
+      hint: "Check that migration 0018 is applied",
+    });
     await admin.from("orders").delete().eq("id", order.id);
-    return errorResponse("generic", 500);
+    return errorResponse("upstream", 500);
   }
 
   revalidateOrderViews();
@@ -428,9 +452,9 @@ export async function POST(request: NextRequest) {
     return errorResponse("rateLimited", 429);
   }
 
-  const admin = createAdminClient();
-
   try {
+    const admin = createAdminClient();
+
     const { data: restaurant } = await admin
       .from("restaurants")
       .select("id,default_tax_rate_bps")
@@ -490,7 +514,14 @@ export async function POST(request: NextRequest) {
         { status: 200 },
       );
     }
-    if (replay.status !== "absent") {
+    if (replay.status === "error") {
+      console.error("[public orders POST] replay check failed", {
+        orderId: input.orderId,
+        message: replay.message,
+      });
+      return errorResponse("upstream", 500);
+    }
+    if (replay.status === "foreign" || replay.status === "mismatch") {
       return errorResponse("conflict", 409);
     }
 
@@ -502,7 +533,11 @@ export async function POST(request: NextRequest) {
       restaurant.default_tax_rate_bps,
       fingerprint,
     );
-  } catch {
-    return errorResponse("generic", 500);
+  } catch (error) {
+    console.error("[public orders POST] unexpected failure", {
+      orderId: input.orderId,
+      error,
+    });
+    return errorResponse("upstream", 500);
   }
 }

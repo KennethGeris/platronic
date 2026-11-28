@@ -319,6 +319,7 @@
       "invalidTable": "Choisissez une table de ce restaurant.",
       "invalidItem": "Un ou plusieurs articles du menu ne sont plus disponibles.",
       "invalidStatus": "Cette commande ne peut pas être payée maintenant.",
+      "upstream": "Le service de commandes est indisponible. Demandez à un administrateur de vérifier les journaux du serveur et les migrations de la base de données.",
       "generic": "Impossible d'enregistrer la commande. Veuillez réessayer."
     }
   },
@@ -465,6 +466,7 @@
       "invalidItem": "Un article n'est plus disponible. Veuillez vérifier votre commande.",
       "rateLimited": "Trop de commandes ont été envoyées récemment. Veuillez patienter.",
       "conflict": "Cette commande a déjà été envoyée. Demandez de l'aide à un membre du personnel.",
+      "upstream": "Les commandes sont temporairement indisponibles. Veuillez demander l'aide d'un membre du personnel.",
       "generic": "Impossible d'envoyer la commande. Veuillez réessayer."
     }
   },
