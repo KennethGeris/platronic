@@ -56,7 +56,7 @@ type Props = {
 
 type EditorPlan = FloorPlanInput;
 type EditorSection = SectionWrite & { id: string };
-type EditorPanel = "plan" | "sections" | "table" | "addTable" | "removeTable";
+type EditorPanel = "plan" | "sections" | "table" | "addTable";
 type DragState = { id: string; offsetX: number; offsetY: number } | null;
 
 const INITIAL_STATE: FloorPlanFormState = {};
@@ -1349,6 +1349,24 @@ export function FloorPlanEditor({
                         >
                           {tablesT("qrLink")}
                         </a>
+                        <div className="border-t border-border pt-3">
+                          <input
+                            type="hidden"
+                            name="id"
+                            value={selectedTable.id}
+                          />
+                          <Button
+                            type="submit"
+                            formAction={archiveFloorTableAction}
+                            formNoValidate
+                            size="sm"
+                            variant="danger"
+                            className="w-full"
+                          >
+                            <Trash className="size-4" />
+                            {t("remove")}
+                          </Button>
+                        </div>
                       </>
                     )}
                   </div>
@@ -1442,27 +1460,6 @@ export function FloorPlanEditor({
                 </form>
               </AccordionCard>
 
-              {selectedTable ? (
-                <AccordionCard
-                  panel="removeTable"
-                  title={selectedTable.label}
-                  open={openPanel === "removeTable"}
-                  onToggle={() => togglePanel("removeTable")}
-                >
-                  <form action={archiveFloorTableAction}>
-                    <input type="hidden" name="id" value={selectedTable.id} />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="danger"
-                      className="w-full"
-                    >
-                      <Trash className="size-4" />
-                      {t("remove")}
-                    </Button>
-                  </form>
-                </AccordionCard>
-              ) : null}
             </>
           )}
         </aside>
