@@ -37,8 +37,9 @@ const sessionResultSchema = z
   })
   .passthrough();
 
-function rpcClient(): RpcClient {
-  return createClient() as unknown as RpcClient;
+async function rpcClient(): Promise<RpcClient> {
+  const client = await createClient();
+  return client as unknown as RpcClient;
 }
 
 function normalizeResult(data: unknown): SessionRpcResult {
@@ -58,7 +59,8 @@ function normalizeResult(data: unknown): SessionRpcResult {
 export async function openTableSession(
   input: OpenSessionInput,
 ): Promise<SessionRpcResult> {
-  const { data, error } = await rpcClient().rpc("open_table_session", {
+  const client = await rpcClient();
+  const { data, error } = await client.rpc("open_table_session", {
     p_session_id: input.sessionId,
     p_table_id: input.tableId,
     p_party_size: input.partySize,
@@ -74,7 +76,8 @@ export async function openTableSession(
 export async function closeTableSession(
   input: CloseSessionInput,
 ): Promise<SessionRpcResult> {
-  const { data, error } = await rpcClient().rpc("close_table_session", {
+  const client = await rpcClient();
+  const { data, error } = await client.rpc("close_table_session", {
     p_session_id: input.sessionId,
   });
   if (error) {
@@ -86,7 +89,8 @@ export async function closeTableSession(
 export async function transferTableSession(
   input: TransferSessionInput,
 ): Promise<SessionRpcResult> {
-  const { data, error } = await rpcClient().rpc("transfer_table_session", {
+  const client = await rpcClient();
+  const { data, error } = await client.rpc("transfer_table_session", {
     p_session_id: input.sessionId,
     p_to_table_id: input.toTableId,
   });
@@ -99,7 +103,8 @@ export async function transferTableSession(
 export async function mergeTableSession(
   input: MergeSessionInput,
 ): Promise<SessionRpcResult> {
-  const { data, error } = await rpcClient().rpc("merge_table_session", {
+  const client = await rpcClient();
+  const { data, error } = await client.rpc("merge_table_session", {
     p_session_id: input.sessionId,
     p_target_session_id: input.targetSessionId,
   });
