@@ -6,7 +6,11 @@ import type {
   OrderRow,
 } from "@/types/database";
 
-export type OrderWithItems = OrderRow & { items: OrderItemRow[] };
+export type OrderWithItems = OrderRow & {
+  items: OrderItemRow[];
+  /** Completed tenders recorded against this order, summed server-side. */
+  paid_cents: number;
+};
 
 export type OrderableItem = Pick<
   MenuItemRow,

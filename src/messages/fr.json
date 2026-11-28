@@ -295,6 +295,7 @@
     "orderNumber": "Commande n° {number}",
     "tableLabel": "Table {table}",
     "cashAmount": "Montant en espèces (CAD)",
+    "outstanding": "Reste à payer",
     "recordPayment": "Enregistrer le paiement",
     "paymentSaved": "Paiement enregistré",
     "guestContact": "Coordonnées du client",

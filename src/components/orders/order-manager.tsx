@@ -14,6 +14,7 @@ import { newClientId } from "@/lib/offline/ids";
 import { useMenuSnapshot } from "@/lib/offline/menu-cache";
 import { enqueueCreateOrder } from "@/lib/offline/outbox";
 import type { CreateOrderPayload } from "@/lib/offline/queue-logic";
+import { outstandingCents } from "@/lib/orders/payment-balance";
 import { nextOrderStatuses } from "@/lib/orders/permissions";
 import {
   effectiveSelectedIds,
@@ -432,11 +433,11 @@ function CreateOrderForm({
 
 function PaymentForm({
   orderId,
-  amountCents,
+  defaultAmountCents,
   methods,
 }: {
   orderId: string;
-  amountCents: number;
+  defaultAmountCents: number;
   methods: readonly ("cash" | "interac")[];
 }) {
   const t = useTranslations("orderAdmin");
@@ -482,11 +483,15 @@ function PaymentForm({
           id={`pay-${orderId}`}
           name="amount"
           inputMode="decimal"
-          defaultValue={centsToInput(amountCents)}
+          defaultValue={centsToInput(defaultAmountCents)}
           className="w-32"
         />
       </div>
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button
+        type="submit"
+        size="sm"
+        disabled={pending || defaultAmountCents <= 0}
+      >
         {pending ? common("saving") : t("recordPayment")}
       </Button>
     </form>
@@ -595,6 +600,10 @@ export function OrderManager({
             const transitions = nextOrderStatuses(role, order.status).filter(
               (status) => status !== "paid",
             );
+            const remainingCents = outstandingCents(
+              order.total_cents,
+              order.paid_cents,
+            );
             return (
               <Card key={order.id}>
                 <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
@@ -681,11 +690,17 @@ export function OrderManager({
                   {order.status === "served" &&
                   canRecordPayments(role) &&
                   counterMethods.length > 0 ? (
-                    <PaymentForm
-                      orderId={order.id}
-                      amountCents={order.total_cents}
-                      methods={counterMethods}
-                    />
+                    <div className="space-y-2">
+                      <p className="text-sm text-muted-foreground">
+                        {t("outstanding")}: {" "}
+                        {formatCurrency(remainingCents, moneyLocale)}
+                      </p>
+                      <PaymentForm
+                        orderId={order.id}
+                        defaultAmountCents={remainingCents}
+                        methods={counterMethods}
+                      />
+                    </div>
                   ) : null}
                   {order.status === "paid" ? (
                     <p className="text-sm font-semibold text-green-800">

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import type { DiningTableRow } from "@/types/database";
+import { paidCentsByOrder } from "./payment-balance";
 import type { OrderableItem, OrderWithItems } from "./types";
 
 export type { OrderableItem, OrderWithItems } from "./types";
@@ -23,18 +24,31 @@ export async function listOrders(tenantId: string): Promise<OrderWithItems[]> {
   }
 
   const ids = orders.map((order) => order.id);
-  const { data: items, error: itemsError } = await supabase
-    .from("order_items")
-    .select("*")
-    .in("order_id", ids);
+  const [itemsResult, paymentsResult] = await Promise.all([
+    supabase.from("order_items").select("*").in("order_id", ids),
+    supabase
+      .from("payments")
+      .select("order_id,amount_cents,status")
+      .eq("restaurant_id", tenantId)
+      .in("order_id", ids)
+      .eq("status", "completed"),
+  ]);
 
-  if (itemsError) {
-    throw new Error(itemsError.message);
+  if (itemsResult.error) {
+    throw new Error(itemsResult.error.message);
   }
+  if (paymentsResult.error) {
+    throw new Error(paymentsResult.error.message);
+  }
+
+  const paidByOrder = paidCentsByOrder(paymentsResult.data ?? []);
 
   return orders.map((order) => ({
     ...order,
-    items: (items ?? []).filter((item) => item.order_id === order.id),
+    items: (itemsResult.data ?? []).filter(
+      (item) => item.order_id === order.id,
+    ),
+    paid_cents: paidByOrder.get(order.id) ?? 0,
   }));
 }
 
