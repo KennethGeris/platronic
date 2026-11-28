@@ -26,7 +26,7 @@ The root `app.sh` script wraps the common Docker and local workflows. PowerShell
 ./app.sh help      # Show all commands
 ```
 
-In PowerShell, replace `./app.sh` with `./app`. `./app start` creates `.env.local` from `.env.example` when it is missing, then starts the bind-mounted development container. Next.js prints `http://localhost:3000` because that is the port inside the container; Compose maps it to `http://localhost:3001` on the host. Use port 3001 from your browser while the dev container is running. Rebuild or restart after changing environment variables; `NEXT_PUBLIC_*` values are inlined at image build time.
+In PowerShell, replace `./app.sh` with `./app`. `./app start` creates `.env.local` from `.env.example` when it is missing, then starts the bind-mounted development container. The dev service runs Next.js on port 3001 inside the container and publishes the same port to the host, so the Next.js log and browser URL both show <http://localhost:3001>. Rebuild or restart after changing environment variables; `NEXT_PUBLIC_*` values are inlined at image build time.
 
 ## Production build and run
 

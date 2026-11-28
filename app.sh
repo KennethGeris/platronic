@@ -15,7 +15,7 @@ usage() {
 Usage: ./app.sh <command>       (PowerShell: ./app <command>)
 
 Commands:
-  start       Start Dockerized dev at http://localhost:3001 (container port 3000)
+  start       Start Dockerized dev at http://localhost:3001
   prod        Build and start the production container at http://localhost:3000
   local       Start the host dev server with npm run dev at http://localhost:3000
   stop        Stop running containers without removing them
@@ -67,7 +67,7 @@ case "$command_name" in
   start)
     require_docker
     ensure_env
-    printf 'Dockerized dev host URL: http://localhost:3001 (Next.js logs show container port 3000).\n'
+    printf 'Dockerized dev URL: http://localhost:3001\n'
     compose up --build dev
     ;;
   prod)
