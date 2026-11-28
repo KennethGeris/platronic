@@ -29,10 +29,27 @@ export const weeklyHoursSchema = z
     "Each weekday needs one row",
   );
 
-export const closureInputSchema = z.object({
-  closedOn: bookingDateSchema,
-  reason: z.string().trim().max(80).default(""),
-});
+export const MAX_CLOSURE_DAYS = 30;
+
+export const closureInputSchema = z
+  .object({
+    startsOn: bookingDateSchema,
+    endsOn: bookingDateSchema,
+    reason: z.string().trim().max(80).default(""),
+  })
+  .refine(
+    (closure) => closure.endsOn >= closure.startsOn,
+    "End date must be on or after start date",
+  )
+  .refine((closure) => {
+    // Both values are validated `YYYY-MM-DD`, so UTC parsing is unambiguous.
+    const inclusiveDays =
+      (Date.parse(`${closure.endsOn}T00:00:00Z`) -
+        Date.parse(`${closure.startsOn}T00:00:00Z`)) /
+        86_400_000 +
+      1;
+    return inclusiveDays <= MAX_CLOSURE_DAYS;
+  }, `A closure cannot span more than ${MAX_CLOSURE_DAYS} days`);
 
 export type ClosureInput = z.infer<typeof closureInputSchema>;
 

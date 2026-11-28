@@ -69,7 +69,8 @@ export async function addRestaurantClosureAction(
   }
 
   const parsed = closureInputSchema.safeParse({
-    closedOn: formData.get("closedOn"),
+    startsOn: formData.get("startsOn"),
+    endsOn: formData.get("endsOn"),
     reason: formData.get("reason") ?? "",
   });
   if (!parsed.success) {
@@ -81,12 +82,13 @@ export async function addRestaurantClosureAction(
     revalidateGuestPages(restaurant.slug);
     return { success: true };
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "23505"
-    ) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? error.code
+        : null;
+    // The unique constraint guards legacy single days; the exclusion
+    // constraint guards overlapping canonical ranges.
+    if (code === "23505" || code === "23P01") {
       return { error: "duplicate" };
     }
     return { error: "generic" };

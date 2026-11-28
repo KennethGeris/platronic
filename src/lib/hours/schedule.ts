@@ -26,7 +26,8 @@ export type OpeningWindow = {
 };
 
 export type ClosureInput = {
-  closedOn: string;
+  startsOn: string;
+  endsOn: string;
   reason: string | null;
 };
 
@@ -95,16 +96,19 @@ export function normalizeWeeklyHours(rows: readonly StoredHour[]): WeeklyHourInp
 }
 
 /**
- * A closure overrides the weekly hours for that date. A day is also closed
- * when no hours are configured or every saved row is marked closed.
+ * An inclusive closure range overrides the weekly hours for every date it
+ * covers. A day is also closed when no hours are configured or every saved
+ * row is marked closed.
  */
 export function getDaySchedule(
   weeklyHours: readonly WeeklyHourInput[],
   closures: readonly ClosureInput[],
   date: string,
 ): DaySchedule {
-  // A closure row blocks the date even when no reason was supplied.
-  const closure = closures.find((entry) => entry.closedOn === date);
+  // A closure row blocks each date in its range, even with no reason supplied.
+  const closure = closures.find(
+    (entry) => date >= entry.startsOn && date <= entry.endsOn,
+  );
   if (closure) {
     const reason = closure.reason?.trim();
     return { windows: [], closed: true, reason: reason || null };

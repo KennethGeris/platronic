@@ -126,10 +126,22 @@ export function OpeningHoursForm({ hours, closures }: Props) {
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form action={addClosure} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto]">
+          <form
+            action={addClosure}
+            className="grid gap-3 sm:grid-cols-[11rem_11rem_1fr_auto]"
+          >
             <div className="space-y-1.5">
-              <Label htmlFor="closure-date">{t("closedOn")}</Label>
-              <Input id="closure-date" name="closedOn" type="date" required />
+              <Label htmlFor="closure-starts-on">{t("closedOn")}</Label>
+              <Input
+                id="closure-starts-on"
+                name="startsOn"
+                type="date"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="closure-ends-on">{t("closureEndsOn")}</Label>
+              <Input id="closure-ends-on" name="endsOn" type="date" required />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="closure-reason">{t("closureReason")}</Label>
@@ -145,7 +157,7 @@ export function OpeningHoursForm({ hours, closures }: Props) {
                 {closurePending ? common("saving") : t("addClosure")}
               </Button>
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-4">
               <HoursFeedback state={closureState} savedKey="savedClosure" />
             </div>
           </form>
@@ -159,7 +171,11 @@ export function OpeningHoursForm({ hours, closures }: Props) {
                   key={closure.id}
                   className="flex flex-wrap items-center justify-between gap-2 py-2"
                 >
-                  <span className="font-medium">{closure.closed_on}</span>
+                  <span className="font-medium">
+                    {closure.starts_on === closure.ends_on
+                      ? closure.starts_on
+                      : `${closure.starts_on}–${closure.ends_on}`}
+                  </span>
                   <span className="text-muted-foreground">
                     {closure.reason || t("closed")}
                   </span>

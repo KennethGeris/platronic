@@ -26,6 +26,7 @@ export async function loadPublicSchedule(
   date: string,
 ): Promise<PublicSchedule> {
   const supabase = createAdminClient();
+  const endDate = addDaysToDateString(date, BOOKING_DAY_COUNT - 1);
   const [hoursResult, closuresResult] = await Promise.all([
     supabase
       .from("restaurant_opening_hours")
@@ -33,17 +34,18 @@ export async function loadPublicSchedule(
       .eq("restaurant_id", restaurantId),
     supabase
       .from("restaurant_closures")
-      .select("id,restaurant_id,closed_on,reason,created_at,updated_at")
+      .select("id,restaurant_id,starts_on,ends_on,reason,created_at,updated_at")
       .eq("restaurant_id", restaurantId)
-      .gte("closed_on", date)
-      .lte("closed_on", addDaysToDateString(date, BOOKING_DAY_COUNT - 1)),
+      .lte("starts_on", endDate)
+      .gte("ends_on", date),
   ]);
 
   const rows: RestaurantOpeningHourRow[] = hoursResult.data ?? [];
   const closureRows: RestaurantClosureRow[] = closuresResult.data ?? [];
   const weeklyHours = normalizeWeeklyHours(rows);
   const closures: ClosureInput[] = closureRows.map((row) => ({
-    closedOn: row.closed_on,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
     reason: row.reason,
   }));
 

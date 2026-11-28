@@ -79,7 +79,8 @@ export type RestaurantOpeningHourRow = {
 export type RestaurantClosureRow = {
   id: string;
   restaurant_id: string;
-  closed_on: string;
+  starts_on: string;
+  ends_on: string;
   reason: string | null;
   created_at: string;
   updated_at: string;
@@ -418,13 +419,15 @@ export type Database = {
         {
           id?: string;
           restaurant_id: string;
-          closed_on: string;
+          starts_on: string;
+          ends_on: string;
           reason?: string | null;
           created_at?: string;
           updated_at?: string;
         },
         {
-          closed_on?: string;
+          starts_on?: string;
+          ends_on?: string;
           reason?: string | null;
           updated_at?: string;
         }

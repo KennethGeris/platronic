@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  closureInputSchema,
   parseWeeklyHoursForm,
   weeklyHoursSchema,
 } from "@/lib/hours/schemas";
@@ -40,26 +41,30 @@ describe("opening hours schedule", () => {
     expect(getDaySchedule(hours, [], "2026-11-29").closed).toBe(true);
   });
 
-  it("lets a dated closure override weekly hours", () => {
-    const schedule = getDaySchedule(
-      hours,
-      [{ closedOn: "2026-11-28", reason: "Holiday" }],
-      "2026-11-28",
-    );
-
-    expect(schedule).toEqual({
-      windows: [],
-      closed: true,
+  it("lets an inclusive closure range override weekly hours", () => {
+    const closure = {
+      startsOn: "2026-11-28",
+      endsOn: "2026-11-30",
       reason: "Holiday",
-    });
+    };
+
+    for (const date of ["2026-11-28", "2026-11-29", "2026-11-30"]) {
+      expect(getDaySchedule(hours, [closure], date)).toEqual({
+        windows: [],
+        closed: true,
+        reason: "Holiday",
+      });
+      expect(isDateClosed(hours, [closure], date)).toBe(true);
+    }
+    expect(isDateClosed(hours, [closure], "2026-12-01")).toBe(false);
     expect(isDateClosed(hours, [], "2026-11-28")).toBe(false);
 
-    // An optional reason is only display copy; the date is still closed.
+    // An optional reason is only display copy; the whole range still closes.
     expect(
-      getDaySchedule(hours, [{ closedOn: "2026-11-28", reason: null }], "2026-11-28"),
+      getDaySchedule(hours, [{ ...closure, reason: null }], "2026-11-29"),
     ).toEqual({ windows: [], closed: true, reason: null });
     expect(
-      isDateClosed(hours, [{ closedOn: "2026-11-28", reason: "" }], "2026-11-28"),
+      isDateClosed(hours, [{ ...closure, reason: "" }], "2026-11-30"),
     ).toBe(true);
   });
 
@@ -130,6 +135,42 @@ describe("opening hours form schemas", () => {
           index === 0 ? { ...hour, openTime: "22:00", closeTime: "10:00" } : hour,
         ),
       ).success,
+    ).toBe(false);
+  });
+
+  it("accepts a valid closure range", () => {
+    const parsed = closureInputSchema.safeParse({
+      startsOn: "2026-12-01",
+      endsOn: "2026-12-03",
+      reason: "Holiday",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data).toEqual({
+      startsOn: "2026-12-01",
+      endsOn: "2026-12-03",
+      reason: "Holiday",
+    });
+  });
+
+  it("rejects an inverted closure range", () => {
+    expect(
+      closureInputSchema.safeParse({
+        startsOn: "2026-12-03",
+        endsOn: "2026-12-01",
+        reason: "",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a closure range longer than 30 days", () => {
+    expect(
+      closureInputSchema.safeParse({
+        startsOn: "2026-01-01",
+        endsOn: "2026-01-31",
+        reason: "",
+      }).success,
     ).toBe(false);
   });
 });

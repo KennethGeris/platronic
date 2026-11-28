@@ -517,3 +517,9 @@ Goal: turn the static table list into a live floor with seat-count layout, table
 - Replay completeness checks now treat the submitted modifier count as a minimum because default-on removals add server-resolved rows that were not in the client's ID list.
 - Updated settings and menu forms, public/staff DTOs, seed data, EN/FR copy, schema/repository/action wiring, and tests for percentage parsing, null tax inheritance, explicit `0%`, default-on resolution, and applied-delta snapshots. Current tree: 34 files / 275 tests.
 - Full local checks pass: `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`. Supabase migration application and the manual tax/modifier browser checks in `docs/verification-checklist.md` are still owed.
+
+### 2026-11-28 — Inclusive closure date ranges
+
+- Added `supabase/migrations/0021_closure_date_ranges.sql`: existing dated closures are backfilled into canonical inclusive `starts_on`/`ends_on` rows, and both 0013 service-role booking RPCs now check every date in a range. A tenant-scoped GiST exclusion constraint rejects overlapping ranges; the migration is guarded for re-runs and documents the data-destructive rollback.
+- Owner/manager settings now take start and end dates, show single days or ranges in the list, and map both unique and exclusion violations to the duplicate-range error. Guest schedule reads fetch rows overlapping the booking window.
+- Updated EN/FR settings copy and tests for an inclusive multi-day closure (start, middle, end blocked; next day open), valid ranges, inverted ranges, and the 30-day maximum. Manual Supabase and browser checks remain owed.

@@ -30,9 +30,9 @@ export async function getRestaurantClosures(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("restaurant_closures")
-    .select("id,restaurant_id,closed_on,reason,created_at,updated_at")
+    .select("id,restaurant_id,starts_on,ends_on,reason,created_at,updated_at")
     .eq("restaurant_id", tenantId)
-    .order("closed_on", { ascending: true });
+    .order("starts_on", { ascending: true });
 
   if (error) {
     throw error;
@@ -70,7 +70,8 @@ export async function addRestaurantClosure(
   const supabase = await createClient();
   const { error } = await supabase.from("restaurant_closures").insert({
     restaurant_id: tenantId,
-    closed_on: input.closedOn,
+    starts_on: input.startsOn,
+    ends_on: input.endsOn,
     reason: input.reason?.trim() || null,
   });
 

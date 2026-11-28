@@ -318,6 +318,7 @@ flowchart LR
 - `supabase/migrations/0011_floor_plan_and_sessions.sql` — floor layout/session/split tables, tenant-bound FKs, status reconciliation, audit-logged RPCs, and role-gated RLS. Apply manually before using the floor tools.
 - `supabase/migrations/0012_floor_realtime.sql` — tenant-filtered realtime publication for sessions and splits. Apply manually with 0011.
 - `supabase/migrations/0013_opening_hours_and_closures.sql` — weekly hours, dated closures, RLS, and hours-aware replacements for both guest booking RPCs. Apply manually after 0010–0012.
+- `supabase/migrations/0021_closure_date_ranges.sql` — canonical inclusive closure ranges with backfill, range-aware RPC checks, and a tenant-scoped GiST overlap guard. Apply manually after 0013.
 - `src/lib/hours/*`, `src/lib/settings/opening-hours-actions.ts`, and `src/components/settings/opening-hours-form.tsx` — tenant-scoped schedule reads/writes and owner/manager hours and closure controls.
 - `src/components/guest/guest-info.tsx` — today-only hours plus a Google Maps address link on public landing, booking, and order pages.
 - `src/lib/floor-plans/*`, `src/lib/table-sessions/*`, `src/lib/bills/*` — server-authoritative repositories and RPC-backed actions; split math, geometry, and schemas stay pure and unit-tested.
