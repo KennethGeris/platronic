@@ -24,6 +24,7 @@ export type PublicMenuItem = {
   descriptionEn: string | null;
   descriptionFr: string | null;
   priceCents: number;
+  taxRateBps: number | null;
   isAvailable: boolean;
 };
 

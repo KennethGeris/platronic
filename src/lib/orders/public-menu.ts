@@ -11,6 +11,7 @@ export type PublicMenuSnapshot = {
     address: string | null;
     phone: string | null;
     timezone: string;
+    defaultTaxRateBps: number;
   };
   diningTable: { id: string; label: string } | null;
   categories: PublicMenuCategory[];
@@ -30,7 +31,7 @@ export async function loadPublicMenu(
 
   const { data: restaurant } = await supabase
     .from("restaurants")
-    .select("id,name,address,phone,timezone")
+    .select("id,name,address,phone,timezone,default_tax_rate_bps")
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
@@ -63,7 +64,7 @@ export async function loadPublicMenu(
     supabase
       .from("menu_items")
       .select(
-        "id,category_id,name_en,name_fr,description_en,description_fr,price_cents,is_available",
+        "id,category_id,name_en,name_fr,description_en,description_fr,price_cents,tax_rate_bps,is_available",
       )
       .eq("restaurant_id", restaurant.id)
       .eq("is_active", true)
@@ -85,11 +86,19 @@ export async function loadPublicMenu(
     descriptionEn: item.description_en,
     descriptionFr: localizedText(item.description_en, item.description_fr, true),
     priceCents: item.price_cents,
+    taxRateBps: item.tax_rate_bps,
     isAvailable: item.is_available,
   }));
 
   return {
-    restaurant,
+    restaurant: {
+      id: restaurant.id,
+      name: restaurant.name,
+      address: restaurant.address,
+      phone: restaurant.phone,
+      timezone: restaurant.timezone,
+      defaultTaxRateBps: restaurant.default_tax_rate_bps,
+    },
     diningTable: tableResult.data,
     categories,
     items,

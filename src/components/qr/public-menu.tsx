@@ -12,8 +12,10 @@ import {
 } from "@/lib/orders/modifier-selection";
 import {
   appliedModifierDeltaCents,
+  calculateOrderTotals,
   effectiveUnitPriceCents,
   MAX_MODIFIERS_PER_ITEM,
+  resolveTaxRateBps,
   sumModifierDeltaCents,
 } from "@/lib/orders/pricing";
 import type {
@@ -34,6 +36,7 @@ type Props = {
   tableToken?: string;
   tableLabel?: string;
   restaurantName: string;
+  defaultTaxRateBps: number;
   categories: PublicMenuCategory[];
   items: PublicMenuItem[];
 };
@@ -81,6 +84,7 @@ export function PublicMenu({
   tableToken,
   tableLabel,
   restaurantName,
+  defaultTaxRateBps,
   categories,
   items,
 }: Props) {
@@ -179,10 +183,15 @@ export function PublicMenu({
     [items, quantities, modifiers, selectedModifiers, removedModifiers],
   );
   const selectedCount = selected.reduce((sum, line) => sum + line.quantity, 0);
-  const totalCents = selected.reduce(
-    (sum, line) =>
-      sum + unitPriceFor(line.item.priceCents, line.deltaCents) * line.quantity,
-    0,
+  // Display-only estimate using the same pure pricing rules as the server.
+  // The POST handler re-reads prices and tax rates before storing totals.
+  const totals = calculateOrderTotals(
+    selected.map((line) => ({
+      unitPriceCents: line.item.priceCents,
+      modifierDeltaCents: line.deltaCents,
+      taxRateBps: resolveTaxRateBps(line.item.taxRateBps, defaultTaxRateBps),
+      quantity: line.quantity,
+    })),
   );
 
   function changeQuantity(itemId: string, delta: number) {
@@ -440,15 +449,32 @@ export function PublicMenu({
             }}
           >
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="space-y-2">
                 <p className="text-sm font-semibold">
                   {selectedCount === 0
                     ? t("cartEmpty")
                     : t("cartCount", { count: selectedCount })}
                 </p>
-                <p className="text-lg font-bold tabular-nums">
-                  {formatCurrency(totalCents, moneyLocale)}
-                </p>
+                <dl className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">{t("subtotal")}</dt>
+                    <dd className="tabular-nums">
+                      {formatCurrency(totals.subtotalCents, moneyLocale)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">{t("tax")}</dt>
+                    <dd className="tabular-nums">
+                      {formatCurrency(totals.taxCents, moneyLocale)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
+                    <dt className="font-semibold">{t("total")}</dt>
+                    <dd className="text-lg font-bold tabular-nums">
+                      {formatCurrency(totals.totalCents, moneyLocale)}
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
               {mode === "online" ? (

@@ -56,6 +56,7 @@ export default async function OnlineOrderPage({ params }: PageParams) {
           mode="online"
           slug={slug}
           restaurantName={restaurant.name}
+          defaultTaxRateBps={restaurant.defaultTaxRateBps}
           categories={categories}
           items={items}
         />

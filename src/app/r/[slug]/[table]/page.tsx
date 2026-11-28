@@ -61,6 +61,7 @@ export default async function PublicMenuPage({ params }: PageParams) {
           tableToken={table}
           tableLabel={diningTable.label}
           restaurantName={restaurant.name}
+          defaultTaxRateBps={restaurant.defaultTaxRateBps}
           categories={categories}
           items={items}
         />
