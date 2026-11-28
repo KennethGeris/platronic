@@ -26,7 +26,9 @@ export async function AppHeader({ session }: { session: ActiveSession }) {
   );
 
   const tables = await listTables(session.restaurant.id).catch(() => []);
-  const orderTable = tables.find((table) => table.status !== "inactive");
+  const orderTable =
+    tables.find((table) => table.status === "occupied") ??
+    tables.find((table) => table.status !== "inactive");
   const slug = encodeURIComponent(session.restaurant.slug);
   const publicHref = `/r/${slug}`;
   const reservationHref = `${publicHref}/book`;

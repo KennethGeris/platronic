@@ -289,9 +289,9 @@ async function placeQrOrder(
       tax_cents: totals.taxCents,
       total_cents: totals.totalCents,
       notes: input.notes || null,
-      customer_name: input.customerName,
-      customer_email: input.customerEmail,
-      customer_phone: input.customerPhone,
+      customer_name: input.customerName ?? null,
+      customer_email: input.customerEmail ?? null,
+      customer_phone: input.customerPhone ?? null,
       client_created_at: input.clientCreatedAt ?? new Date().toISOString(),
     })
     .select("id,order_number")

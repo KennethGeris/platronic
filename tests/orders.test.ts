@@ -105,6 +105,20 @@ describe("qrOrderSchema", () => {
     }
   });
 
+  it("accepts table QR orders without contact details", () => {
+    const tableOrder = {
+      slug: baseInput.slug,
+      tableToken: baseInput.tableToken,
+      orderId: baseInput.orderId,
+      items: baseInput.items,
+    };
+    const parsed = qrOrderSchema.safeParse(tableOrder);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.customerName).toBeUndefined();
+    }
+  });
+
   it("rejects duplicate menu items and invalid tokens", () => {
     expect(
       qrOrderSchema.safeParse({
@@ -130,7 +144,7 @@ describe("qrOrderSchema", () => {
     ).toBe(false);
   });
 
-  it("requires valid guest contact details for online orders", () => {
+  it("validates guest contact details when a client sends them", () => {
     expect(qrOrderSchema.safeParse({ ...baseInput, customerName: "  " }).success).toBe(false);
     expect(
       qrOrderSchema.safeParse({ ...baseInput, customerEmail: "not-an-email" }).success,

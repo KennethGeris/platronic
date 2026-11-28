@@ -39,6 +39,26 @@ describe("orderFingerprint", () => {
     expect(orderFingerprint(reordered)).toBe(orderFingerprint(baseInput));
   });
 
+  it("treats missing contact details as null for table QR replays", () => {
+    const withoutContact = {
+      restaurantId: baseInput.restaurantId,
+      tableId: baseInput.tableId,
+      orderType: baseInput.orderType,
+      notes: baseInput.notes,
+      clientCreatedAt: baseInput.clientCreatedAt,
+      items: baseInput.items,
+    };
+
+    expect(
+      orderFingerprint({
+        ...withoutContact,
+        customerName: null,
+        customerEmail: null,
+        customerPhone: null,
+      }),
+    ).toBe(orderFingerprint(withoutContact));
+  });
+
   it("changes when any authority-bearing choice changes", () => {
     const original = orderFingerprint(baseInput);
 

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { GuestTabs } from "@/components/bookings/guest-tabs";
 import { GuestInfo } from "@/components/guest/guest-info";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
@@ -108,8 +107,6 @@ export default async function PublicMenuPage({ params }: PageParams) {
   }
 
   const { restaurant, diningTable, categories, items } = data;
-  const encodedSlug = encodeURIComponent(slug);
-  const encodedTable = encodeURIComponent(table);
   const today = todayInTimeZone(restaurant.timezone);
   const schedule = await loadPublicSchedule(restaurant.id, today)
     .then((result) => result.today)
@@ -124,11 +121,6 @@ export default async function PublicMenuPage({ params }: PageParams) {
       </header>
 
       <main className="mx-auto w-full max-w-6xl space-y-5 px-4 pb-16 pt-8">
-        <GuestTabs
-          active="order"
-          orderHref={`/r/${encodedSlug}/${encodedTable}`}
-          bookHref={`/r/${encodedSlug}/book?table=${encodedTable}`}
-        />
         <GuestInfo
           address={restaurant.address}
           phone={restaurant.phone}

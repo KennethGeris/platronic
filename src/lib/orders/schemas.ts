@@ -24,9 +24,11 @@ export const modifierIdsSchema = z
   .default([]);
 
 /**
- * Guest details for the public QR menu. Lengths match migration 0009; the
+ * Optional guest details for clients that still collect contact information.
+ * Table QR orders are assigned to the occupied table, so the in-restaurant
+ * flow no longer asks for these fields. Lengths match migration 0009; the
  * phone check accepts common Canadian formats while still requiring a real
- * number of digits.
+ * number of digits when a client does submit one.
  */
 const guestNameSchema = z.string().trim().min(1).max(120);
 const guestEmailSchema = z.string().trim().email().max(254);
@@ -175,9 +177,9 @@ export const qrOrderSchema = z
       .max(64)
       .regex(/^[a-zA-Z0-9_-]+$/),
     orderId: orderIdSchema,
-    customerName: guestNameSchema,
-    customerEmail: guestEmailSchema,
-    customerPhone: guestPhoneSchema,
+    customerName: guestNameSchema.nullable().optional(),
+    customerEmail: guestEmailSchema.nullable().optional(),
+    customerPhone: guestPhoneSchema.nullable().optional(),
     items: z
       .array(
         z.object({

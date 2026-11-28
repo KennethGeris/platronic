@@ -29,18 +29,20 @@ function normalizeOrigin(value: string | null | undefined): string | null {
 
 /**
  * Resolve the canonical app origin without trusting arbitrary Host headers in
- * production. Configured URLs always win; local development may fall back to
- * the request because its host is not security-sensitive there.
+ * production. The configured URL is authoritative there; local development
+ * prefers the current request so a stale localhost port cannot leak into QR
+ * and invite links.
  */
 export function resolveAppOrigin(input: AppOriginInput): string | null {
   const configured = normalizeOrigin(input.configured);
-  if (configured) {
+  if (input.requireConfigured) {
+    // Production must never derive token-bearing URLs from caller-controlled
+    // headers; the canonical configured origin is the only safe source.
     return configured;
   }
-  if (input.requireConfigured) {
-    return null;
-  }
 
+  // In development the request is authoritative so a configured localhost
+  // origin cannot pin QR and invite links to the wrong port.
   const requestOrigin = normalizeOrigin(input.requestOrigin);
   if (requestOrigin) {
     return requestOrigin;
@@ -48,7 +50,7 @@ export function resolveAppOrigin(input: AppOriginInput): string | null {
 
   const host = input.host?.trim();
   if (!host || /[,\s/]/.test(host)) {
-    return null;
+    return configured;
   }
   const proto =
     input.proto?.trim().toLowerCase() === "https"
