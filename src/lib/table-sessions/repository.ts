@@ -217,15 +217,103 @@ export async function linkOrderToSession(
   if (order.data.table_session_id && order.data.table_session_id !== sessionId) {
     return false;
   }
+  // Never silently move an order from another table into this session.
+  if (
+    order.data.table_id &&
+    order.data.table_id !== session.data.table_id
+  ) {
+    return false;
+  }
 
-  const { error } = await admin
+  const update: { table_session_id: string; table_id?: string; updated_at: string } = {
+    table_session_id: sessionId,
+    updated_at: new Date().toISOString(),
+  };
+  if (!order.data.table_id) {
+    update.table_id = session.data.table_id;
+  }
+
+  let updateQuery = admin
+    .from("orders")
+    .update(update)
+    .eq("id", orderId)
+    .eq("restaurant_id", tenantId);
+  updateQuery = order.data.table_session_id
+    ? updateQuery.eq("table_session_id", order.data.table_session_id)
+    : updateQuery.is("table_session_id", null);
+
+  const { error } = await updateQuery;
+  return !error;
+}
+
+/**
+ * Adopt orders that were already assigned to a table before the table was
+ * seated. The session RPC derives the tenant from the actor; this service-role
+ * write re-checks the tenant, table, and open session before updating rows.
+ */
+export async function linkOrdersToSession(
+  tenantId: string,
+  tableId: string,
+  sessionId: string,
+): Promise<number> {
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
+
+  const { data: session } = await admin
+    .from("table_sessions")
+    .select("id,table_id")
+    .eq("id", sessionId)
+    .eq("restaurant_id", tenantId)
+    .eq("status", "open")
+    .maybeSingle();
+  if (!session || session.table_id !== tableId) {
+    return 0;
+  }
+
+  // Only orders created during the current visit should be adopted. The
+  // latest closed session for this table is the start of that visit.
+  const { data: lastClosed } = await admin
+    .from("table_sessions")
+    .select("closed_at")
+    .eq("restaurant_id", tenantId)
+    .eq("table_id", tableId)
+    .eq("status", "closed")
+    .order("closed_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  let candidateQuery = admin
+    .from("orders")
+    .select("id")
+    .eq("restaurant_id", tenantId)
+    .eq("table_id", tableId)
+    .is("table_session_id", null)
+    .neq("status", "paid")
+    .neq("status", "cancelled");
+  if (lastClosed?.closed_at) {
+    candidateQuery = candidateQuery.gte("created_at", lastClosed.closed_at);
+  }
+
+  const { data: candidates, error: candidateError } = await candidateQuery;
+  if (candidateError || !candidates || candidates.length === 0) {
+    return 0;
+  }
+  const ids = candidates.map((candidate) => candidate.id);
+
+  const { error: updateError } = await admin
     .from("orders")
     .update({
       table_session_id: sessionId,
-      table_id: session.data.table_id,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     })
-    .eq("id", orderId)
-    .eq("restaurant_id", tenantId);
-  return !error;
+    .in("id", ids)
+    .eq("restaurant_id", tenantId)
+    .eq("table_id", tableId)
+    .is("table_session_id", null)
+    .neq("status", "paid")
+    .neq("status", "cancelled");
+  if (updateError) {
+    throw new Error(updateError.message);
+  }
+  return ids.length;
 }

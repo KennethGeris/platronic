@@ -105,7 +105,10 @@ export async function getFloorSnapshot(tenantId: string): Promise<FloorSnapshot>
     tables,
     sessions,
     reservations,
-    orders: orders.filter((order) => Boolean(order.table_session_id)),
+    // Keep table-assigned orders whose session is still null. They can be
+    // adopted when the table is seated and remain recoverable via the Floor
+    // "link order" control.
+    orders,
     payments: payments.filter(
       (payment) => Boolean(payment.table_session_id),
     ),

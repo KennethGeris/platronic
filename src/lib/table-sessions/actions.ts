@@ -20,6 +20,7 @@ import {
 import {
   closeTableSession,
   getSessionDetail,
+  linkOrdersToSession,
   linkOrderToSession,
   mergeTableSession,
   openTableSession,
@@ -78,6 +79,27 @@ function revalidateFloorPaths(): void {
   revalidatePath("/orders");
 }
 
+/**
+ * Seating succeeds even if the adoption write fails; log it loudly rather than
+ * rolling back a valid session. The repository re-checks tenant and session.
+ */
+async function adoptTableOrders(
+  tenantId: string,
+  tableId: string,
+  sessionId: string,
+): Promise<void> {
+  try {
+    await linkOrdersToSession(tenantId, tableId, sessionId);
+  } catch (error) {
+    console.error("[table session] failed to adopt existing table orders", {
+      tenantId,
+      tableId,
+      sessionId,
+      error,
+    });
+  }
+}
+
 async function requireSessionActor() {
   const session = await requireSession();
   if (
@@ -123,6 +145,11 @@ export async function openTableSessionAction(
   const result = await openTableSession(parsed.data);
   const state = mapError(result);
   if (state.success) {
+    await adoptTableOrders(
+      session.restaurant.id,
+      parsed.data.tableId,
+      parsed.data.sessionId,
+    );
     revalidateFloorPaths();
   }
   return state;
@@ -222,8 +249,9 @@ export async function seatReservationAction(formData: FormData): Promise<void> {
     return;
   }
 
+  const sessionId = text(formData, "sessionId") || randomUUID();
   const result = await openTableSession({
-    sessionId: text(formData, "sessionId") || randomUUID(),
+    sessionId,
     tableId: reservation.table_id,
     partySize: reservation.party_size,
     clientCreatedAt: new Date().toISOString(),
@@ -231,6 +259,7 @@ export async function seatReservationAction(formData: FormData): Promise<void> {
     reservationId: reservation.id,
   });
   if (result.ok) {
+    await adoptTableOrders(session.restaurant.id, reservation.table_id, sessionId);
     revalidateFloorPaths();
   }
 }
