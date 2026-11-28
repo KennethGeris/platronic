@@ -15,7 +15,11 @@ import {
   resolveModifierSelections,
   resolveTaxRateBps,
 } from "@/lib/orders/pricing";
-import { isOrderComplete } from "@/lib/orders/integrity";
+import {
+  checkOrderReplay,
+  markOrderComplete,
+  orderFingerprint,
+} from "@/lib/orders/integrity";
 import { canTransitionOrder } from "@/lib/orders/permissions";
 import {
   clientCreatedAtSchema,
@@ -80,27 +84,6 @@ type CounterPaymentRpcClient = {
     error: { message: string } | null;
   }>;
 };
-
-/**
- * A replayed order is only idempotent for the tenant that originally created
- * it. A matching id from another restaurant is refused, never overwritten.
- */
-async function findReplay(
-  admin: AdminClient,
-  orderId: string,
-  tenantId: string,
-): Promise<"absent" | "owned" | "foreign"> {
-  const { data: existing } = await admin
-    .from("orders")
-    .select("restaurant_id")
-    .eq("id", orderId)
-    .maybeSingle();
-
-  if (!existing) {
-    return "absent";
-  }
-  return existing.restaurant_id === tenantId ? "owned" : "foreign";
-}
 
 type ParsedItemLine = {
   menuItemId: string;
@@ -249,10 +232,19 @@ export async function createOrderAction(
   const tenantId = session.restaurant.id;
   const orderId = idResult.data ?? randomUUID();
   const tableId = tableResult.data;
-  const minimumModifierCount = lines.reduce(
-    (total, line) => total + line.modifierIds.length + line.removedModifierIds.length,
-    0,
-  );
+  const fingerprint = orderFingerprint({
+    restaurantId: tenantId,
+    tableId,
+    orderType: typeResult.data,
+    notes: notesResult.data,
+    clientCreatedAt: clientCreatedAtResult.data,
+    items: lines.map((line) => ({
+      menuItemId: line.menuItemId,
+      quantity: line.quantity,
+      modifierIds: line.modifierIds,
+      removedModifierIds: line.removedModifierIds,
+    })),
+  });
 
   // Queued writes carry the tenant they were created for. A replay after a
   // restaurant switch must never land in the newly active restaurant.
@@ -266,25 +258,24 @@ export async function createOrderAction(
   try {
     const admin = createAdminClient();
 
-    // Check before any table/menu validation: a replay is already authoritative.
-    const replay = await findReplay(admin, orderId, tenantId);
-    if (replay === "owned") {
-      if (
-        !(await isOrderComplete(
-          admin,
-          orderId,
-          lines.length,
-          minimumModifierCount,
-        ))
-      ) {
-        return { error: "generic" };
-      }
+    // Check before any table/menu validation: a completed replay is already
+    // authoritative, and its fingerprint proves the exact original intent.
+    const replay = await checkOrderReplay(
+      admin,
+      orderId,
+      tenantId,
+      fingerprint,
+    );
+    if (replay.status === "owned") {
       revalidatePath("/orders");
       revalidatePath("/dashboard");
       return { success: true, orderId };
     }
-    if (replay === "foreign") {
+    if (replay.status === "foreign") {
       return { error: "forbidden" };
+    }
+    if (replay.status !== "absent") {
+      return { error: "generic" };
     }
 
     if (tableId) {
@@ -405,23 +396,18 @@ export async function createOrderAction(
     if (orderError) {
       // A concurrent replay can win the primary key race after the check above.
       if (orderError.code === "23505") {
-        const raced = await findReplay(admin, orderId, tenantId);
-        if (raced === "owned") {
-          if (
-            !(await isOrderComplete(
-              admin,
-              orderId,
-              lines.length,
-              minimumModifierCount,
-            ))
-          ) {
-            return { error: "generic" };
-          }
+        const raced = await checkOrderReplay(
+          admin,
+          orderId,
+          tenantId,
+          fingerprint,
+        );
+        if (raced.status === "owned") {
           revalidatePath("/orders");
           revalidatePath("/dashboard");
           return { success: true, orderId };
         }
-        if (raced === "foreign") {
+        if (raced.status === "foreign") {
           return { error: "forbidden" };
         }
       }
@@ -478,6 +464,12 @@ export async function createOrderAction(
     );
 
     if (!(await insertOrderItemModifierRows(admin, modifierRowsToInsert))) {
+      await admin.from("orders").delete().eq("id", orderId);
+      return { error: "generic" };
+    }
+    if (
+      !(await markOrderComplete(admin, orderId, tenantId, fingerprint))
+    ) {
       await admin.from("orders").delete().eq("id", orderId);
       return { error: "generic" };
     }

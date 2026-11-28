@@ -241,6 +241,7 @@ export type OrderRow = {
   customer_phone: string | null;
   created_by: string | null;
   client_created_at: string | null;
+  idempotency_fingerprint: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -762,6 +763,7 @@ export type Database = {
           customer_phone?: string | null;
           created_by?: string | null;
           client_created_at?: string | null;
+          idempotency_fingerprint?: string | null;
           created_at?: string;
           updated_at?: string;
         },
@@ -778,6 +780,7 @@ export type Database = {
           customer_name?: string | null;
           customer_email?: string | null;
           customer_phone?: string | null;
+          idempotency_fingerprint?: string | null;
           updated_at?: string;
         }
       >;

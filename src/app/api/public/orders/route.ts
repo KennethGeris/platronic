@@ -2,7 +2,11 @@ import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
 import { localizedText } from "@/lib/i18n/localized";
 import type { ErrorCode } from "@/lib/orders/public-errors";
-import { isOrderComplete } from "@/lib/orders/integrity";
+import {
+  checkOrderReplay,
+  markOrderComplete,
+  orderFingerprint,
+} from "@/lib/orders/integrity";
 import {
   calculateOrderTotals,
   effectiveUnitPriceCents,
@@ -163,6 +167,7 @@ async function placeQrOrder(
   restaurantId: string,
   tableId: string,
   defaultTaxRateBps: number,
+  fingerprint: string,
 ): Promise<Response> {
   const menuItemIds = [...new Set(input.items.map((item) => item.menuItemId))];
   const { data: menuRows, error: menuError } = await admin
@@ -273,34 +278,24 @@ async function placeQrOrder(
 
   if (orderError) {
     if (orderError.code === "23505") {
-      const { data: replay } = await admin
-        .from("orders")
-        .select("id,restaurant_id,order_number")
-        .eq("id", input.orderId)
-        .maybeSingle();
-      if (replay?.restaurant_id === restaurantId) {
-        const minimumModifierCount = input.items.reduce(
-          (total, item) =>
-            total + item.modifierIds.length + item.removedModifierIds.length,
-          0,
-        );
-        const complete = await isOrderComplete(
-          admin,
-          replay.id,
-          input.items.length,
-          minimumModifierCount,
-        );
-        if (!complete) {
-          return errorResponse("conflict", 409);
-        }
+      const replay = await checkOrderReplay(
+        admin,
+        input.orderId,
+        restaurantId,
+        fingerprint,
+      );
+      if (replay.status === "owned") {
         return Response.json(
           {
-            orderId: replay.id,
-            orderNumber: replay.order_number,
+            orderId: input.orderId,
+            orderNumber: replay.orderNumber,
             replayed: true,
           },
           { status: 200 },
         );
+      }
+      if (replay.status === "foreign" || replay.status === "mismatch") {
+        return errorResponse("conflict", 409);
       }
     }
     return errorResponse("generic", 500);
@@ -355,6 +350,10 @@ async function placeQrOrder(
   );
 
   if (!(await insertOrderItemModifierRows(admin, modifierRowsToInsert))) {
+    await admin.from("orders").delete().eq("id", order.id);
+    return errorResponse("generic", 500);
+  }
+  if (!(await markOrderComplete(admin, order.id, restaurantId, fingerprint))) {
     await admin.from("orders").delete().eq("id", order.id);
     return errorResponse("generic", 500);
   }
@@ -427,37 +426,41 @@ export async function POST(request: NextRequest) {
       return errorResponse("invalidTable", 404);
     }
 
-    const { data: existing } = await admin
-      .from("orders")
-      .select("id,restaurant_id,order_number")
-      .eq("id", input.orderId)
-      .maybeSingle();
+    const fingerprint = orderFingerprint({
+      restaurantId: restaurant.id,
+      tableId: table.id,
+      orderType: "qr",
+      notes: input.notes,
+      clientCreatedAt: input.clientCreatedAt ?? null,
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      customerPhone: input.customerPhone,
+      items: input.items.map((item) => ({
+        menuItemId: item.menuItemId,
+        quantity: item.quantity,
+        modifierIds: item.modifierIds,
+        removedModifierIds: item.removedModifierIds,
+      })),
+    });
 
-    if (existing) {
-      if (existing.restaurant_id !== restaurant.id) {
-        return errorResponse("conflict", 409);
-      }
-      const minimumModifierCount = input.items.reduce(
-        (total, item) => total + item.modifierIds.length,
-        0,
-      );
-      const complete = await isOrderComplete(
-        admin,
-        existing.id,
-        input.items.length,
-        minimumModifierCount,
-      );
-      if (!complete) {
-        return errorResponse("conflict", 409);
-      }
+    const replay = await checkOrderReplay(
+      admin,
+      input.orderId,
+      restaurant.id,
+      fingerprint,
+    );
+    if (replay.status === "owned") {
       return Response.json(
         {
-          orderId: existing.id,
-          orderNumber: existing.order_number,
+          orderId: input.orderId,
+          orderNumber: replay.orderNumber,
           replayed: true,
         },
         { status: 200 },
       );
+    }
+    if (replay.status !== "absent") {
+      return errorResponse("conflict", 409);
     }
 
     return await placeQrOrder(
@@ -466,6 +469,7 @@ export async function POST(request: NextRequest) {
       restaurant.id,
       table.id,
       restaurant.default_tax_rate_bps,
+      fingerprint,
     );
   } catch {
     return errorResponse("generic", 500);

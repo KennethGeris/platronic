@@ -1,54 +1,139 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-type RowQuery = {
-  select(columns: string): {
-    eq(column: string, value: string): Promise<{
-      data: unknown[] | null;
-      error: { message: string } | null;
-    }>;
+type FingerprintItem = {
+  menuItemId: string;
+  quantity: number;
+  modifierIds: readonly string[];
+  removedModifierIds: readonly string[];
+};
+
+/**
+ * Client intent for idempotency. Prices, taxes, and default-on choices are
+ * deliberately absent: they are resolved server-side and may legitimately
+ * change between the first attempt and an offline replay.
+ */
+export type OrderFingerprintInput = {
+  restaurantId: string;
+  tableId: string | null;
+  orderType: string;
+  notes: string | null;
+  clientCreatedAt: string | null;
+  customerName?: string | null;
+  customerEmail?: string | null;
+  customerPhone?: string | null;
+  items: readonly FingerprintItem[];
+};
+
+function compareText(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+function compareItems(left: FingerprintItem, right: FingerprintItem): number {
+  const byItem = compareText(left.menuItemId, right.menuItemId);
+  if (byItem !== 0) return byItem;
+  if (left.quantity !== right.quantity) return left.quantity - right.quantity;
+
+  const byModifiers = compareText(
+    JSON.stringify([...left.modifierIds].sort()),
+    JSON.stringify([...right.modifierIds].sort()),
+  );
+  if (byModifiers !== 0) return byModifiers;
+  return compareText(
+    JSON.stringify([...left.removedModifierIds].sort()),
+    JSON.stringify([...right.removedModifierIds].sort()),
+  );
+}
+
+/**
+ * Stable SHA-256 of the canonical request. The order ID is the lookup key, so
+ * it is not hashed; every other authority-bearing choice is. Sorting makes an
+ * identical cart submitted in another order replay cleanly.
+ */
+export function orderFingerprint(input: OrderFingerprintInput): string {
+  const canonical = {
+    restaurantId: input.restaurantId,
+    tableId: input.tableId,
+    orderType: input.orderType,
+    notes: input.notes?.trim() ?? "",
+    clientCreatedAt: input.clientCreatedAt,
+    customerName: input.customerName?.trim() ?? null,
+    customerEmail: input.customerEmail?.trim() ?? null,
+    customerPhone: input.customerPhone?.trim() ?? null,
+    items: input.items
+      .map((item) => ({
+        menuItemId: item.menuItemId,
+        quantity: item.quantity,
+        modifierIds: [...item.modifierIds].sort(),
+        removedModifierIds: [...item.removedModifierIds].sort(),
+      }))
+      .sort(compareItems),
   };
-};
+
+  return createHash("sha256")
+    .update(JSON.stringify(canonical))
+    .digest("hex");
+}
+
+export type ReplayResult =
+  | { status: "absent" }
+  | { status: "foreign" | "mismatch" | "error" }
+  | { status: "owned"; orderNumber: number };
 
 /**
- * `order_item_modifiers` is not in the generated Database type yet, so this
- * narrow view is used instead of editing generated code.
+ * A duplicate order id is authoritative only when the stored fingerprint
+ * matches the complete request. NULL means a legacy order or a write that
+ * failed before all ticket rows were stored; both fail closed.
  */
-type IntegrityAdmin = {
-  from(table: "order_items" | "order_item_modifiers"): RowQuery;
-};
-
-/**
- * A duplicate order id is only authoritative when its item and modifier rows
- * were written too. Without this check, a partially written order can be
- * replayed as a successful ticket with no items.
- *
- * The modifier count is a minimum: default-on choices removed by the guest are
- * resolved server-side and are not present in the submitted ID list.
- */
-export async function isOrderComplete(
+export async function checkOrderReplay(
   admin: AdminClient,
   orderId: string,
-  expectedItemCount: number,
-  minimumModifierCount: number,
-): Promise<boolean> {
-  const client = admin as unknown as IntegrityAdmin;
-  const [items, modifiers] = await Promise.all([
-    client.from("order_items").select("id").eq("order_id", orderId),
-    client
-      .from("order_item_modifiers")
-      .select("id")
-      .eq("order_id", orderId),
-  ]);
+  tenantId: string,
+  fingerprint: string,
+): Promise<ReplayResult> {
+  const { data, error } = await admin
+    .from("orders")
+    .select("id,restaurant_id,order_number,idempotency_fingerprint")
+    .eq("id", orderId)
+    .maybeSingle();
 
-  if (items.error || modifiers.error || !items.data || !modifiers.data) {
-    return false;
+  if (error || !data) {
+    return error ? { status: "error" } : { status: "absent" };
   }
-  return (
-    items.data.length === expectedItemCount &&
-    modifiers.data.length >= minimumModifierCount
-  );
+  if (data.restaurant_id !== tenantId) {
+    return { status: "foreign" };
+  }
+  if (data.idempotency_fingerprint !== fingerprint) {
+    return { status: "mismatch" };
+  }
+  return { status: "owned", orderNumber: data.order_number };
+}
+
+/**
+ * The fingerprint is written only after the order items and modifiers exist.
+ * A crash before this point leaves a NULL marker, so a retry cannot report an
+ * incomplete ticket as a successful replay.
+ */
+export async function markOrderComplete(
+  admin: AdminClient,
+  orderId: string,
+  tenantId: string,
+  fingerprint: string,
+): Promise<boolean> {
+  const { data, error } = await admin
+    .from("orders")
+    .update({ idempotency_fingerprint: fingerprint })
+    .eq("id", orderId)
+    .eq("restaurant_id", tenantId)
+    .is("idempotency_fingerprint", null)
+    .select("id")
+    .maybeSingle();
+
+  return !error && data?.id === orderId;
 }
