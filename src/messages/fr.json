@@ -471,7 +471,7 @@
     "tipPercentValue": "{value} %",
     "tipFlatLabel": "Montant du pourboire (CAD)",
     "tipFlatPlaceholder": "0,00",
-    "tipHint": "Facultatif. Les pourcentages sont calculés sur le sous-total avant taxes.",
+    "tipHint": "Facultatif. Les pourcentages sont calculés sur le sous-total avant taxes et plafonnés à 100 $.",
     "notesLabel": "Notes pour la cuisine",
     "notesPlaceholder": "Allergies ou demandes spéciales",
     "contactTitle": "Vos coordonnées",

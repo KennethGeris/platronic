@@ -81,7 +81,12 @@ export function calculateTipCents(
   if (selection.mode === "flat") {
     return selection.amountCents;
   }
-  return Math.round((subtotalCents * selection.percent) / 100);
+  // Percentage tips use the same $100 ceiling as flat tips so the payable
+  // total can never exceed the documented server-side maximum.
+  return Math.min(
+    Math.round((subtotalCents * selection.percent) / 100),
+    MAX_TIP_CENTS,
+  );
 }
 
 /** Safe display estimate; invalid in-progress input contributes zero. */

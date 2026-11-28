@@ -471,7 +471,7 @@
     "tipPercentValue": "{value}%",
     "tipFlatLabel": "Tip amount (CAD)",
     "tipFlatPlaceholder": "0.00",
-    "tipHint": "Optional. Percentage tips are calculated on the pre-tax subtotal.",
+    "tipHint": "Optional. Percentage tips are calculated on the pre-tax subtotal and capped at $100.",
     "notesLabel": "Notes for the kitchen",
     "notesPlaceholder": "Allergies or special requests",
     "contactTitle": "Your contact details",

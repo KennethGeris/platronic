@@ -17,7 +17,7 @@ begin
   ) then
     alter table public.orders
       add constraint orders_tip_cents_check
-      check (tip_cents >= 0 and tip_cents <= 1000000);
+      check (tip_cents >= 0 and tip_cents <= 10000);
   end if;
 end
 $do$;

@@ -61,6 +61,20 @@ describe("calculateOrderTotalsWithTip", () => {
     });
   });
 
+  it("caps percentage tips at the same maximum as flat tips", () => {
+    expect(
+      calculateOrderTotalsWithTip(
+        [{ unitPriceCents: 50_000, taxRateBps: 0, quantity: 1 }],
+        { mode: "percent", percent: 30 },
+      ),
+    ).toEqual({
+      subtotalCents: 50_000,
+      taxCents: 0,
+      tipCents: 10_000,
+      totalCents: 60_000,
+    });
+  });
+
   it("adds a flat tip to the payable total", () => {
     expect(
       calculateOrderTotalsWithTip(lines, { mode: "flat", amountCents: 250 }),
