@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateOrderTotals,
+  calculateOrderTotalsWithTip,
   resolveTaxRateBps,
 } from "@/lib/orders/pricing";
 import { canTransitionOrder, nextOrderStatuses } from "@/lib/orders/permissions";
@@ -11,6 +12,7 @@ import {
   onlineOrderSchema,
   publicMenuQuerySchema,
   qrOrderSchema,
+  tipSchema,
 } from "@/lib/orders/schemas";
 
 describe("calculateOrderTotals", () => {
@@ -42,6 +44,58 @@ describe("calculateOrderTotals", () => {
     ]);
 
     expect(totals.taxCents).toBe(138);
+  });
+});
+
+describe("calculateOrderTotalsWithTip", () => {
+  const lines = [{ unitPriceCents: 1000, taxRateBps: 500, quantity: 2 }];
+
+  it("calculates percentage tips from the pre-tax subtotal", () => {
+    expect(
+      calculateOrderTotalsWithTip(lines, { mode: "percent", percent: 15 }),
+    ).toEqual({
+      subtotalCents: 2000,
+      taxCents: 100,
+      tipCents: 300,
+      totalCents: 2400,
+    });
+  });
+
+  it("adds a flat tip to the payable total", () => {
+    expect(
+      calculateOrderTotalsWithTip(lines, { mode: "flat", amountCents: 250 }),
+    ).toEqual({
+      subtotalCents: 2000,
+      taxCents: 100,
+      tipCents: 250,
+      totalCents: 2350,
+    });
+  });
+
+  it("defaults to no tip", () => {
+    expect(calculateOrderTotalsWithTip(lines).tipCents).toBe(0);
+  });
+});
+
+describe("tipSchema", () => {
+  it("defaults a missing tip to none", () => {
+    expect(tipSchema.parse(undefined)).toEqual({ mode: "none" });
+  });
+
+  it("parses flat text into server-calculated cents", () => {
+    expect(tipSchema.parse({ mode: "flat", amount: " 5,50 " })).toEqual({
+      mode: "flat",
+      amountCents: 550,
+    });
+  });
+
+  it("rejects invalid percentages and excessive flat amounts", () => {
+    expect(
+      tipSchema.safeParse({ mode: "percent", percent: 50 }).success,
+    ).toBe(false);
+    expect(
+      tipSchema.safeParse({ mode: "flat", amount: "1000.00" }).success,
+    ).toBe(false);
   });
 });
 

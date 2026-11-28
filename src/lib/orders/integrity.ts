@@ -2,6 +2,10 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import type { createAdminClient } from "@/lib/supabase/admin";
+import {
+  normalizeTipSelection,
+  type TipSelection,
+} from "./tips";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -26,6 +30,7 @@ export type OrderFingerprintInput = {
   customerName?: string | null;
   customerEmail?: string | null;
   customerPhone?: string | null;
+  tip?: TipSelection;
   items: readonly FingerprintItem[];
 };
 
@@ -57,6 +62,10 @@ function compareItems(left: FingerprintItem, right: FingerprintItem): number {
  * identical cart submitted in another order replay cleanly.
  */
 export function orderFingerprint(input: OrderFingerprintInput): string {
+  const tip = input.tip ? normalizeTipSelection(input.tip) : null;
+  if (input.tip && !tip) {
+    throw new Error("Invalid tip selection");
+  }
   const canonical = {
     restaurantId: input.restaurantId,
     tableId: input.tableId,
@@ -66,6 +75,8 @@ export function orderFingerprint(input: OrderFingerprintInput): string {
     customerName: input.customerName?.trim() ?? null,
     customerEmail: input.customerEmail?.trim() ?? null,
     customerPhone: input.customerPhone?.trim() ?? null,
+    // Omit no-tip requests so pre-tip fingerprints remain replayable.
+    ...(tip && tip.mode !== "none" ? { tip } : {}),
     items: input.items
       .map((item) => ({
         menuItemId: item.menuItemId,

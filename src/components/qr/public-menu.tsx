@@ -12,12 +12,18 @@ import {
 } from "@/lib/orders/modifier-selection";
 import {
   appliedModifierDeltaCents,
-  calculateOrderTotals,
+  calculateOrderTotalsWithTip,
   effectiveUnitPriceCents,
   MAX_MODIFIERS_PER_ITEM,
   resolveTaxRateBps,
   sumModifierDeltaCents,
 } from "@/lib/orders/pricing";
+import {
+  NO_TIP,
+  normalizeTipInput,
+  TIP_PERCENT_PRESETS,
+  type TipInput,
+} from "@/lib/orders/tips";
 import type {
   PublicMenuCategory,
   PublicMenuItem,
@@ -100,6 +106,11 @@ export function PublicMenu({
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [tipMode, setTipMode] = useState<TipInput["mode"]>("none");
+  const [tipPercent, setTipPercent] = useState<number>(
+    TIP_PERCENT_PRESETS[1],
+  );
+  const [tipAmount, setTipAmount] = useState("");
   const [modifiers, setModifiers] = useState<PublicMenuModifier[]>([]);
   const [selectedModifiers, setSelectedModifiers] = useState<
     Record<string, string[]>
@@ -183,15 +194,23 @@ export function PublicMenu({
     [items, quantities, modifiers, selectedModifiers, removedModifiers],
   );
   const selectedCount = selected.reduce((sum, line) => sum + line.quantity, 0);
+  const tipInput: TipInput =
+    tipMode === "percent"
+      ? { mode: "percent", percent: tipPercent }
+      : tipMode === "flat"
+        ? { mode: "flat", amount: tipAmount }
+        : NO_TIP;
+  const tipSelection = normalizeTipInput(tipInput) ?? NO_TIP;
   // Display-only estimate using the same pure pricing rules as the server.
   // The POST handler re-reads prices and tax rates before storing totals.
-  const totals = calculateOrderTotals(
+  const totals = calculateOrderTotalsWithTip(
     selected.map((line) => ({
       unitPriceCents: line.item.priceCents,
       modifierDeltaCents: line.deltaCents,
       taxRateBps: resolveTaxRateBps(line.item.taxRateBps, defaultTaxRateBps),
       quantity: line.quantity,
     })),
+    tipSelection,
   );
 
   function changeQuantity(itemId: string, delta: number) {
@@ -285,6 +304,11 @@ export function PublicMenu({
       setStatus("error");
       return;
     }
+    if (!normalizeTipInput(tipInput)) {
+      setErrorCode("invalidInput");
+      setStatus("error");
+      return;
+    }
 
     const orderId = orderIdRef.current ?? crypto.randomUUID();
     orderIdRef.current = orderId;
@@ -301,6 +325,7 @@ export function PublicMenu({
         removedModifierIds: line.removedModifierIds,
       })),
       notes,
+      tip: tipInput,
     };
     const requestBody =
       mode === "qr"
@@ -338,6 +363,9 @@ export function PublicMenu({
       setCustomerEmail("");
       setCustomerPhone("");
       setNotes("");
+      setTipMode("none");
+      setTipPercent(TIP_PERCENT_PRESETS[1]);
+      setTipAmount("");
       orderIdRef.current = null;
       setStatus("success");
     } catch {
@@ -468,6 +496,12 @@ export function PublicMenu({
                       {formatCurrency(totals.taxCents, moneyLocale)}
                     </dd>
                   </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">{t("tip")}</dt>
+                    <dd className="tabular-nums">
+                      {formatCurrency(totals.tipCents, moneyLocale)}
+                    </dd>
+                  </div>
                   <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
                     <dt className="font-semibold">{t("total")}</dt>
                     <dd className="text-lg font-bold tabular-nums">
@@ -476,6 +510,80 @@ export function PublicMenu({
                   </div>
                 </dl>
               </div>
+
+              <fieldset className="space-y-2 rounded-lg border border-border p-3">
+                <legend className="px-1 text-sm font-semibold">
+                  {t("tipTitle")}
+                </legend>
+                <div className="grid grid-cols-3 gap-2 text-sm">
+                  {(["none", "percent", "flat"] as const).map((value) => (
+                    <label
+                      key={value}
+                      className="flex items-center gap-2 rounded-md border border-border px-2 py-2"
+                    >
+                      <input
+                        type="radio"
+                        name="tipMode"
+                        checked={tipMode === value}
+                        onChange={() => {
+                          setStatus("idle");
+                          setErrorCode(null);
+                          setTipMode(value);
+                        }}
+                        className="size-4"
+                      />
+                      <span>
+                        {value === "none"
+                          ? t("tipNone")
+                          : value === "percent"
+                            ? t("tipPercent")
+                            : t("tipFlat")}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {tipMode === "percent" ? (
+                  <div className="flex flex-wrap gap-2">
+                    {TIP_PERCENT_PRESETS.map((percent) => (
+                      <label
+                        key={percent}
+                        className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5 text-sm"
+                      >
+                        <input
+                          type="radio"
+                          name="tipPercent"
+                          checked={tipPercent === percent}
+                          onChange={() => {
+                            setStatus("idle");
+                            setErrorCode(null);
+                            setTipPercent(percent);
+                          }}
+                          className="size-4"
+                        />
+                        <span>{t("tipPercentValue", { value: percent })}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : null}
+                {tipMode === "flat" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qr-tip-amount">{t("tipFlatLabel")}</Label>
+                    <Input
+                      id="qr-tip-amount"
+                      inputMode="decimal"
+                      value={tipAmount}
+                      onChange={(event) => {
+                        setStatus("idle");
+                        setErrorCode(null);
+                        setTipAmount(event.target.value);
+                      }}
+                      maxLength={10}
+                      placeholder={t("tipFlatPlaceholder")}
+                    />
+                  </div>
+                ) : null}
+                <p className="text-xs text-muted-foreground">{t("tipHint")}</p>
+              </fieldset>
 
               {mode === "online" ? (
                 <fieldset className="space-y-3 rounded-lg border border-border p-3">

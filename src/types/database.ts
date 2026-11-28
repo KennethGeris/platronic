@@ -235,6 +235,7 @@ export type OrderRow = {
   status: OrderStatus;
   subtotal_cents: number;
   tax_cents: number;
+  tip_cents: number;
   total_cents: number;
   notes: string | null;
   customer_name: string | null;
@@ -759,6 +760,7 @@ export type Database = {
           status?: OrderStatus;
           subtotal_cents?: number;
           tax_cents?: number;
+          tip_cents?: number;
           total_cents?: number;
           notes?: string | null;
           customer_name?: string | null;
@@ -778,6 +780,7 @@ export type Database = {
           status?: OrderStatus;
           subtotal_cents?: number;
           tax_cents?: number;
+          tip_cents?: number;
           total_cents?: number;
           notes?: string | null;
           customer_name?: string | null;

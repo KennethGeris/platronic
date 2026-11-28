@@ -8,7 +8,7 @@ import {
   orderFingerprint,
 } from "@/lib/orders/integrity";
 import {
-  calculateOrderTotals,
+  calculateOrderTotalsWithTip,
   effectiveUnitPriceCents,
   resolveModifierSelections,
   resolveTaxRateBps,
@@ -278,7 +278,7 @@ async function placePublicOrder(
     });
   }
 
-  const totals = calculateOrderTotals(
+  const totals = calculateOrderTotalsWithTip(
     pricedLines.map((line) => ({
       unitPriceCents: line.unitPriceCents,
       taxRateBps: resolveTaxRateBps(
@@ -287,6 +287,7 @@ async function placePublicOrder(
       ),
       quantity: line.quantity,
     })),
+    input.tip,
   );
 
   const { data: order, error: orderError } = await admin
@@ -300,6 +301,9 @@ async function placePublicOrder(
       subtotal_cents: totals.subtotalCents,
       tax_cents: totals.taxCents,
       total_cents: totals.totalCents,
+      // A no-tip ticket works even before migration 0022 is applied; the
+      // database default supplies zero once the column exists.
+      ...(totals.tipCents > 0 ? { tip_cents: totals.tipCents } : {}),
       notes: input.notes || null,
       customer_name: input.customerName ?? null,
       customer_email: input.customerEmail ?? null,
@@ -512,6 +516,7 @@ export async function POST(request: NextRequest) {
       customerName: input.customerName,
       customerEmail: input.customerEmail,
       customerPhone: input.customerPhone,
+      tip: input.tip,
       items: input.items.map((item) => ({
         menuItemId: item.menuItemId,
         quantity: item.quantity,

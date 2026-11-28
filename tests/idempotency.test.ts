@@ -67,9 +67,21 @@ describe("orderFingerprint", () => {
     ).not.toBe(orderFingerprint(tableless));
   });
 
+  it("keeps no-tip requests compatible with pre-tip fingerprints", () => {
+    expect(
+      orderFingerprint({ ...baseInput, tip: { mode: "none" } }),
+    ).toBe(orderFingerprint(baseInput));
+  });
+
   it("changes when any authority-bearing choice changes", () => {
     const original = orderFingerprint(baseInput);
 
+    expect(
+      orderFingerprint({
+        ...baseInput,
+        tip: { mode: "flat", amountCents: 300 },
+      }),
+    ).not.toBe(original);
     expect(
       orderFingerprint({
         ...baseInput,

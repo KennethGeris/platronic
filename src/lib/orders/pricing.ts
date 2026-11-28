@@ -1,3 +1,4 @@
+import { calculateTipCents, type TipSelection } from "./tips";
 import type { ResolvedModifier, ServerMenuModifier } from "./types";
 
 export const MAX_MODIFIERS_PER_ITEM = 20;
@@ -78,6 +79,28 @@ export function calculateOrderTotals(lines: OrderPricingLine[]): {
     subtotalCents,
     taxCents,
     totalCents: subtotalCents + taxCents,
+  };
+}
+
+/**
+ * Payable total including an optional tip. The tip is calculated from the
+ * server-priced subtotal; callers never supply a client-calculated amount.
+ */
+export function calculateOrderTotalsWithTip(
+  lines: OrderPricingLine[],
+  tip: TipSelection = { mode: "none" },
+): {
+  subtotalCents: number;
+  taxCents: number;
+  tipCents: number;
+  totalCents: number;
+} {
+  const money = calculateOrderTotals(lines);
+  const tipCents = calculateTipCents(money.subtotalCents, tip);
+  return {
+    ...money,
+    tipCents,
+    totalCents: money.totalCents + tipCents,
   };
 }
 

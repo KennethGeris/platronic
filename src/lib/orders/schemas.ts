@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseAmountToCents } from "@/lib/money";
 import { MAX_MODIFIERS_PER_ITEM } from "./pricing";
+import { MAX_TIP_CENTS } from "./tips";
 
 export const orderIdSchema = z.string().uuid();
 export const orderTypeSchema = z.enum(["dine_in", "takeout"]);
@@ -245,6 +246,33 @@ function refinePublicOrderItems(
   }
 }
 
+/**
+ * An optional tip choice. Flat amounts are parsed server-side; the browser
+ * never sends a precomputed tip or total. Percent tips are applied to the
+ * server-priced pre-tax subtotal.
+ */
+export const tipSchema = z
+  .union([
+    z.object({ mode: z.literal("none") }),
+    z.object({
+      mode: z.literal("percent"),
+      percent: z.number().int().min(1).max(30),
+    }),
+    z
+      .object({
+        mode: z.literal("flat"),
+        amount: z.string().trim().refine((value) => {
+          const cents = parseAmountToCents(value);
+          return cents !== null && cents > 0 && cents <= MAX_TIP_CENTS;
+        }, "Invalid tip amount"),
+      })
+      .transform((value) => ({
+        mode: "flat" as const,
+        amountCents: parseAmountToCents(value.amount) as number,
+      })),
+  ])
+  .default({ mode: "none" });
+
 const publicOrderBase = {
   slug: publicSlugSchema,
   orderId: orderIdSchema,
@@ -261,6 +289,7 @@ const publicOrderBase = {
     .min(1)
     .max(50),
   notes: z.string().trim().max(500).default(""),
+  tip: tipSchema,
   clientCreatedAt: z.string().datetime().optional(),
 };
 
