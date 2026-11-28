@@ -127,6 +127,7 @@ function CreateOrderForm({
   );
   const [queued, setQueued] = useState(false);
   const [queueFailed, setQueueFailed] = useState(false);
+  const [orderType, setOrderType] = useState<"dine_in" | "takeout">("dine_in");
   const [selectedModifiers, setSelectedModifiers] = useState<
     Record<string, string[]>
   >({});
@@ -145,6 +146,11 @@ function CreateOrderForm({
     }
     return map;
   }, [modifiers]);
+
+  const occupiedTables = useMemo(
+    () => tables.filter((table) => table.is_active && table.status === "occupied"),
+    [tables],
+  );
 
   function selectedIdsFor(itemId: string): string[] {
     return effectiveSelectedIds(
@@ -228,7 +234,10 @@ function CreateOrderForm({
         clientCreatedAt,
         orderType:
           formData.get("orderType") === "takeout" ? "takeout" : "dine_in",
-        tableId: String(formData.get("tableId") ?? "") || null,
+        tableId:
+          formData.get("orderType") === "takeout"
+            ? null
+            : String(formData.get("tableId") ?? "") || null,
         notes: String(formData.get("notes") ?? ""),
         items: [],
       };
@@ -286,27 +295,42 @@ function CreateOrderForm({
           <select
             id="order-type"
             name="orderType"
+            value={orderType}
+            onChange={(event) =>
+              setOrderType(event.target.value === "takeout" ? "takeout" : "dine_in")
+            }
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
           >
             <option value="dine_in">{types("dine_in")}</option>
             <option value="takeout">{types("takeout")}</option>
           </select>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="order-table">{t("table")}</Label>
-          <select
-            id="order-table"
-            name="tableId"
-            className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
-          >
-            <option value="">{t("noTable")}</option>
-            {tables.map((table) => (
-              <option key={table.id} value={table.id}>
-                {table.label}
+        {orderType === "dine_in" ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="order-table">{t("table")}</Label>
+            <select
+              id="order-table"
+              name="tableId"
+              defaultValue=""
+              required
+              className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
+            >
+              <option value="" disabled>
+                {t("noTable")}
               </option>
-            ))}
-          </select>
-        </div>
+              {occupiedTables.map((table) => (
+                <option key={table.id} value={table.id}>
+                  {table.label}
+                </option>
+              ))}
+            </select>
+            {occupiedTables.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {t("noOccupiedTables")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="space-y-2">

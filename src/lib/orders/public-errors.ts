@@ -3,6 +3,7 @@ export type ErrorCode =
   | "forbidden"
   | "invalidInput"
   | "invalidTable"
+  | "tableNotOccupied"
   | "invalidItem"
   | "rateLimited"
   | "conflict"

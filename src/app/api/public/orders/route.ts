@@ -21,6 +21,10 @@ import {
   trustProxyHeaders,
 } from "@/lib/orders/public-request";
 import { publicMenuQuerySchema, qrOrderSchema } from "@/lib/orders/schemas";
+import {
+  checkOrderTableEligibility,
+  isOrderTableGuardError,
+} from "@/lib/orders/table-eligibility";
 import type {
   OrderItemModifierInsert,
   PublicMenuModifier,
@@ -326,6 +330,9 @@ async function placeQrOrder(
       code: orderError.code,
       message: orderError.message,
     });
+    if (isOrderTableGuardError(orderError)) {
+      return errorResponse("tableNotOccupied", 409);
+    }
     return orderError.code === "23505"
       ? errorResponse("conflict", 409)
       : errorResponse("upstream", 500);
@@ -523,6 +530,20 @@ export async function POST(request: NextRequest) {
     }
     if (replay.status === "foreign" || replay.status === "mismatch") {
       return errorResponse("conflict", 409);
+    }
+
+    // A replay is already authoritative, so this runs only for genuinely new
+    // QR tickets. The status is re-read server-side, never from the guest form.
+    const eligibility = await checkOrderTableEligibility(
+      admin,
+      restaurant.id,
+      table.id,
+    );
+    if (eligibility === "tableNotOccupied") {
+      return errorResponse("tableNotOccupied", 409);
+    }
+    if (eligibility === "invalidTable") {
+      return errorResponse("invalidTable", 404);
     }
 
     return await placeQrOrder(

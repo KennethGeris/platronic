@@ -32,6 +32,11 @@ import {
   paymentSchema,
   staffOrderStatusSchema,
 } from "@/lib/orders/schemas";
+import {
+  checkOrderTableEligibility,
+  isOrderTableGuardError,
+  orderTableId,
+} from "@/lib/orders/table-eligibility";
 import type {
   OrderItemModifierInsert,
   PublicMenuModifier,
@@ -51,6 +56,8 @@ export type OrderFormState = {
     | "invalidInput"
     | "forbidden"
     | "invalidTable"
+    | "tableRequired"
+    | "tableNotOccupied"
     | "invalidItem"
     | "invalidModifier"
     | "invalidStatus"
@@ -232,7 +239,12 @@ export async function createOrderAction(
 
   const tenantId = session.restaurant.id;
   const orderId = idResult.data ?? randomUUID();
-  const tableId = tableResult.data;
+  // A takeout ticket is never tied to a table. Discard a stale table ID from
+  // an older/offline form before both validation and the idempotency hash.
+  const tableId = orderTableId(typeResult.data, tableResult.data);
+  if (typeResult.data === "dine_in" && !tableId) {
+    return { error: "tableRequired" };
+  }
   const fingerprint = orderFingerprint({
     restaurantId: tenantId,
     tableId,
@@ -287,14 +299,13 @@ export async function createOrderAction(
     }
 
     if (tableId) {
-      const { data: table } = await admin
-        .from("dining_tables")
-        .select("id")
-        .eq("id", tableId)
-        .eq("restaurant_id", tenantId)
-        .maybeSingle();
-      if (!table) {
-        return { error: "invalidTable" };
+      const eligibility = await checkOrderTableEligibility(
+        admin,
+        tenantId,
+        tableId,
+      );
+      if (eligibility !== "ok") {
+        return { error: eligibility };
       }
     }
 
@@ -430,6 +441,9 @@ export async function createOrderAction(
         code: orderError.code,
         message: orderError.message,
       });
+      if (isOrderTableGuardError(orderError)) {
+        return { error: "tableNotOccupied" };
+      }
       return { error: orderError.code === "23505" ? "generic" : "upstream" };
     }
 
