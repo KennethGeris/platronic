@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { LiveFloorView } from "@/components/floor-plans/live-floor-view";
 import { Alert } from "@/components/ui/alert";
 import { requireSession } from "@/lib/auth/dal";
+import { redactFloorSnapshotAmounts } from "@/lib/auth/redact-money";
+import { canViewBillTotals } from "@/lib/auth/roles";
 import { getFloorSnapshot } from "@/lib/floor-plans/repository";
 import { canAccessModule } from "@/lib/modules/access";
 
@@ -19,7 +21,10 @@ export default async function FloorPage() {
 
   let snapshot: Awaited<ReturnType<typeof getFloorSnapshot>>;
   try {
-    snapshot = await getFloorSnapshot(session.restaurant.id);
+    const fullSnapshot = await getFloorSnapshot(session.restaurant.id);
+    snapshot = canViewBillTotals(session.role)
+      ? fullSnapshot
+      : redactFloorSnapshotAmounts(fullSnapshot);
   } catch {
     return <Alert variant="danger">{t("errors.generic")}</Alert>;
   }

@@ -4,7 +4,8 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession, type ActiveSession } from "@/lib/auth/dal";
-import { canEditFloorPlan } from "@/lib/auth/roles";
+import { redactFloorSnapshotAmounts } from "@/lib/auth/redact-money";
+import { canEditFloorPlan, canViewBillTotals } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { qrTokenSchema } from "@/lib/tables/schemas";
 import { listTables } from "@/lib/tables/repository";
@@ -207,5 +208,8 @@ export async function fetchFloorSnapshotAction() {
   if (!canAccessModule(session.role, "floor")) {
     throw new Error("forbidden");
   }
-  return getFloorSnapshot(session.restaurant.id);
+  const snapshot = await getFloorSnapshot(session.restaurant.id);
+  return canViewBillTotals(session.role)
+    ? snapshot
+    : redactFloorSnapshotAmounts(snapshot);
 }

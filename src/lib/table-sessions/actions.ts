@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth/dal";
+import { redactSessionDetailAmounts } from "@/lib/auth/redact-money";
 import {
   canManageTableSession,
   canViewBillTotals,
@@ -318,9 +319,10 @@ export async function fetchSessionDetailAction(sessionId: string) {
   if (!parsed.success) {
     throw new Error("invalidInput");
   }
+  const canViewTotals = canViewBillTotals(session.role);
   const detail = await getSessionDetail(session.restaurant.id, parsed.data);
   return {
-    detail,
-    canViewTotals: canViewBillTotals(session.role),
+    detail: canViewTotals ? detail : redactSessionDetailAmounts(detail),
+    canViewTotals,
   };
 }
