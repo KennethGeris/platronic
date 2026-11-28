@@ -229,14 +229,14 @@ function TableTile({
         statusTones[table.status],
         selected ? "z-10 ring-2 ring-primary" : "",
         planMode
-          ? "absolute justify-center gap-0 p-1 text-center"
+          ? "absolute min-h-[5.5rem] min-w-[7rem] justify-center gap-0 overflow-visible p-2 text-center"
           : "min-h-28 w-full p-3",
       )}
     >
       <span
         className={cn(
           "w-full break-words leading-tight font-black",
-          planMode ? "text-xs" : "text-sm",
+          planMode ? "text-sm" : "text-sm",
         )}
       >
         {table.label}
@@ -244,7 +244,7 @@ function TableTile({
       <span
         className={cn(
           "text-muted-foreground",
-          planMode ? "text-[10px] leading-tight" : "text-xs",
+          planMode ? "text-xs leading-snug" : "text-xs",
         )}
       >
         {tablesT("seats")}: {table.seats}
@@ -253,7 +253,7 @@ function TableTile({
         variant={statusVariant(table.status)}
         className={cn(
           "max-w-full whitespace-normal break-words text-center leading-tight",
-          planMode ? "px-1.5 text-[10px]" : "",
+          planMode ? "px-2 text-xs" : "",
         )}
       >
         {statusLabels[table.status]}
@@ -262,7 +262,7 @@ function TableTile({
         <span
           className={cn(
             "font-semibold",
-            planMode ? "text-[10px] leading-tight" : "text-xs",
+            planMode ? "text-xs leading-snug" : "text-xs",
           )}
         >
           {t("partySize")}: {session.party_size}
@@ -273,7 +273,7 @@ function TableTile({
           variant="danger"
           className={cn(
             "max-w-full whitespace-normal break-words text-center leading-tight",
-            planMode ? "px-1.5 text-[10px]" : "",
+            planMode ? "px-2 text-xs" : "",
           )}
         >
           {t("legendLong")} · {minutes} {t("minutes")}
@@ -872,7 +872,7 @@ export function LiveFloorView({
           {floor.plan && floor.tables.length > 0 ? (
             <div className="w-full overflow-x-auto rounded-lg border border-border bg-muted/30">
               <div
-                className="relative min-w-[64rem] w-full"
+                className="relative min-w-[96rem] w-full"
                 style={{
                   aspectRatio: `${floor.plan.width} / ${floor.plan.height}`,
                 }}
