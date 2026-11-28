@@ -25,8 +25,18 @@ export type FloorSectionPlacement = {
 
 export type ChairPosition = { x: number; y: number };
 
+export type LiveTileBox = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
 const ROTATION_STEP = 15;
 const MAX_ROTATION = 345;
+const LIVE_TILE_SCALE = 1.5;
+const LIVE_TILE_MIN_WIDTH_PCT = 14;
+const LIVE_TILE_MIN_HEIGHT_PCT = 11;
 
 function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -86,6 +96,59 @@ export function clampPlacement(
   const rotation = clampNumber(snappedRotation, 0, MAX_ROTATION);
 
   return { ...placement, x, y, width, height, rotation };
+}
+
+/**
+ * Live floor hit targets are deliberately larger than the stored table
+ * geometry. The box grows around the same centre and is clamped back inside
+ * the plan, so editing coordinates remain authoritative and small tables stay
+ * tappable.
+ */
+export function liveTileBox(
+  table: Pick<FloorTablePlacement, "x" | "y" | "width" | "height">,
+  planWidth: number,
+  planHeight: number,
+): LiveTileBox {
+  const safePlanWidth = planWidth > 0 ? planWidth : 1;
+  const safePlanHeight = planHeight > 0 ? planHeight : 1;
+  const planLeft = clampNumber((table.x / safePlanWidth) * 100, 0, 100);
+  const planTop = clampNumber((table.y / safePlanHeight) * 100, 0, 100);
+  const planBoxWidth = clampNumber(
+    (table.width / safePlanWidth) * 100,
+    4,
+    100 - planLeft,
+  );
+  const planBoxHeight = clampNumber(
+    (table.height / safePlanHeight) * 100,
+    4,
+    100 - planTop,
+  );
+
+  const width = clampNumber(
+    planBoxWidth * LIVE_TILE_SCALE,
+    LIVE_TILE_MIN_WIDTH_PCT,
+    100,
+  );
+  const height = clampNumber(
+    planBoxHeight * LIVE_TILE_SCALE,
+    LIVE_TILE_MIN_HEIGHT_PCT,
+    100,
+  );
+
+  return {
+    left: clampNumber(
+      planLeft + (planBoxWidth - width) / 2,
+      0,
+      100 - width,
+    ),
+    top: clampNumber(
+      planTop + (planBoxHeight - height) / 2,
+      0,
+      100 - height,
+    ),
+    width,
+    height,
+  };
 }
 
 /**

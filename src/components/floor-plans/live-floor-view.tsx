@@ -28,6 +28,7 @@ import {
 import { billBalanceCents } from "@/lib/bills/split";
 import type { BillDetail } from "@/lib/bills/types";
 import { fetchFloorSnapshotAction } from "@/lib/floor-plans/actions";
+import { liveTileBox } from "@/lib/floor-plans/geometry";
 import type { FloorSnapshot } from "@/lib/floor-plans/types";
 import { formatCurrency } from "@/lib/money";
 import {
@@ -878,25 +879,10 @@ export function LiveFloorView({
                 }}
               >
                 {floor.tables.map((table) => {
-                  const planWidth =
-                    floor.plan!.width > 0 ? floor.plan!.width : 1;
-                  const planHeight =
-                    floor.plan!.height > 0 ? floor.plan!.height : 1;
-                  const left = Math.max(
-                    0,
-                    Math.min(100, (table.x / planWidth) * 100),
-                  );
-                  const top = Math.max(
-                    0,
-                    Math.min(100, (table.y / planHeight) * 100),
-                  );
-                  const width = Math.max(
-                    4,
-                    Math.min(100 - left, (table.width / planWidth) * 100),
-                  );
-                  const height = Math.max(
-                    4,
-                    Math.min(100 - top, (table.height / planHeight) * 100),
+                  const tile = liveTileBox(
+                    table,
+                    floor.plan!.width,
+                    floor.plan!.height,
                   );
                   const session = sessionByTable.get(table.id) ?? null;
                   return (
@@ -911,10 +897,10 @@ export function LiveFloorView({
                       onSelect={() => setSelectedTableId(table.id)}
                       planMode
                       style={{
-                        left: `${left}%`,
-                        top: `${top}%`,
-                        width: `${width}%`,
-                        height: `${height}%`,
+                        left: `${tile.left}%`,
+                        top: `${tile.top}%`,
+                        width: `${tile.width}%`,
+                        height: `${tile.height}%`,
                         transform: `rotate(${table.rotation}deg)`,
                       }}
                     />

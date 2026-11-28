@@ -4,6 +4,7 @@ import {
   chairPositions,
   clampPlacement,
   floorPlanSchema,
+  liveTileBox,
   snapToGrid,
   type FloorTablePlacement,
 } from "@/lib/floor-plans/geometry";
@@ -99,6 +100,49 @@ describe("clampPlacement", () => {
     expect(() =>
       clampPlacement({ ...basePlacement, rotation: Number.POSITIVE_INFINITY }, 800, 600, 10),
     ).toThrow(RangeError);
+  });
+});
+
+describe("liveTileBox", () => {
+  it("enlarges the live hit target beyond the stored plan geometry", () => {
+    const tile = liveTileBox(
+      { x: 16.6667, y: 15, width: 100, height: 60 },
+      1000,
+      600,
+    );
+
+    expect(tile.left).toBeCloseTo(0, 4);
+    expect(tile.top).toBeCloseTo(0, 4);
+    expect(tile.width).toBeCloseTo(15, 4);
+    expect(tile.height).toBeCloseTo(15, 4);
+    expect(tile.width).toBeGreaterThan(10);
+    expect(tile.height).toBeGreaterThan(10);
+  });
+
+  it("enforces tap-friendly minimums for tiny tables", () => {
+    const tile = liveTileBox(
+      { x: 500, y: 300, width: 10, height: 8 },
+      1000,
+      600,
+    );
+
+    expect(tile.width).toBe(14);
+    expect(tile.height).toBe(11);
+    expect(tile.left + tile.width).toBeLessThanOrEqual(100);
+    expect(tile.top + tile.height).toBeLessThanOrEqual(100);
+  });
+
+  it("keeps enlarged tiles inside the plan near the edges", () => {
+    const tile = liveTileBox(
+      { x: 990, y: 590, width: 10, height: 8 },
+      1000,
+      600,
+    );
+
+    expect(tile.left).toBeGreaterThanOrEqual(0);
+    expect(tile.top).toBeGreaterThanOrEqual(0);
+    expect(tile.left + tile.width).toBeLessThanOrEqual(100);
+    expect(tile.top + tile.height).toBeLessThanOrEqual(100);
   });
 });
 
