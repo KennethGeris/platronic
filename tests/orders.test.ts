@@ -4,7 +4,11 @@ import {
   resolveTaxRateBps,
 } from "@/lib/orders/pricing";
 import { canTransitionOrder, nextOrderStatuses } from "@/lib/orders/permissions";
-import { qrOrderSchema } from "@/lib/orders/schemas";
+import {
+  decodeOrderItemRef,
+  encodeOrderItemRef,
+  qrOrderSchema,
+} from "@/lib/orders/schemas";
 
 describe("calculateOrderTotals", () => {
   it("computes subtotal, tax, and total from server-side prices", () => {
@@ -137,5 +141,63 @@ describe("qrOrderSchema", () => {
     expect(
       qrOrderSchema.safeParse({ ...baseInput, customerPhone: "(416) 555-1234" }).success,
     ).toBe(true);
+  });
+
+  it("accepts explicit default removals but rejects overlap with add-ons", () => {
+    const addon = "11111111-1111-4111-8111-111111111111";
+    const removed = "22222222-2222-4222-8222-222222222222";
+    expect(
+      qrOrderSchema.safeParse({
+        ...baseInput,
+        items: [
+          {
+            menuItemId: itemId,
+            quantity: 1,
+            modifierIds: [addon],
+            removedModifierIds: [removed],
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      qrOrderSchema.safeParse({
+        ...baseInput,
+        items: [
+          {
+            menuItemId: itemId,
+            quantity: 1,
+            modifierIds: [addon],
+            removedModifierIds: [addon],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("order item modifier references", () => {
+  const itemId = "b4f0e490-b0d2-4f3f-a8b2-24b37a9a39d1";
+  const addon = "11111111-1111-4111-8111-111111111111";
+  const removed = "22222222-2222-4222-8222-222222222222";
+
+  it("keeps legacy two-part references valid", () => {
+    expect(decodeOrderItemRef(encodeOrderItemRef(itemId, [addon]))).toEqual({
+      menuItemId: itemId,
+      modifierIds: [addon],
+      removedModifierIds: [],
+    });
+  });
+
+  it("round-trips selected add-ons and explicit default removals", () => {
+    expect(decodeOrderItemRef(encodeOrderItemRef(itemId, [addon], [removed]))).toEqual({
+      menuItemId: itemId,
+      modifierIds: [addon],
+      removedModifierIds: [removed],
+    });
+  });
+
+  it("rejects overlapping or malformed encoded IDs", () => {
+    expect(decodeOrderItemRef(`${itemId}::${addon}::${addon}`)).toBeNull();
+    expect(decodeOrderItemRef(`${itemId}::not-a-uuid`)).toBeNull();
   });
 });

@@ -213,6 +213,7 @@ async function placeQrOrder(
     }
     const resolution = resolveModifierSelections(
       item.modifierIds,
+      item.removedModifierIds,
       modifiersByItem.get(item.menuItemId) ?? [],
       restaurantId,
       item.menuItemId,
@@ -279,7 +280,8 @@ async function placeQrOrder(
         .maybeSingle();
       if (replay?.restaurant_id === restaurantId) {
         const minimumModifierCount = input.items.reduce(
-          (total, item) => total + item.modifierIds.length,
+          (total, item) =>
+            total + item.modifierIds.length + item.removedModifierIds.length,
           0,
         );
         const complete = await isOrderComplete(

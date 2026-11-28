@@ -16,6 +16,10 @@ import { enqueueCreateOrder } from "@/lib/offline/outbox";
 import type { CreateOrderPayload } from "@/lib/offline/queue-logic";
 import { nextOrderStatuses } from "@/lib/orders/permissions";
 import {
+  effectiveSelectedIds,
+  nextModifierSelectionCounts,
+} from "@/lib/orders/modifier-selection";
+import {
   appliedModifierDeltaCents,
   effectiveUnitPriceCents,
   MAX_MODIFIERS_PER_ITEM,
@@ -126,24 +130,11 @@ function CreateOrderForm({
   const [selectedModifiers, setSelectedModifiers] = useState<
     Record<string, string[]>
   >({});
-  // Default-on choices are selected unless explicitly removed, so no state
-  // initialisation is needed when the async modifier list arrives.
-  const [excludedDefaults, setExcludedDefaults] = useState<
+  // Default-on choices start checked from the server list; only opt-outs are
+  // stored. Offline snapshots carry the same list.
+  const [removedDefaults, setRemovedDefaults] = useState<
     Record<string, string[]>
   >({});
-
-  function selectedIdsFor(itemId: string): string[] {
-    const excluded = new Set(excludedDefaults[itemId] ?? []);
-    const defaults = modifiers
-      .filter(
-        (modifier) =>
-          modifier.isDefault &&
-          modifier.menuItemId === itemId &&
-          !excluded.has(modifier.id),
-      )
-      .map((modifier) => modifier.id);
-    return [...defaults, ...(selectedModifiers[itemId] ?? [])];
-  }
 
   const modifiersByItem = useMemo(() => {
     const map = new Map<string, PublicMenuModifier[]>();
@@ -155,12 +146,35 @@ function CreateOrderForm({
     return map;
   }, [modifiers]);
 
+  function selectedIdsFor(itemId: string): string[] {
+    return effectiveSelectedIds(
+      modifiersByItem.get(itemId) ?? [],
+      selectedModifiers[itemId] ?? [],
+      removedDefaults[itemId] ?? [],
+    );
+  }
+
   function toggleModifier(itemId: string, modifierId: string) {
     const modifier = modifiers.find((entry) => entry.id === modifierId);
     if (!modifier) return;
 
+    const selectedIds = selectedModifiers[itemId] ?? [];
+    const removedIds = removedDefaults[itemId] ?? [];
+    const counts = nextModifierSelectionCounts(
+      modifiersByItem.get(itemId) ?? [],
+      selectedIds,
+      removedIds,
+      modifier,
+    );
+    if (
+      !counts ||
+      counts.selectedCount + counts.removedCount > MAX_MODIFIERS_PER_ITEM
+    ) {
+      return;
+    }
+
     if (modifier.isDefault) {
-      setExcludedDefaults((current) => {
+      setRemovedDefaults((current) => {
         const ids = current[itemId] ?? [];
         const next = ids.includes(modifierId)
           ? ids.filter((id) => id !== modifierId)
@@ -176,10 +190,6 @@ function CreateOrderForm({
       return;
     }
 
-    const currentIds = selectedIdsFor(itemId);
-    if (!currentIds.includes(modifierId) && currentIds.length >= MAX_MODIFIERS_PER_ITEM) {
-      return;
-    }
     setSelectedModifiers((current) => {
       const ids = current[itemId] ?? [];
       const next = ids.includes(modifierId)
@@ -226,7 +236,11 @@ function CreateOrderForm({
       for (const item of items) {
         // The outbox only stores { id, quantity }; modifier IDs ride in the id
         // reference so the replayed FormData stays server-priced and idempotent.
-        const ref = encodeOrderItemRef(item.id, selectedIdsFor(item.id));
+        const ref = encodeOrderItemRef(
+          item.id,
+          selectedModifiers[item.id] ?? [],
+          removedDefaults[item.id] ?? [],
+        );
         const quantity = Number(formData.get(`item-${ref}`) ?? 0);
         if (Number.isInteger(quantity) && quantity > 0) {
           payload.items.push({ id: ref, quantity });
@@ -353,13 +367,6 @@ function CreateOrderForm({
                               )}
                             </span>
                           </label>
-                          {selectedIds.includes(modifier.id) ? (
-                            <input
-                              type="hidden"
-                              name={`modifier-${item.id}`}
-                              value={modifier.id}
-                            />
-                          ) : null}
                           <span className="tabular-nums text-muted-foreground">
                             {modifier.isDefault
                               ? selectedIds.includes(modifier.id)
@@ -492,7 +499,20 @@ export function OrderManager({
       tax_rate_bps: item.tax_rate_bps,
     }));
   const formItems = items.length > 0 ? items : snapshotItems;
-  const [modifiers, setModifiers] = useState<PublicMenuModifier[]>([]);
+  const [liveModifiers, setLiveModifiers] = useState<PublicMenuModifier[]>([]);
+  const snapshotModifiers = useMemo(
+    () => menuSnapshot.data?.modifiers ?? [],
+    [menuSnapshot.data?.modifiers],
+  );
+  // Live rows win; the cached snapshot is the offline fallback. Both are
+  // server-authoritative DTOs, so neither can supply a client-set price.
+  const modifiers = useMemo(() => {
+    const byId = new Map<string, PublicMenuModifier>();
+    for (const modifier of [...snapshotModifiers, ...liveModifiers]) {
+      byId.set(modifier.id, modifier);
+    }
+    return [...byId.values()];
+  }, [snapshotModifiers, liveModifiers]);
 
   useEffect(() => {
     if (!restaurantId || typeof window === "undefined" || !navigator.onLine) {
@@ -504,10 +524,10 @@ export function OrderManager({
       try {
         const rows = await fetchActiveModifiersAction();
         if (!cancelled) {
-          setModifiers(rows);
+          setLiveModifiers(rows);
         }
       } catch {
-        // The order form still works without modifier choices.
+        // The cached modifier list still works when the refresh fails.
       }
     })();
 

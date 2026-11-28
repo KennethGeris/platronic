@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { fetchMenuSnapshotAction } from "@/lib/orders/actions";
+import type { PublicMenuModifier } from "@/lib/orders/types";
 import type { MenuCategoryRow, MenuItemRow } from "@/types/database";
 import { getOfflineDb, type MenuSnapshot } from "./db";
 import { publishQueueEntries, setQueueState } from "./queue-events";
@@ -9,6 +10,7 @@ import { publishQueueEntries, setQueueState } from "./queue-events";
 export type MenuSnapshotData = {
   categories: MenuCategoryRow[];
   items: MenuItemRow[];
+  modifiers: PublicMenuModifier[];
   cachedAt: string;
 };
 
@@ -25,12 +27,17 @@ export async function readLatestMenuRestaurantId(): Promise<string | null> {
 
 export async function saveMenuSnapshot(
   restaurantId: string,
-  data: { categories: MenuCategoryRow[]; items: MenuItemRow[] },
+  data: {
+    categories: MenuCategoryRow[];
+    items: MenuItemRow[];
+    modifiers: PublicMenuModifier[];
+  },
 ): Promise<MenuSnapshot> {
   const snapshot: MenuSnapshot = {
     restaurantId,
     categories: data.categories,
     items: data.items,
+    modifiers: data.modifiers,
     cachedAt: new Date().toISOString(),
   };
   await getOfflineDb().menuSnapshots.put(snapshot);

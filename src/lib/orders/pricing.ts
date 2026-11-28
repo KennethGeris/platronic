@@ -109,19 +109,23 @@ export type ModifierResolution =
  * may only reference active rows belonging to that exact tenant and item;
  * unknown, inactive, cross-tenant, duplicated, or foreign-item IDs are refused.
  *
- * Default-on modifiers are included unless the client omits their ID, so an
- * opt-out never depends on a client-supplied price. The applied removal delta
- * is resolved here from the tenant's server row and snapshotted into the order.
+ * Default-on modifiers are kept unless the client explicitly lists their ID in
+ * `removedIds`. Omission is backward-compatible and never applies a discount,
+ * so legacy clients cannot silently opt out of included ingredients. The
+ * applied removal delta is resolved here from the tenant's server row and
+ * snapshotted into the order.
  */
 export function resolveModifierSelections(
   requestedIds: readonly string[],
+  removedIds: readonly string[],
   available: readonly ServerMenuModifier[],
   tenantId: string,
   menuItemId: string,
 ): ModifierResolution {
   if (
-    requestedIds.length > MAX_MODIFIERS_PER_ITEM ||
-    new Set(requestedIds).size !== requestedIds.length
+    requestedIds.length + removedIds.length > MAX_MODIFIERS_PER_ITEM ||
+    new Set(requestedIds).size !== requestedIds.length ||
+    new Set(removedIds).size !== removedIds.length
   ) {
     return { ok: false, reason: "invalidModifier" };
   }
@@ -148,18 +152,34 @@ export function resolveModifierSelections(
     modifiers.push(resolveModifier(modifier, true));
   }
 
-  for (const modifier of candidates) {
-    if (requested.has(modifier.id) || !modifier.is_default) {
-      continue;
-    }
-    if (!Number.isInteger(modifier.remove_delta_cents)) {
+  for (const id of removedIds) {
+    const modifier = byId.get(id);
+    if (
+      !modifier ||
+      !modifier.is_default ||
+      requested.has(id) ||
+      !Number.isInteger(modifier.remove_delta_cents)
+    ) {
       return { ok: false, reason: "invalidModifier" };
     }
     modifiers.push(resolveModifier(modifier, false));
   }
 
-  if (modifiers.length > MAX_MODIFIERS_PER_ITEM) {
-    return { ok: false, reason: "invalidModifier" };
+  // Kept defaults are snapshotted too: they carry a zero delta but belong on
+  // the ticket so staff can see which included ingredients are present.
+  const removed = new Set(removedIds);
+  for (const modifier of candidates) {
+    if (
+      !modifier.is_default ||
+      requested.has(modifier.id) ||
+      removed.has(modifier.id)
+    ) {
+      continue;
+    }
+    if (!Number.isInteger(modifier.remove_delta_cents)) {
+      return { ok: false, reason: "invalidModifier" };
+    }
+    modifiers.push(resolveModifier(modifier, true));
   }
 
   return {

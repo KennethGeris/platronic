@@ -10,12 +10,14 @@ import type {
   ReservationRow,
   TableSessionRow,
 } from "@/types/database";
+import type { PublicMenuModifier } from "@/lib/orders/types";
 import type { OutboxEntry } from "./queue-logic";
 
 export type MenuSnapshot = {
   restaurantId: string;
   categories: MenuCategoryRow[];
   items: MenuItemRow[];
+  modifiers: PublicMenuModifier[];
   cachedAt: string;
 };
 

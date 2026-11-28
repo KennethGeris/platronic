@@ -6,6 +6,11 @@ import { ShoppingBasket } from "lucide-react";
 import { localizedText } from "@/lib/i18n/localized";
 import { formatCurrency } from "@/lib/money";
 import {
+  effectiveSelectedIds,
+  isModifierSelected,
+  nextModifierSelectionCounts,
+} from "@/lib/orders/modifier-selection";
+import {
   appliedModifierDeltaCents,
   effectiveUnitPriceCents,
   MAX_MODIFIERS_PER_ITEM,
@@ -38,6 +43,7 @@ type SelectedLine = {
   item: PublicMenuItem;
   quantity: number;
   modifierIds: string[];
+  removedModifierIds: string[];
   deltaCents: number;
 };
 
@@ -92,6 +98,9 @@ export function PublicMenu({
   const [selectedModifiers, setSelectedModifiers] = useState<
     Record<string, string[]>
   >({});
+  const [removedModifiers, setRemovedModifiers] = useState<
+    Record<string, string[]>
+  >({});
   const [status, setStatus] = useState<SubmitStatus>("idle");
   const [errorCode, setErrorCode] = useState<ErrorCode | null>(null);
   const [orderNumber, setOrderNumber] = useState<number | null>(null);
@@ -114,20 +123,10 @@ export function PublicMenu({
         };
         if (!controller.signal.aborted) {
           const list = Array.isArray(payload.modifiers) ? payload.modifiers : [];
+          // Default-on choices are derived as checked from this list. They are
+          // never stored as selections, so a later fetch cannot silently
+          // opt the guest out of an included ingredient.
           setModifiers(list);
-          // Default-on choices start selected, so opting out is an explicit
-          // uncheck rather than a surprise charge calculated by the server.
-          setSelectedModifiers((current) => {
-            const next = { ...current };
-            for (const modifier of list) {
-              if (!modifier.isDefault) continue;
-              const ids = next[modifier.menuItemId] ?? [];
-              if (!ids.includes(modifier.id)) {
-                next[modifier.menuItemId] = [...ids, modifier.id];
-              }
-            }
-            return next;
-          });
         }
       } catch {
         // Without modifiers the existing menu still works; POST revalidates.
@@ -155,14 +154,24 @@ export function PublicMenu({
         .filter((item) => (quantities[item.id] ?? 0) > 0)
         .map((item) => {
           const modifierIds = selectedModifiers[item.id] ?? [];
+          const removedModifierIds = removedModifiers[item.id] ?? [];
+          const itemModifiers = modifiers.filter(
+            (modifier) => modifier.menuItemId === item.id,
+          );
+          const effectiveIds = effectiveSelectedIds(
+            itemModifiers,
+            modifierIds,
+            removedModifierIds,
+          );
           return {
             item,
             quantity: quantities[item.id] as number,
             modifierIds,
-            deltaCents: deltaCentsFor(modifiers, modifierIds),
+            removedModifierIds,
+            deltaCents: deltaCentsFor(itemModifiers, effectiveIds),
           };
         }),
-    [items, quantities, modifiers, selectedModifiers],
+    [items, quantities, modifiers, selectedModifiers, removedModifiers],
   );
   const selectedCount = selected.reduce((sum, line) => sum + line.quantity, 0);
   const totalCents = selected.reduce(
@@ -186,15 +195,52 @@ export function PublicMenu({
   }
 
   function toggleModifier(itemId: string, modifierId: string) {
+    const modifier = modifiers.find((entry) => entry.id === modifierId);
+    if (!modifier) return;
+
+    const selectedIds = selectedModifiers[itemId] ?? [];
+    const removedIds = removedModifiers[itemId] ?? [];
+    const itemModifiers = modifiers.filter(
+      (entry) => entry.menuItemId === itemId,
+    );
+    const wasSelected = isModifierSelected(modifier, selectedIds, removedIds);
+    const counts = nextModifierSelectionCounts(
+      itemModifiers,
+      selectedIds,
+      removedIds,
+      modifier,
+    );
+    if (
+      !counts ||
+      counts.selectedCount + counts.removedCount > MAX_MODIFIERS_PER_ITEM
+    ) {
+      return;
+    }
+
     setStatus("idle");
     setErrorCode(null);
+    if (modifier.isDefault) {
+      setRemovedModifiers((current) => {
+        const ids = current[itemId] ?? [];
+        const next = wasSelected
+          ? [...ids, modifierId]
+          : ids.filter((id) => id !== modifierId);
+        const updated = { ...current };
+        if (next.length === 0) {
+          delete updated[itemId];
+        } else {
+          updated[itemId] = next;
+        }
+        return updated;
+      });
+      return;
+    }
+
     setSelectedModifiers((current) => {
       const ids = current[itemId] ?? [];
-      const next = ids.includes(modifierId)
+      const next = wasSelected
         ? ids.filter((id) => id !== modifierId)
-        : ids.length >= MAX_MODIFIERS_PER_ITEM
-          ? ids
-          : [...ids, modifierId];
+        : [...ids, modifierId];
       const updated = { ...current };
       if (next.length === 0) {
         delete updated[itemId];
@@ -238,6 +284,7 @@ export function PublicMenu({
             menuItemId: line.item.id,
             quantity: line.quantity,
             modifierIds: line.modifierIds,
+            removedModifierIds: line.removedModifierIds,
           })),
           customerName: guest.name,
           customerEmail: guest.email,
@@ -259,6 +306,7 @@ export function PublicMenu({
       setOrderNumber(payload.orderNumber ?? null);
       setQuantities({});
       setSelectedModifiers({});
+      setRemovedModifiers({});
       setCustomerName("");
       setCustomerEmail("");
       setCustomerPhone("");
@@ -324,6 +372,7 @@ export function PublicMenu({
                     moneyLocale={moneyLocale}
                     quantities={quantities}
                     selectedModifierIds={selectedModifiers}
+                    removedModifierIds={removedModifiers}
                     t={t}
                     onChangeQuantity={changeQuantity}
                     onToggleModifier={toggleModifier}
@@ -341,6 +390,7 @@ export function PublicMenu({
                   moneyLocale={moneyLocale}
                   quantities={quantities}
                   selectedModifierIds={selectedModifiers}
+                  removedModifierIds={removedModifiers}
                   t={t}
                   onChangeQuantity={changeQuantity}
                   onToggleModifier={toggleModifier}
@@ -470,6 +520,7 @@ type MenuListProps = {
   moneyLocale: string;
   quantities: Record<string, number>;
   selectedModifierIds: Record<string, string[]>;
+  removedModifierIds: Record<string, string[]>;
   t: ReturnType<typeof useTranslations<"qr">>;
   onChangeQuantity: (itemId: string, delta: number) => void;
   onToggleModifier: (itemId: string, modifierId: string) => void;
@@ -482,6 +533,7 @@ function MenuList({
   moneyLocale,
   quantities,
   selectedModifierIds,
+  removedModifierIds,
   t,
   onChangeQuantity,
   onToggleModifier,
@@ -501,7 +553,11 @@ function MenuList({
         const itemModifiers = modifiers.filter(
           (modifier) => modifier.menuItemId === item.id,
         );
-        const selectedIds = selectedModifierIds[item.id] ?? [];
+        const selectedIds = effectiveSelectedIds(
+          itemModifiers,
+          selectedModifierIds[item.id] ?? [],
+          removedModifierIds[item.id] ?? [],
+        );
         const deltaCents = deltaCentsFor(itemModifiers, selectedIds);
 
         return (

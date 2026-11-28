@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveSelectedIds,
+  isModifierSelected,
+  nextModifierSelectionCounts,
+} from "@/lib/orders/modifier-selection";
+import {
   calculateOrderTotals,
   effectiveUnitPriceCents,
   resolveModifierSelections,
   sumModifierDeltaCents,
 } from "@/lib/orders/pricing";
-import type { ServerMenuModifier } from "@/lib/orders/types";
+import type {
+  PublicMenuModifier,
+  ServerMenuModifier,
+} from "@/lib/orders/types";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
@@ -71,6 +79,7 @@ describe("resolveModifierSelections", () => {
   it("accepts active modifiers belonging to the tenant and menu item", () => {
     const result = resolveModifierSelections(
       [ADDON, DISCOUNT],
+      [],
       available,
       TENANT,
       ITEM,
@@ -83,14 +92,15 @@ describe("resolveModifierSelections", () => {
 
   it("rejects inactive, cross-tenant, and foreign-item IDs", () => {
     expect(
-      resolveModifierSelections([INACTIVE], available, TENANT, ITEM).ok,
+      resolveModifierSelections([INACTIVE], [], available, TENANT, ITEM).ok,
     ).toBe(false);
-    expect(resolveModifierSelections([FOREIGN], available, TENANT, ITEM).ok).toBe(
-      false,
-    );
+    expect(
+      resolveModifierSelections([FOREIGN], [], available, TENANT, ITEM).ok,
+    ).toBe(false);
     expect(
       resolveModifierSelections(
         ["99999999-9999-4999-8999-999999999999"],
+        [],
         available,
         TENANT,
         ITEM,
@@ -100,19 +110,30 @@ describe("resolveModifierSelections", () => {
 
   it("rejects unknown, duplicated, and wrong-tenant requests", () => {
     const unknown = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    expect(resolveModifierSelections([unknown], available, TENANT, ITEM).ok).toBe(
-      false,
-    );
-    expect(resolveModifierSelections([ADDON, ADDON], available, TENANT, ITEM).ok).toBe(
-      false,
-    );
-    expect(resolveModifierSelections([ADDON], available, OTHER_TENANT, ITEM).ok).toBe(
-      false,
-    );
+    expect(
+      resolveModifierSelections([unknown], [], available, TENANT, ITEM).ok,
+    ).toBe(false);
+    expect(
+      resolveModifierSelections([ADDON, ADDON], [], available, TENANT, ITEM).ok,
+    ).toBe(false);
+    expect(
+      resolveModifierSelections([ADDON], [], available, OTHER_TENANT, ITEM).ok,
+    ).toBe(false);
   });
 
-  it("adds nothing when a default-on choice is kept", () => {
+  it("keeps an omitted default-on choice and snapshots it with zero delta", () => {
+    const result = resolveModifierSelections([], [], withDefaultOn, TENANT, ITEM);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.modifiers.map((entry) => entry.id)).toEqual([DEFAULT_ON]);
+    expect(result.modifiers[0]?.appliedDeltaCents).toBe(0);
+    expect(result.deltaCents).toBe(0);
+  });
+
+  it("applies the removal delta only for an explicit default-on opt-out", () => {
     const result = resolveModifierSelections(
+      [],
       [DEFAULT_ON],
       withDefaultOn,
       TENANT,
@@ -121,23 +142,30 @@ describe("resolveModifierSelections", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.deltaCents).toBe(0);
-    expect(result.modifiers[0]?.appliedDeltaCents).toBe(0);
-  });
-
-  it("applies the removal delta when a default-on choice is omitted", () => {
-    const result = resolveModifierSelections([], withDefaultOn, TENANT, ITEM);
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
     expect(result.modifiers.map((entry) => entry.id)).toEqual([DEFAULT_ON]);
     expect(result.modifiers[0]?.appliedDeltaCents).toBe(-100);
     expect(result.deltaCents).toBe(-100);
   });
 
+  it("rejects removing a non-default or already requested modifier", () => {
+    expect(
+      resolveModifierSelections([], [ADDON], withDefaultOn, TENANT, ITEM).ok,
+    ).toBe(false);
+    expect(
+      resolveModifierSelections(
+        [DEFAULT_ON],
+        [DEFAULT_ON],
+        withDefaultOn,
+        TENANT,
+        ITEM,
+      ).ok,
+    ).toBe(false);
+  });
+
   it("combines a paid add-on with a default-on removal", () => {
     const result = resolveModifierSelections(
       [ADDON],
+      [DEFAULT_ON],
       withDefaultOn,
       TENANT,
       ITEM,
@@ -172,5 +200,37 @@ describe("server-side totals with modifiers", () => {
         { unitPriceCents: 1000, taxRateBps: 500, quantity: 2 },
       ]),
     ).toEqual({ subtotalCents: 2000, taxCents: 100, totalCents: 2100 });
+  });
+});
+
+describe("client modifier selection helpers", () => {
+  const toPublic = (modifier: ServerMenuModifier): PublicMenuModifier => ({
+    id: modifier.id,
+    menuItemId: modifier.menu_item_id,
+    nameEn: modifier.name_en,
+    nameFr: modifier.name_fr,
+    priceDeltaCents: modifier.price_delta_cents,
+    isDefault: modifier.is_default,
+    removeDeltaCents: modifier.remove_delta_cents,
+  });
+  const defaults = [modifier(DEFAULT_ON, 0, { is_default: true }), modifier(ADDON, 250)].map(
+    toPublic,
+  );
+
+  it("treats omitted defaults as checked and explicit removals as unchecked", () => {
+    expect(isModifierSelected(defaults[0]!, [], [])).toBe(true);
+    expect(isModifierSelected(defaults[0]!, [], [DEFAULT_ON])).toBe(false);
+    expect(
+      effectiveSelectedIds(defaults, [], [DEFAULT_ON]),
+    ).toEqual([]);
+  });
+
+  it("applies the cap equally to add-ons and default removals", () => {
+    expect(
+      nextModifierSelectionCounts(defaults, [], [], defaults[0]!),
+    ).toEqual({ selectedCount: 0, removedCount: 1 });
+    expect(
+      nextModifierSelectionCounts(defaults, [], [], defaults[1]!),
+    ).toEqual({ selectedCount: 2, removedCount: 0 });
   });
 });

@@ -14,7 +14,10 @@ const optionalId = z
 
 export const itemQuantitySchema = z.coerce.number().int().min(0).max(99);
 
-/** Modifier IDs only; prices are always re-read from the tenant menu. */
+/**
+ * Modifier IDs only; prices are always re-read from the tenant menu.
+ * `removedModifierIds` is explicit: an omitted default-on choice is kept, not removed.
+ */
 export const modifierIdsSchema = z
   .array(orderIdSchema)
   .max(MAX_MODIFIERS_PER_ITEM)
@@ -43,43 +46,66 @@ const MODIFIER_REF_SEPARATOR = ORDER_ITEM_REF_SEPARATOR;
 
 /**
  * Offline outbox payloads keep the existing `{ id, quantity }` shape. A queued
- * item encodes its modifier IDs into `id` so sync.ts can replay it unchanged;
- * the server decodes the reference before validating any ID.
+ * item encodes selected and explicitly removed modifier IDs into `id` so sync.ts
+ * can replay it unchanged; the server decodes the reference before validating
+ * any ID. Two-part references from older clients remain valid.
  */
 export function encodeOrderItemRef(
   menuItemId: string,
   modifierIds: readonly string[] = [],
+  removedModifierIds: readonly string[] = [],
 ): string {
-  return modifierIds.length === 0
-    ? menuItemId
-    : `${menuItemId}${MODIFIER_REF_SEPARATOR}${modifierIds.join(",")}`;
+  if (modifierIds.length === 0 && removedModifierIds.length === 0) {
+    return menuItemId;
+  }
+  if (removedModifierIds.length === 0) {
+    return `${menuItemId}${MODIFIER_REF_SEPARATOR}${modifierIds.join(",")}`;
+  }
+  return `${menuItemId}${MODIFIER_REF_SEPARATOR}${modifierIds.join(",")}${MODIFIER_REF_SEPARATOR}${removedModifierIds.join(",")}`;
 }
 
-export function decodeOrderItemRef(
-  ref: string,
-): { menuItemId: string; modifierIds: string[] } | null {
-  const parts = ref.split(MODIFIER_REF_SEPARATOR);
-  if (parts.length > 2) {
-    return null;
+function parseEncodedModifierIds(value: string): string[] | null {
+  if (!value) {
+    return [];
   }
-
-  const [menuItemId, encodedModifiers] = parts;
-  if (!orderIdSchema.safeParse(menuItemId).success) {
-    return null;
-  }
-  if (encodedModifiers === undefined || encodedModifiers === "") {
-    return { menuItemId, modifierIds: [] };
-  }
-
-  const modifierIds = encodedModifiers.split(",");
+  const ids = value.split(",");
   if (
-    modifierIds.length > MAX_MODIFIERS_PER_ITEM ||
-    new Set(modifierIds).size !== modifierIds.length ||
-    modifierIds.some((id) => !orderIdSchema.safeParse(id).success)
+    ids.length > MAX_MODIFIERS_PER_ITEM ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !orderIdSchema.safeParse(id).success)
   ) {
     return null;
   }
-  return { menuItemId, modifierIds };
+  return ids;
+}
+
+export function decodeOrderItemRef(ref: string): {
+  menuItemId: string;
+  modifierIds: string[];
+  removedModifierIds: string[];
+} | null {
+  const parts = ref.split(MODIFIER_REF_SEPARATOR);
+  if (parts.length > 3) {
+    return null;
+  }
+
+  const [menuItemId, encodedModifiers = "", encodedRemoved = ""] = parts;
+  if (!orderIdSchema.safeParse(menuItemId).success) {
+    return null;
+  }
+
+  const modifierIds = parseEncodedModifierIds(encodedModifiers);
+  const removedModifierIds = parseEncodedModifierIds(encodedRemoved);
+  if (!modifierIds || !removedModifierIds) {
+    return null;
+  }
+  if (
+    modifierIds.length + removedModifierIds.length > MAX_MODIFIERS_PER_ITEM ||
+    removedModifierIds.some((id) => modifierIds.includes(id))
+  ) {
+    return null;
+  }
+  return { menuItemId, modifierIds, removedModifierIds };
 }
 
 /** Query parameters for the anonymous modifier lookup used by the QR page. */
@@ -159,6 +185,7 @@ export const qrOrderSchema = z
           quantity: z.number().int().min(1).max(99),
           // Optional so older QR clients keep working unchanged.
           modifierIds: modifierIdsSchema,
+          removedModifierIds: modifierIdsSchema,
         }),
       )
       .min(1)
@@ -188,6 +215,28 @@ export const qrOrderSchema = z
           });
         }
         seenModifiers.add(modifierId);
+      }
+
+      for (const [modifierIndex, modifierId] of item.removedModifierIds.entries()) {
+        if (seenModifiers.has(modifierId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["items", index, "removedModifierIds", modifierIndex],
+            message: "Modifier cannot be both selected and removed",
+          });
+        }
+        seenModifiers.add(modifierId);
+      }
+
+      if (
+        item.modifierIds.length + item.removedModifierIds.length >
+        MAX_MODIFIERS_PER_ITEM
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["items", index],
+          message: "Too many modifiers",
+        });
       }
     }
   });

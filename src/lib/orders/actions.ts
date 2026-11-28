@@ -105,14 +105,16 @@ async function findReplay(
 type ParsedItemLine = {
   menuItemId: string;
   modifierIds: string[];
+  removedModifierIds: string[];
   quantity: number;
 };
 
 /**
- * Staff forms keep the existing `item-<id>` quantity fields. Selected modifier
- * IDs are either encoded in that field name (the offline outbox shape) or sent
- * as repeated `modifier-<itemId>` fields by the live client. Both forms carry
- * IDs only; every price is re-read from the tenant menu below.
+ * Staff forms keep the existing `item-<id>` quantity fields. Selected add-ons
+ * and explicitly removed defaults are encoded in that field name (the offline
+ * outbox shape); legacy clients may still send add-ons as repeated
+ * `modifier-<itemId>` fields. Omission means "keep defaults", so no legacy
+ * client can silently apply a removal discount. Every price is re-read below.
  */
 function parseItemLines(formData: FormData): ParsedItemLine[] {
   const modifiersByItem = new Map<string, string[]>();
@@ -143,6 +145,7 @@ function parseItemLines(formData: FormData): ParsedItemLine[] {
     const encodedRef = rawRef.includes(ORDER_ITEM_REF_SEPARATOR);
     let menuItemId: string;
     let modifierIds: string[];
+    let removedModifierIds: string[];
     if (encodedRef) {
       // Offline replays and the live form send IDs inside the item reference.
       if (!decoded) {
@@ -150,10 +153,12 @@ function parseItemLines(formData: FormData): ParsedItemLine[] {
       }
       menuItemId = decoded.menuItemId;
       modifierIds = decoded.modifierIds;
+      removedModifierIds = decoded.removedModifierIds;
     } else if (orderIdSchema.safeParse(rawRef).success) {
       // Legacy clients may send plain item IDs plus `modifier-<itemId>` fields.
       menuItemId = rawRef;
       modifierIds = modifiersByItem.get(rawRef) ?? [];
+      removedModifierIds = [];
     } else {
       continue;
     }
@@ -162,14 +167,22 @@ function parseItemLines(formData: FormData): ParsedItemLine[] {
     if (!quantityResult.success || quantityResult.data < 1) {
       continue;
     }
-    if (modifierIds.length > MAX_MODIFIERS_PER_ITEM) {
+    if (
+      modifierIds.length + removedModifierIds.length >
+      MAX_MODIFIERS_PER_ITEM
+    ) {
       continue;
     }
 
-    const lineKey = JSON.stringify([menuItemId, modifierIds]);
+    const lineKey = JSON.stringify([
+      menuItemId,
+      modifierIds,
+      removedModifierIds,
+    ]);
     lines.set(lineKey, {
       menuItemId,
       modifierIds,
+      removedModifierIds,
       quantity: quantityResult.data,
     });
   }
@@ -236,9 +249,8 @@ export async function createOrderAction(
   const tenantId = session.restaurant.id;
   const orderId = idResult.data ?? randomUUID();
   const tableId = tableResult.data;
-  // Default-on removals add server-resolved rows that are not in this list.
   const minimumModifierCount = lines.reduce(
-    (total, line) => total + line.modifierIds.length,
+    (total, line) => total + line.modifierIds.length + line.removedModifierIds.length,
     0,
   );
 
@@ -339,6 +351,7 @@ export async function createOrderAction(
       }
       const resolution = resolveModifierSelections(
         line.modifierIds,
+        line.removedModifierIds,
         modifiersByItem.get(line.menuItemId) ?? [],
         tenantId,
         line.menuItemId,
@@ -590,7 +603,11 @@ export async function getActiveRestaurantIdAction(): Promise<string> {
  */
 export async function fetchMenuSnapshotAction(
   restaurantId: string,
-): Promise<{ categories: MenuCategoryRow[]; items: MenuItemRow[] }> {
+): Promise<{
+  categories: MenuCategoryRow[];
+  items: MenuItemRow[];
+  modifiers: PublicMenuModifier[];
+}> {
   const session = await requireSession();
   if (
     !canAccessModule(session.role, "orders") ||
@@ -599,7 +616,22 @@ export async function fetchMenuSnapshotAction(
     throw new Error("forbidden");
   }
 
-  return listMenu(session.restaurant.id);
+  const [menu, modifiers] = await Promise.all([
+    listMenu(session.restaurant.id),
+    listActiveMenuModifiers(session.restaurant.id),
+  ]);
+  return {
+    ...menu,
+    modifiers: modifiers.map((modifier) => ({
+      id: modifier.id,
+      menuItemId: modifier.menu_item_id,
+      nameEn: modifier.name_en,
+      nameFr: localizedText(modifier.name_en, modifier.name_fr, true),
+      priceDeltaCents: modifier.price_delta_cents,
+      isDefault: modifier.is_default,
+      removeDeltaCents: modifier.remove_delta_cents,
+    })),
+  };
 }
 
 /** Active, tenant-scoped modifiers for the staff order form. */
