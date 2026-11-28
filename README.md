@@ -40,7 +40,7 @@ For an isolated Node 22 container (no host Node install), use the launcher scrip
 ./app.sh start     # Same commands from Git Bash or WSL
 ```
 
-The script creates `.env.local` from `.env.example` if needed and wraps the Compose commands in [`docs/docker.md`](docs/docker.md).
+The script creates `.env.local` from `.env.example` if needed and wraps the Compose commands in [`docs/docker.md`](docs/docker.md). Next.js logs `localhost:3000` inside the dev container; Compose publishes that port as `localhost:3001` on the host, so use port 3001 when `./app start` is running.
 
 For production, set `NEXT_PUBLIC_PORTAL_URL` to a staff subdomain to keep sign-in and back-office routes off the public promotion domain. See [`docs/setup.md`](docs/setup.md) for the two-domain configuration.
 
