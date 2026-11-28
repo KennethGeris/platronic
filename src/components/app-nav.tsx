@@ -45,6 +45,7 @@ const moduleIcons: Record<ModuleId, LucideIcon> = {
 
 const groupKeys: ModuleGroup[] = [
   "groupOperations",
+  "groupConfiguration",
   "groupCatalog",
   "groupBusiness",
 ];
@@ -53,7 +54,7 @@ const primaryIds: ModuleId[] = [
   "dashboard",
   "orders",
   "floor",
-  "tables",
+  "kitchen",
   "menu",
 ];
 

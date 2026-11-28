@@ -17,7 +17,11 @@ export const MODULE_IDS = [
 ] as const;
 
 export type ModuleId = (typeof MODULE_IDS)[number];
-export type ModuleGroup = "groupOperations" | "groupCatalog" | "groupBusiness";
+export type ModuleGroup =
+  | "groupOperations"
+  | "groupConfiguration"
+  | "groupCatalog"
+  | "groupBusiness";
 
 export type ModuleDefinition = {
   id: ModuleId;
@@ -60,7 +64,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     id: "floorPlan",
     href: "/floor-plan",
     labelKey: "floorPlan",
-    group: "groupOperations",
+    group: "groupConfiguration",
     allowedRoles: management,
     core: false,
     defaultEnabled: true,
@@ -90,7 +94,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     id: "tables",
     href: "/tables",
     labelKey: "tables",
-    group: "groupOperations",
+    group: "groupConfiguration",
     allowedRoles: frontOfHouse,
     core: false,
     defaultEnabled: true,

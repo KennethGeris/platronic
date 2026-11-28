@@ -37,27 +37,44 @@ describe("module registry", () => {
     expect(cashierModules).not.toContain("floorPlan");
   });
 
-  it("registers the phase 6 floor modules", () => {
+  it("keeps only the live floor in Operations", () => {
     const floorModules = MODULES.filter(
       (entry) => entry.id === "floorPlan" || entry.id === "floor",
     );
     expect(floorModules).toHaveLength(2);
     for (const entry of floorModules) {
-      expect(entry.group).toBe("groupOperations");
       expect(entry.defaultEnabled).toBe(true);
       expect(entry.core).toBe(false);
       expect(entry.phase).toBe("6");
     }
     expect(MODULES.find((entry) => entry.id === "floorPlan")).toMatchObject({
+      group: "groupConfiguration",
       href: "/floor-plan",
       labelKey: "floorPlan",
       allowedRoles: ["owner", "manager"],
     });
     expect(MODULES.find((entry) => entry.id === "floor")).toMatchObject({
+      group: "groupOperations",
       href: "/floor",
       labelKey: "floor",
       allowedRoles: ["owner", "manager", "server", "cashier"],
     });
+  });
+
+  it("groups the floor plan and tables configuration modules", () => {
+    expect(MODULES.find((entry) => entry.id === "floorPlan")?.group).toBe(
+      "groupConfiguration",
+    );
+    expect(MODULES.find((entry) => entry.id === "tables")).toMatchObject({
+      group: "groupConfiguration",
+      href: "/tables",
+      labelKey: "tables",
+    });
+    expect(
+      MODULES.filter((entry) => entry.group === "groupConfiguration").map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(["floorPlan", "tables"]);
   });
 
   it("gives owners access to every module", () => {
