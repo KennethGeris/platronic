@@ -1,11 +1,14 @@
 /** Shared, serializable types for the reports surface. */
 
 import type {
+  DiningTableRow,
   InventoryItemRow,
   OrderItemRow,
   OrderRow,
   PaymentMethod,
   PaymentRow,
+  ReservationRow,
+  TableSessionRow,
 } from "@/types/database";
 
 export const REPORT_RANGES = ["today", "7d", "30d"] as const;
@@ -46,6 +49,15 @@ export type ReportInventoryItem = Pick<
   InventoryItemRow,
   "id" | "name" | "quantity" | "low_stock_threshold" | "unit"
 >;
+export type ReportTable = Pick<DiningTableRow, "id" | "label" | "is_active">;
+export type ReportReservation = Pick<
+  ReservationRow,
+  "id" | "table_id" | "reserved_at" | "status"
+>;
+export type ReportTableSession = Pick<
+  TableSessionRow,
+  "id" | "table_id" | "opened_at" | "closed_at" | "status"
+>;
 
 /** Raw tenant-scoped rows handed to the pure aggregation functions. */
 export type ReportSource = {
@@ -53,6 +65,9 @@ export type ReportSource = {
   payments: ReportPayment[];
   orderItems: ReportOrderItem[];
   inventory: ReportInventoryItem[];
+  tables: ReportTable[];
+  sessions: ReportTableSession[];
+  reservations: ReportReservation[];
 };
 
 export type SalesByMethod = {
@@ -73,7 +88,18 @@ export type TopMenuItem = MenuItemMetric;
 
 export type LowStockItem = ReportInventoryItem;
 
+export type TableMetric = {
+  id: string;
+  label: string;
+  sessionCount: number;
+  reservationCount: number;
+  averageStayMinutes: number | null;
+  totalStayMinutes: number;
+};
+
 export type ReportSummary = {
+  orderCount: number;
+  openOrderCount: number;
   paidOrderCount: number;
   grossSalesCents: number;
   taxCollectedCents: number;
@@ -81,6 +107,7 @@ export type ReportSummary = {
   topItems: TopMenuItem[];
   menuItemMetrics: MenuItemMetric[];
   lowStock: LowStockItem[];
+  tableMetrics: TableMetric[];
   from: string;
   to: string;
 };

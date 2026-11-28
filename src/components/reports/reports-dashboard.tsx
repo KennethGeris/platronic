@@ -69,7 +69,33 @@ export function ReportsDashboard({ summary, range, sort, locale }: Props) {
         {t("period")}: {formatDateRange(summary.from, summary.to, locale)}
       </p>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      {summary.paidOrderCount === 0 && summary.orderCount > 0 ? (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {t("noPaidOrdersHint")}
+        </p>
+      ) : null}
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {t("ordersPlaced")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-3xl font-bold">
+            {summary.orderCount}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {t("openOrders")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-3xl font-bold">
+            {summary.openOrderCount}
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -194,6 +220,64 @@ export function ReportsDashboard({ summary, range, sort, locale }: Props) {
                         </td>
                         <td className="py-2 text-right font-semibold tabular-nums">
                           {money(item.revenueCents)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("tableActivity")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {summary.tableMetrics.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t("noTableActivity")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                      <th className="pb-2 pr-4 font-medium">
+                        {t("tableColumn")}
+                      </th>
+                      <th className="pb-2 pr-4 text-right font-medium">
+                        {t("seatingsColumn")}
+                      </th>
+                      <th className="pb-2 pr-4 text-right font-medium">
+                        {t("reservationsColumn")}
+                      </th>
+                      <th className="pb-2 pr-4 text-right font-medium">
+                        {t("avgStayColumn")}
+                      </th>
+                      <th className="pb-2 text-right font-medium">
+                        {t("totalStayColumn")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.tableMetrics.map((table) => (
+                      <tr key={table.id} className="border-t border-border">
+                        <td className="py-2 pr-4 font-medium">{table.label}</td>
+                        <td className="py-2 pr-4 text-right tabular-nums">
+                          {table.sessionCount}
+                        </td>
+                        <td className="py-2 pr-4 text-right tabular-nums">
+                          {table.reservationCount}
+                        </td>
+                        <td className="py-2 pr-4 text-right tabular-nums">
+                          {table.averageStayMinutes === null
+                            ? "—"
+                            : t("minutes", { count: table.averageStayMinutes })}
+                        </td>
+                        <td className="py-2 text-right font-semibold tabular-nums">
+                          {t("minutes", { count: table.totalStayMinutes })}
                         </td>
                       </tr>
                     ))}

@@ -36,6 +36,20 @@ const source: ReportSource = {
       created_at: "2026-11-27T13:00:00.000Z",
     },
     {
+      id: "served",
+      status: "served",
+      tax_cents: 100,
+      total_cents: 1100,
+      created_at: "2026-11-27T14:00:00.000Z",
+    },
+    {
+      id: "cancelled",
+      status: "cancelled",
+      tax_cents: 250,
+      total_cents: 2750,
+      created_at: "2026-11-27T15:00:00.000Z",
+    },
+    {
       id: "old-paid",
       status: "paid",
       tax_cents: 999,
@@ -114,6 +128,24 @@ const source: ReportSource = {
       quantity: 5,
       line_total_cents: 5000,
     },
+    {
+      id: "line-5",
+      order_id: "served",
+      menu_item_id: "item-d",
+      name_en: "Tea",
+      name_fr: "Thé",
+      quantity: 2,
+      line_total_cents: 800,
+    },
+    {
+      id: "line-6",
+      order_id: "cancelled",
+      menu_item_id: "item-e",
+      name_en: "Soup",
+      name_fr: "Soupe",
+      quantity: 1,
+      line_total_cents: 600,
+    },
   ],
   inventory: [
     {
@@ -136,6 +168,60 @@ const source: ReportSource = {
       quantity: 3,
       low_stock_threshold: 3,
       unit: "kg",
+    },
+  ],
+  tables: [
+    { id: "t1", label: "T1", is_active: true },
+    { id: "t2", label: "T2", is_active: true },
+  ],
+  sessions: [
+    {
+      id: "s1",
+      table_id: "t1",
+      status: "closed",
+      opened_at: "2026-11-22T12:00:00.000Z",
+      closed_at: "2026-11-22T13:30:00.000Z",
+    },
+    {
+      id: "s2",
+      table_id: "t1",
+      status: "open",
+      opened_at: "2026-11-27T17:00:00.000Z",
+      closed_at: null,
+    },
+    {
+      id: "s3",
+      table_id: "t2",
+      status: "closed",
+      opened_at: "2026-11-27T10:00:00.000Z",
+      closed_at: "2026-11-27T10:45:00.000Z",
+    },
+    {
+      id: "s-old",
+      table_id: "t1",
+      status: "closed",
+      opened_at: "2026-11-20T10:00:00.000Z",
+      closed_at: "2026-11-20T11:00:00.000Z",
+    },
+  ],
+  reservations: [
+    {
+      id: "r1",
+      table_id: "t1",
+      status: "seated",
+      reserved_at: "2026-11-22T12:00:00.000Z",
+    },
+    {
+      id: "r2",
+      table_id: "t2",
+      status: "cancelled",
+      reserved_at: "2026-11-27T10:00:00.000Z",
+    },
+    {
+      id: "r3",
+      table_id: "t2",
+      status: "confirmed",
+      reserved_at: "2026-11-28T12:00:00.000Z",
     },
   ],
 };
@@ -181,9 +267,11 @@ describe("report ranges", () => {
 });
 
 describe("aggregateReport", () => {
-  it("totals only paid orders and completed payments in the window", () => {
+  it("counts placed orders separately while totaling only paid sales", () => {
     const report = aggregateReport(source, window);
 
+    expect(report.orderCount).toBe(3);
+    expect(report.openOrderCount).toBe(1);
     expect(report.paidOrderCount).toBe(2);
     expect(report.grossSalesCents).toBe(4400);
     expect(report.taxCollectedCents).toBe(400);
@@ -217,6 +305,14 @@ describe("aggregateReport", () => {
         revenueCents: 900,
         orderCount: 1,
       },
+      {
+        id: "item-d",
+        nameEn: "Tea",
+        nameFr: "Thé",
+        quantity: 2,
+        revenueCents: 0,
+        orderCount: 1,
+      },
     ]);
   });
 
@@ -228,17 +324,40 @@ describe("aggregateReport", () => {
       aggregateReport(source, window, "revenue-asc").menuItemMetrics.map(
         (item) => item.id,
       ),
-    ).toEqual(["item-b", "item-a"]);
+    ).toEqual(["item-d", "item-b", "item-a"]);
     expect(
       aggregateReport(source, window, "quantity-asc").menuItemMetrics.map(
         (item) => item.id,
       ),
-    ).toEqual(["item-b", "item-a"]);
+    ).toEqual(["item-d", "item-b", "item-a"]);
     expect(
       aggregateReport(source, window, "name-asc").menuItemMetrics.map(
         (item) => item.id,
       ),
-    ).toEqual(["item-b", "item-a"]);
+    ).toEqual(["item-b", "item-a", "item-d"]);
+  });
+
+  it("summarizes table seatings, bookings, and stay durations", () => {
+    const report = aggregateReport(source, window);
+
+    expect(report.tableMetrics).toEqual([
+      {
+        id: "t1",
+        label: "T1",
+        sessionCount: 2,
+        reservationCount: 1,
+        averageStayMinutes: 75,
+        totalStayMinutes: 150,
+      },
+      {
+        id: "t2",
+        label: "T2",
+        sessionCount: 1,
+        reservationCount: 0,
+        averageStayMinutes: 45,
+        totalStayMinutes: 45,
+      },
+    ]);
   });
 
   it("summarizes low stock using the shared threshold rule", () => {
@@ -249,15 +368,26 @@ describe("aggregateReport", () => {
 
   it("returns empty collections when there are no matching rows", () => {
     const report = aggregateReport(
-      { orders: [], payments: [], orderItems: [], inventory: [] },
+      {
+        orders: [],
+        payments: [],
+        orderItems: [],
+        inventory: [],
+        tables: [],
+        sessions: [],
+        reservations: [],
+      },
       window,
     );
 
+    expect(report.orderCount).toBe(0);
+    expect(report.openOrderCount).toBe(0);
     expect(report.paidOrderCount).toBe(0);
     expect(report.grossSalesCents).toBe(0);
     expect(report.taxCollectedCents).toBe(0);
     expect(report.topItems).toEqual([]);
     expect(report.menuItemMetrics).toEqual([]);
     expect(report.lowStock).toEqual([]);
+    expect(report.tableMetrics).toEqual([]);
   });
 });

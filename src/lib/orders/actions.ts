@@ -282,6 +282,7 @@ export async function createOrderAction(
     if (replay.status === "owned") {
       revalidatePath("/orders");
       revalidatePath("/dashboard");
+      revalidatePath("/reports");
       return { success: true, orderId };
     }
     if (replay.status === "foreign") {
@@ -424,6 +425,7 @@ export async function createOrderAction(
         if (raced.status === "owned") {
           revalidatePath("/orders");
           revalidatePath("/dashboard");
+          revalidatePath("/reports");
           return { success: true, orderId };
         }
         if (raced.status === "foreign") {
@@ -520,6 +522,7 @@ export async function createOrderAction(
 
     revalidatePath("/orders");
     revalidatePath("/dashboard");
+    revalidatePath("/reports");
     return { success: true, orderId };
   } catch (error) {
     console.error("[createOrderAction] unexpected failure", { orderId, error });
@@ -562,6 +565,7 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
   if (!error && updated === true) {
     revalidatePath("/orders");
     revalidatePath("/dashboard");
+    revalidatePath("/reports");
   }
 }
 
@@ -624,6 +628,7 @@ export async function recordCashPaymentAction(
 
   revalidatePath("/orders");
   revalidatePath("/dashboard");
+  revalidatePath("/reports");
   // The floor bill is computed from this tender too; without this the next
   // navigation could render a stale server snapshot.
   revalidatePath("/floor");

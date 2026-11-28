@@ -642,7 +642,7 @@
   },
   "reportsUi": {
     "title": "Reports",
-    "subtitle": "A quick view of paid sales and low stock for this restaurant.",
+    "subtitle": "A quick view of orders, paid sales, table activity, and low stock for this restaurant.",
     "rangeLabel": "Report date range",
     "ranges": {
       "today": "Today",
@@ -650,6 +650,8 @@
       "30d": "Last 30 days"
     },
     "period": "Period",
+    "ordersPlaced": "Orders placed",
+    "openOrders": "Open orders",
     "paidOrders": "Paid orders",
     "grossSales": "Gross sales",
     "taxCollected": "Tax collected",
@@ -667,7 +669,14 @@
     "itemColumn": "Item",
     "soldColumn": "Sold",
     "ordersColumn": "Orders",
-    "revenueColumn": "Revenue",
+    "revenueColumn": "Paid revenue",
+    "tableActivity": "Table activity",
+    "tableColumn": "Table",
+    "seatingsColumn": "Seatings",
+    "reservationsColumn": "Bookings",
+    "avgStayColumn": "Average stay",
+    "totalStayColumn": "Total stay",
+    "minutes": "{count, plural, one {# min} other {# min}}",
     "lowStock": "Low stock",
     "methods": {
       "cash": "Cash",
@@ -678,7 +687,9 @@
     "items": "{count, plural, one {# item} other {# items}}",
     "atOrBelow": "{quantity} {unit} or less (threshold: {threshold})",
     "noSales": "No completed payments in this period.",
-    "noTopItems": "No paid items in this period.",
+    "noPaidOrdersHint": "Orders are showing, but none are paid yet. Sales totals appear once an order is marked Paid and payment is recorded.",
+    "noTopItems": "No ordered items in this period.",
+    "noTableActivity": "No table seatings or bookings in this period.",
     "noLowStock": "All inventory items are above their low-stock threshold.",
     "loadError": "Could not load the report. Check your connection and try again."
   },

@@ -642,7 +642,7 @@
   },
   "reportsUi": {
     "title": "Rapports",
-    "subtitle": "Un aperçu des ventes payées et des stocks faibles pour ce restaurant.",
+    "subtitle": "Un aperçu des commandes, des ventes payées, de l'activité des tables et des stocks faibles pour ce restaurant.",
     "rangeLabel": "Période du rapport",
     "ranges": {
       "today": "Aujourd'hui",
@@ -650,6 +650,8 @@
       "30d": "30 derniers jours"
     },
     "period": "Période",
+    "ordersPlaced": "Commandes passées",
+    "openOrders": "Commandes en cours",
     "paidOrders": "Commandes payées",
     "grossSales": "Ventes brutes",
     "taxCollected": "Taxes perçues",
@@ -667,7 +669,14 @@
     "itemColumn": "Article",
     "soldColumn": "Vendus",
     "ordersColumn": "Commandes",
-    "revenueColumn": "Revenu",
+    "revenueColumn": "Revenu payé",
+    "tableActivity": "Activité des tables",
+    "tableColumn": "Table",
+    "seatingsColumn": "Occupations",
+    "reservationsColumn": "Réservations",
+    "avgStayColumn": "Durée moyenne",
+    "totalStayColumn": "Durée totale",
+    "minutes": "{count, plural, one {# min} other {# min}}",
     "lowStock": "Stock faible",
     "methods": {
       "cash": "Espèces",
@@ -678,7 +687,9 @@
     "items": "{count, plural, one {# article} other {# articles}}",
     "atOrBelow": "{quantity} {unit} ou moins (seuil : {threshold})",
     "noSales": "Aucun paiement terminé pendant cette période.",
-    "noTopItems": "Aucun article payé pendant cette période.",
+    "noPaidOrdersHint": "Des commandes sont affichées, mais aucune n'est payée. Les totaux de ventes apparaîtront lorsqu'une commande sera marquée payée et que son paiement sera enregistré.",
+    "noTopItems": "Aucun article commandé pendant cette période.",
+    "noTableActivity": "Aucune occupation ni réservation de table pendant cette période.",
     "noLowStock": "Tous les articles d'inventaire sont au-dessus du seuil de stock faible.",
     "loadError": "Impossible de charger le rapport. Vérifiez votre connexion et réessayez."
   },
