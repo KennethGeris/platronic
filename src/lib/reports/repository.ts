@@ -1,11 +1,19 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import type { ReportSource, ReportWindow } from "./types";
+import { chunkIds, fetchAllPages } from "./pagination";
+import type {
+  ReportOrder,
+  ReportOrderItem,
+  ReportSource,
+  ReportWindow,
+} from "./types";
 
 /**
  * Loads only rows for the active tenant. Order items are filtered by both the
  * tenant column and real order IDs already loaded under the same tenant.
+ * Every query is page-walked so large restaurants are not silently truncated
+ * by PostgREST's 1,000-row default limit.
  */
 export async function loadReportData(
   tenantId: string,
@@ -15,62 +23,61 @@ export async function loadReportData(
   const from = window.from.toISOString();
   const to = window.to.toISOString();
 
-  const [ordersResult, paymentsResult, inventoryResult, tablesResult, sessionsResult, reservationsResult] =
+  const [orders, payments, inventory, tables, sessions, reservations] =
     await Promise.all([
-      supabase
-        .from("orders")
-        .select("id,status,tax_cents,total_cents,created_at")
-        .eq("restaurant_id", tenantId)
-        .gte("created_at", from)
-        .lte("created_at", to),
-      supabase
-        .from("payments")
-        .select("id,order_id,method,amount_cents,status,created_at")
-        .eq("restaurant_id", tenantId)
-        .gte("created_at", from)
-        .lte("created_at", to),
-      supabase
-        .from("inventory_items")
-        .select("id,name,quantity,low_stock_threshold,unit")
-        .eq("restaurant_id", tenantId),
-      supabase
-        .from("dining_tables")
-        .select("id,label,is_active")
-        .eq("restaurant_id", tenantId),
-      supabase
-        .from("table_sessions")
-        .select("id,table_id,opened_at,closed_at,status")
-        .eq("restaurant_id", tenantId)
-        .gte("opened_at", from)
-        .lte("opened_at", to),
-      supabase
-        .from("reservations")
-        .select("id,table_id,reserved_at,status")
-        .eq("restaurant_id", tenantId)
-        .gte("reserved_at", from)
-        .lte("reserved_at", to),
+      fetchAllPages<ReportOrder>((pageFrom, pageTo) =>
+        supabase
+          .from("orders")
+          .select("id,status,tax_cents,total_cents,created_at")
+          .eq("restaurant_id", tenantId)
+          .gte("created_at", from)
+          .lte("created_at", to)
+          .range(pageFrom, pageTo),
+      ),
+      fetchAllPages<ReportSource["payments"][number]>((pageFrom, pageTo) =>
+        supabase
+          .from("payments")
+          .select("id,order_id,method,amount_cents,status,created_at")
+          .eq("restaurant_id", tenantId)
+          .gte("created_at", from)
+          .lte("created_at", to)
+          .range(pageFrom, pageTo),
+      ),
+      fetchAllPages<ReportSource["inventory"][number]>((pageFrom, pageTo) =>
+        supabase
+          .from("inventory_items")
+          .select("id,name,quantity,low_stock_threshold,unit")
+          .eq("restaurant_id", tenantId)
+          .range(pageFrom, pageTo),
+      ),
+      fetchAllPages<ReportSource["tables"][number]>((pageFrom, pageTo) =>
+        supabase
+          .from("dining_tables")
+          .select("id,label,is_active")
+          .eq("restaurant_id", tenantId)
+          .range(pageFrom, pageTo),
+      ),
+      fetchAllPages<ReportSource["sessions"][number]>((pageFrom, pageTo) =>
+        supabase
+          .from("table_sessions")
+          .select("id,table_id,opened_at,closed_at,status")
+          .eq("restaurant_id", tenantId)
+          .gte("opened_at", from)
+          .lte("opened_at", to)
+          .range(pageFrom, pageTo),
+      ),
+      fetchAllPages<ReportSource["reservations"][number]>(
+        (pageFrom, pageTo) =>
+          supabase
+            .from("reservations")
+            .select("id,table_id,reserved_at,status")
+            .eq("restaurant_id", tenantId)
+            .gte("reserved_at", from)
+            .lte("reserved_at", to)
+            .range(pageFrom, pageTo),
+      ),
     ]);
 
-  if (ordersResult.error) {
-    throw new Error(ordersResult.error.message);
-  }
-  if (paymentsResult.error) {
-    throw new Error(paymentsResult.error.message);
-  }
-  if (inventoryResult.error) {
-    throw new Error(inventoryResult.error.message);
-  }
-  if (tablesResult.error) {
-    throw new Error(tablesResult.error.message);
-  }
-  if (sessionsResult.error) {
-    throw new Error(sessionsResult.error.message);
-  }
-  if (reservationsResult.error) {
-    throw new Error(reservationsResult.error.message);
-  }
-
-  const orders = ordersResult.data ?? [];
   const countableOrderIds = orders
     .filter((order) =>
       ["placed", "preparing", "ready", "served", "paid"].includes(
@@ -79,29 +86,29 @@ export async function loadReportData(
     )
     .map((order) => order.id);
 
-  let orderItems: ReportSource["orderItems"] = [];
-  if (countableOrderIds.length > 0) {
-    const itemsResult = await supabase
-      .from("order_items")
-      .select(
-        "id,order_id,menu_item_id,name_en,name_fr,quantity,line_total_cents",
-      )
-      .eq("restaurant_id", tenantId)
-      .in("order_id", countableOrderIds);
-
-    if (itemsResult.error) {
-      throw new Error(itemsResult.error.message);
-    }
-    orderItems = itemsResult.data ?? [];
+  const orderItems: ReportOrderItem[] = [];
+  for (const orderIdBatch of chunkIds(countableOrderIds)) {
+    const batchItems = await fetchAllPages<ReportOrderItem>(
+      (pageFrom, pageTo) =>
+        supabase
+          .from("order_items")
+          .select(
+            "id,order_id,menu_item_id,name_en,name_fr,quantity,line_total_cents",
+          )
+          .eq("restaurant_id", tenantId)
+          .in("order_id", orderIdBatch)
+          .range(pageFrom, pageTo),
+    );
+    orderItems.push(...batchItems);
   }
 
   return {
     orders,
-    payments: paymentsResult.data ?? [],
+    payments,
     orderItems,
-    inventory: inventoryResult.data ?? [],
-    tables: tablesResult.data ?? [],
-    sessions: sessionsResult.data ?? [],
-    reservations: reservationsResult.data ?? [],
+    inventory,
+    tables,
+    sessions,
+    reservations,
   };
 }
