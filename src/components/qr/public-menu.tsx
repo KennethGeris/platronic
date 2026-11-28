@@ -561,7 +561,18 @@ function MenuList({
         const deltaCents = deltaCentsFor(itemModifiers, selectedIds);
 
         return (
-          <li key={item.id} className="flex items-start justify-between gap-4 p-4">
+          <li
+            key={item.id}
+            className="relative flex items-start justify-between gap-4 p-4"
+          >
+            {item.isAvailable ? (
+              <button
+                type="button"
+                onClick={() => onChangeQuantity(item.id, 1)}
+                className="absolute inset-0 z-10 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t("addLabel", { name })}
+              />
+            ) : null}
             <div className="min-w-0 space-y-1">
               <p
                 className={
@@ -588,7 +599,7 @@ function MenuList({
                   {itemModifiers.map((modifier) => (
                     <label
                       key={modifier.id}
-                      className="flex items-center justify-between gap-3 text-sm"
+                      className="relative z-20 flex items-center justify-between gap-3 text-sm"
                     >
                       <span className="flex items-center gap-2">
                         <input
@@ -634,28 +645,28 @@ function MenuList({
                   <button
                     type="button"
                     onClick={() => onChangeQuantity(item.id, 1)}
-                    className={buttonClasses({ size: "sm" })}
+                    className={buttonClasses({ size: "md", className: "relative z-20" })}
                     aria-label={t("addLabel", { name })}
                   >
                     {t("add")}
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="relative z-20 flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => onChangeQuantity(item.id, -1)}
-                      className={buttonClasses({ variant: "outline", size: "sm" })}
+                      className={buttonClasses({ variant: "outline", size: "icon" })}
                       aria-label={t("decreaseLabel", { name })}
                     >
                       −
                     </button>
-                    <span className="min-w-5 text-center font-semibold tabular-nums">
+                    <span className="min-w-6 text-center font-semibold tabular-nums">
                       {quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => onChangeQuantity(item.id, 1)}
-                      className={buttonClasses({ variant: "outline", size: "sm" })}
+                      className={buttonClasses({ variant: "outline", size: "icon" })}
                       aria-label={t("increaseLabel", { name })}
                     >
                       +
