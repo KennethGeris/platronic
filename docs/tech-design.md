@@ -294,7 +294,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 
 ## 10. Testing and observability
 
-- **Unit:** Vitest for money formatting, bill-split math, floor geometry/clamping/chairs, session schemas, role/permission helpers, module and message parity, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, opening hours/closures and Maps links, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 34 test files / 263 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
+- **Unit:** Vitest for money formatting, bill-split math, floor geometry/clamping/chairs, session schemas, role/permission helpers, module and message parity, slug generation, outbox reducers, app-origin resolution, public-request origin/IP rules, reservation overlaps, opening hours/closures and Maps links, guest contact validation, payment settings, Stripe state/key safety, and POS export idempotency. The current tree has 35 test files / 293 tests; `tests/stubs/server-only.ts` is aliased in `vitest.config.ts` so server-only modules remain testable.
 - **E2E (Phase 3+):** Playwright for signup → menu → order → payment and QR ordering is planned; no config or tests exist yet.
 - **CI:** GitHub Actions running lint, typecheck, unit tests, and build. All four pass on this working tree (`npm test -- --run`).
 - **Errors:** Sentry is planned for pilot hardening; no SDK is integrated.
@@ -306,9 +306,9 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | --- | --- |
 | Local | Next.js dev + a Supabase project (or local Supabase CLI later) |
 | Preview | Vercel preview per PR, pointed at a staging Supabase project |
-| Production | Vercel production + Supabase production |
+| Production | Vercel production or the Node 22 Docker image + Supabase production |
 
-- Secrets live in Vercel/Supabase environment settings, never in git.
+- Secrets live in Vercel/Supabase environment settings or runtime container env files, never in git. The Docker image uses Next.js standalone output and passes only `NEXT_PUBLIC_*` values as build arguments; see [`docker.md`](docker.md).
 - `NEXT_PUBLIC_APP_URL` is required in production for public QR URLs; `NEXT_PUBLIC_PORTAL_URL` is required there for a separate staff portal and is preferred for invite, signup, and auth-callback URLs. `src/lib/app-url.ts` rejects request-derived origins. With `NEXT_PUBLIC_PORTAL_URL` set, `src/proxy.ts` redirects staff routes away from the public domain. The edge must overwrite client-supplied IP headers before QR writes will be accepted.
 - Migrations are versioned SQL files in `supabase/migrations/`; most 0003–0009 objects are present in the current project, but confirm the 0003 composite FKs and 0006 realtime publication, then run the two-tenant RLS script before pilot.
 - Backups: Supabase daily backups on paid plans; document a restore drill.
@@ -333,7 +333,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 14 | Server-side entitlements so restaurants pick only the modules they pay for | Accepted — implement before selling add-ons |
 | 15 | Buy/partner for payments, SMS, delivery, and AI phone; never own logistics or telecom | Accepted |
 | 16 | Static module registry with role gating now; per-tenant module switches later | Accepted — keep the first version simple |
-| 17 | Public QR writes go through a service-role Route Handler with published-slug/token checks and idempotent client UUIDs; no anonymous INSERT policy | Accepted — Upstash shared limiter supported, in-memory fallback only for single-instance use |
+| 17 | Public QR writes go through a service-role Route Handler with published-slug/token checks and idempotent client UUIDs; no anonymous INSERT policy | Accepted — Upstash shared limiter required for production writes; reads may use an in-memory fallback |
 | 18 | Composite FKs including `restaurant_id` and per-restaurant order counters | Accepted — objects present in the current project; confirm 0003 constraints before pilot |
 | 19 | Canonical public/portal origin helpers; `NEXT_PUBLIC_APP_URL` required in production for QR URLs, `NEXT_PUBLIC_PORTAL_URL` preferred for staff URLs | Accepted — request-derived origins are a local-development fallback |
 | 25 | Public promotion domain separated from staff portal by `NEXT_PUBLIC_PORTAL_URL` host gating | Accepted — unset `NEXT_PUBLIC_PORTAL_URL` preserves single-domain/local deployments |
@@ -352,13 +352,14 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | Offline conflicts | Client UUIDs, idempotent inserts, server-authoritative status. |
 | RLS mistakes leaking tenant data | Helper functions, deny-by-default policies, two-tenant tests, tenant-scoped RPCs and realtime filters. |
 | RPC/client state-machine drift | Keep `update_order_status` in migration 0008 aligned with `src/lib/orders/permissions.ts` and `src/lib/kitchen/schemas.ts`; the RPC is authoritative. |
-| Forged Origin/Host headers on public or token-bearing URLs | Confirmed same-origin on QR writes, canonical app origin in production, proxy-trusted IP with fail-closed rate limiting. |
-| Partial replay accepted as success | Item/modifier row-count completeness check on QR and staff replays before an order id is reused. |
+| Forged Origin/Host headers on public or token-bearing URLs | Same-origin and same-scheme checks on writes, optional `TRUSTED_HOSTS` allowlist, canonical app origin in production, proxy headers trusted only when explicitly configured, and fail-closed write rate limiting. |
+| Partial replay accepted as success | Server fingerprint written only after all item/modifier rows exist; replay fails closed unless the fingerprint matches. |
 | 0008 not applied | Manual SQL editor step; invite acceptance, loyalty adjustments, order-status and cash-payment RPCs stay unavailable until then. |
 | 0009 not applied | QR contact fields and owner payment controls cannot persist; apply it after 0008. |
 | 0010 not verified | Guest booking availability/create RPCs and the idempotency ledger stay unavailable if absent; objects were seen in the live project but still need pilot verification. |
 | 0011/0012 not applied | Floor layout, sessions, splits, status reconciliation, and Realtime updates stay unavailable; apply both before `/floor-plan` and `/floor` pilot checks. |
 | 0013 not applied | Hours and closed days cannot be saved, and guest bookings keep the legacy hard-coded 10:00–21:30 slots; apply after 0010–0012 before hours pilot checks. |
+| 0014–0018 not applied | Default tax, removable modifiers, internal-RPC hardening, tax backfill marker, and replay fingerprints stay unavailable; apply in order before pilot writes. |
 | Secret leakage in integration UI | Only configured/unconfigured booleans cross the boundary; action validation re-checks env on the server. |
 | Service-role key exposure | Server-only module, never imported into client code, env-scoped. |
 | Staff struggle with technology | Role-based simplified UI, large touch targets, one-page guides. |
@@ -382,7 +383,7 @@ Server Actions re-read the session before every mutation. The proxy refreshes Su
 | 5. Hardening and pilot | 11–12 | Cheap-tablet testing, receipt printing, EN/FR review, training guides, deploy, single-restaurant pilot — browser/pilot checks still outstanding |
 | 6. Floor plan & table service | — | One seat-count floor plan per restaurant, table sessions, live occupancy, running bills, checkout-chosen splits, merge/transfer, admin-only layout editor |
 
-As of 2026-11-27, Phases 1–6 are implemented and committed: staff order intake, anonymous QR ordering and guest booking, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, the Dexie v2 outbox, and the live floor with bill splits and editable seat counts. Phase 6 landed in `e72ec66` and `3e244d1`; optional French menu copy and item reports landed in `7bfae62`, and the current tree adds configurable hours and closures. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Migrations 0008–0010 are confirmed present; 0011/0012 add floor sessions and realtime, and 0013 adds hours/closures with hours-aware booking RPCs. All three still need manual application. Confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 34 test files / 263 tests, and build pass on the current local tree.
+As of 2026-11-27, Phases 1–6 are implemented and committed: staff order intake, anonymous QR ordering and guest booking, table management with printable QR sheets, payments, loyalty, invitations, reservations, reports, KDS, the Dexie v2 outbox, and the live floor with bill splits and editable seat counts. Phase 6 landed in `e72ec66` and `3e244d1`; optional French menu copy and item reports landed in `7bfae62`, and the current tree adds configurable hours and closures. Remaining pilot work is SQL verification, browser/PWA checks, and production config; PIN sign-in, order receipts, training guides, end-to-end Stripe checkout, Playwright/Sentry, and the commercial subscription layer are deferred. Migrations 0008–0010 are confirmed present; 0011/0012 add floor sessions and realtime, 0013 adds hours/closures with hours-aware booking RPCs, 0014/0015 add default tax and removable modifiers, and 0016–0018 harden internal RPCs, the tax backfill, and replay verification. All of 0011–0018 still need manual application. Confirm 0003/0006 and run the two-tenant RLS script. Lint, typecheck, 35 test files / 293 tests, and build pass on the current local tree.
 
 Phase scope follows the tiers in `product-strategy.md`: the 12-week plan is the narrow wedge (orders, QR, menu, tables, KDS, offline, EN/FR, CAD). Delivery, AI phone, gift cards, SMS marketing, and a website builder are add-ons or partners, not MVP deliverables.
 

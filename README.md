@@ -2,7 +2,7 @@
 
 Restaurant management for local communities — a multi-restaurant, cloud-hosted web app for staff ordering, guest QR ordering and booking, live floor plans, table sessions, split bills, menus, inventory, reservations, staff, loyalty, and reporting. Designed for the tablets and phones a restaurant already owns, with bilingual English/French UI and offline-tolerant order taking.
 
-> **Status:** Phases 1–6 are committed on `master`; Phase 6 landed in `e72ec66` and `3e244d1` (live floor, sessions, bills, and editable floor-plan seat counts); the current tree adds optional French menu copy, menu-item performance metrics, configurable opening hours, closed days, guest map links, a restaurant default tax rate with optional item overrides, and default-on removable modifiers. Automated lint, typecheck, 275 tests, and build pass. Manual Supabase SQL verification, browser/PWA checks, and production config remain. See [`docs/progress.md`](docs/progress.md) for the live checklist, [`docs/tech-design.md`](docs/tech-design.md) for architecture, and [`docs/product-strategy.md`](docs/product-strategy.md) for scope and pricing.
+> **Status:** Phases 1–6 are committed on `master`; Phase 6 landed in `e72ec66` and `3e244d1` (live floor, sessions, bills, and editable floor-plan seat counts); the current tree adds optional French menu copy, menu-item performance metrics, configurable opening hours, closed days, guest map links, a restaurant default tax rate with optional item overrides, and default-on removable modifiers. Automated lint, typecheck, 293 tests, and build pass. Manual Supabase SQL verification, browser/PWA checks, and production config remain. See [`docs/progress.md`](docs/progress.md) for the live checklist, [`docs/tech-design.md`](docs/tech-design.md) for architecture, and [`docs/product-strategy.md`](docs/product-strategy.md) for scope and pricing.
 
 ## Stack
 
@@ -15,7 +15,7 @@ Restaurant management for local communities — a multi-restaurant, cloud-hosted
 | Offline | Hand-written service worker + Dexie (IndexedDB) outbox |
 | i18n | next-intl (English + French, cookie-based locale) |
 | Payments | Cash + Stripe (Interac supported in Canada); adapter for future gateways |
-| Hosting | Vercel + Supabase Cloud |
+| Hosting | Vercel or Docker (Node 22 image) + Supabase Cloud |
 
 ## Quick start
 
@@ -26,6 +26,15 @@ npm run dev
 ```
 
 Open <http://localhost:3000>. Without Supabase credentials the landing page shows a setup checklist instead of crashing.
+
+For an isolated Node 22 container (no host Node install):
+
+```bash
+cp .env.example .env.local   # Windows: Copy-Item .env.example .env.local
+docker compose --env-file .env.local --profile dev up dev
+```
+
+Open <http://localhost:3001>. Production uses `docker compose --env-file .env.local up --build -d app` on port 3000. See [`docs/docker.md`](docs/docker.md).
 
 For production, set `NEXT_PUBLIC_PORTAL_URL` to a staff subdomain to keep sign-in and back-office routes off the public promotion domain. See [`docs/setup.md`](docs/setup.md) for the two-domain configuration.
 
@@ -65,5 +74,6 @@ public/                Service worker, PWA icons
 - [Ecosystem map](docs/ecosystem.md) — Mermaid visual index of system, tenant flow, data model, roadmap, and product surface
 - [Product strategy](docs/product-strategy.md) — positioning, benchmark stance, pricing hypothesis, and next bets
 - [Setup](docs/setup.md) — Supabase, environment variables, migrations, PWA testing, deployment
+- [Docker](docs/docker.md) — isolated Node 22 development and production containers
 - [Progress](docs/progress.md) — phase checklist and session log
 - [Verification checklist](docs/verification-checklist.md) — manual SQL, browser, offline/PWA, and deployment checks

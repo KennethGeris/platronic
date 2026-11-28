@@ -2,16 +2,19 @@
 
 ## Prerequisites
 
-- Node.js 20.10+ (22 LTS recommended)
-- npm 10+
+- Node.js 22 LTS and npm 10+, or Docker Desktop/Engine with the Compose plugin (see [`docker.md`](docker.md))
 - A free [Supabase](https://supabase.com) account
 - Optional: Vercel account for deployment
 
 ## 1. Install dependencies
 
+On the host:
+
 ```bash
 npm install
 ```
+
+To run entirely in an isolated Node 22 container instead, skip the host install and follow [`docker.md`](docker.md).
 
 ## 2. Create a Supabase project
 
@@ -46,9 +49,12 @@ supabase/migrations/0012_floor_realtime.sql
 supabase/migrations/0013_opening_hours_and_closures.sql
 supabase/migrations/0014_default_tax_rate_with_item_override.sql
 supabase/migrations/0015_default_modifiers.sql
+supabase/migrations/0016_secure_internal_rpcs.sql
+supabase/migrations/0017_tax_backfill_marker.sql
+supabase/migrations/0018_order_idempotency_fingerprints.sql
 ```
 
-0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. 0010 adds the service-role-only availability and booking RPCs, the booking idempotency ledger, and the rule that only tables currently marked `available` are offered to guests; apply it before using `/r/[slug]/book`. 0011–0013 add floor plans/sessions, their realtime publication, and hours-aware booking RPCs. 0014 adds the restaurant default tax rate and makes `menu_items.tax_rate_bps` an optional override. 0015 adds default-on, removable modifier fields. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
+0003 adds tenant-boundary foreign keys and backfills `order_items.restaurant_id`; 0004 switches to per-restaurant order numbers; 0005–0007 add invitations, realtime publication, and modifier selections. 0008 adds the invite/loyalty/order-status/cash-payment RPCs, write guards and audit logging, an immutable UTC reservation overlap constraint (the migration fails if legacy rows overlap), replica identity FULL, guarded FK validation, a membership index guard, and orphan sequence cleanup. Invite acceptance, loyalty adjustments, order-status changes, and counter payment recording depend on 0008. 0009 adds guest contact columns on orders and per-restaurant payment/POS settings. 0010 adds the service-role-only availability and booking RPCs, the booking idempotency ledger, and the rule that only tables currently marked `available` are offered to guests; apply it before using `/r/[slug]/book`. 0011–0013 add floor plans/sessions, their realtime publication, and hours-aware booking RPCs. 0014 adds the restaurant default tax rate and makes `menu_items.tax_rate_bps` an optional override. 0015 adds default-on, removable modifier fields. 0016 revokes public access to internal session RPCs. 0017 seeds the tax backfill marker on existing databases. 0018 adds server-side replay fingerprints. Then run `supabase/tests/two_tenant_rls.sql` to check two-tenant isolation. No pass in this repo applied migrations; the current project was updated manually.
 
 Optionally, run `supabase/seed.sql` to add a demo restaurant with a bilingual menu and tables. The demo is published, so you can visit `/r/demo-bistro/t1` without signing in.
 
@@ -82,6 +88,8 @@ For a two-domain deployment, add both hostnames to the same Vercel project, set 
 
 Optional integration environment variables: `STRIPE_SECRET_KEY` enables the card option in owner payment settings, and `POS_ADAPTER=export` plus `POS_EXPORT_URL` enable per-restaurant export mode. Only configured/unconfigured status is shown in the UI; keys and URLs are never sent to the browser.
 
+Production public writes also need `TRUST_PROXY_HEADERS=1` (only when the edge overwrites IP/protocol headers), both Upstash Redis REST values, and preferably a comma-separated `TRUSTED_HOSTS` allowlist. Without a shared store, public order and booking writes fail closed.
+
 Also configure Supabase **Authentication → URL Configuration**: set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to Redirect URLs. For production with a portal, use the portal origin instead. Restart the dev server after changing env files.
 
 ## 5. Run the app
@@ -90,7 +98,7 @@ Also configure Supabase **Authentication → URL Configuration**: set the Site U
 npm run dev
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:3000>. To use the isolated Node 22 development container instead, run `docker compose --env-file .env.local --profile dev up dev` and open <http://localhost:3001>.
 
 If Supabase is not configured, the landing page shows a setup checklist instead of failing.
 
@@ -131,7 +139,17 @@ Then in Chrome DevTools:
 
 Development mode does not register the service worker on purpose.
 
-## 9. Deploy to Vercel
+## 9. Deploy
+
+### Docker
+
+```bash
+docker compose --env-file .env.local up --build -d app
+```
+
+See [`docker.md`](docker.md) for build arguments, non-root runtime details, and reverse-proxy requirements.
+
+### Vercel
 
 1. Push the repository to GitHub.
 2. Import the project in Vercel.
@@ -159,7 +177,7 @@ Development mode does not register the service worker on purpose.
 | Server sees owner-only screens or a duplicate React key | Active tenant fallback picked another membership row | Clear site cookies, sign in again, and reopen the invitation link; memberships are now filtered by signed-in user and deduplicated |
 | Data looks empty for a signed-in user | RLS is working and the user is not a member | Check the `memberships` table |
 | Service worker not active | Running in dev, or build not served | Use `npm run build && npm run start` |
-| Node engine warnings | Node 20.10 vs packages requiring 22 | Upgrade to Node 22 LTS |
+| Node engine warnings | Host Node version is older than 22 | Use Node 22 LTS or the Docker environment |
 
 ## Useful commands
 
