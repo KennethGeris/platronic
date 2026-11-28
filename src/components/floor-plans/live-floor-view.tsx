@@ -226,26 +226,55 @@ function TableTile({
       className={cn(
         "flex flex-col items-start gap-1 rounded-lg border-2 bg-card text-left shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         statusTones[table.status],
-        selected ? "ring-2 ring-primary" : "",
+        selected ? "z-10 ring-2 ring-primary" : "",
         planMode
-          ? "absolute justify-center overflow-hidden p-1 text-center"
+          ? "absolute justify-center gap-0 p-1 text-center"
           : "min-h-28 w-full p-3",
       )}
     >
-      <span className="w-full truncate text-sm font-black">{table.label}</span>
-      <span className="text-xs text-muted-foreground">
+      <span
+        className={cn(
+          "w-full break-words leading-tight font-black",
+          planMode ? "text-xs" : "text-sm",
+        )}
+      >
+        {table.label}
+      </span>
+      <span
+        className={cn(
+          "text-muted-foreground",
+          planMode ? "text-[10px] leading-tight" : "text-xs",
+        )}
+      >
         {tablesT("seats")}: {table.seats}
       </span>
-      <Badge variant={statusVariant(table.status)}>
+      <Badge
+        variant={statusVariant(table.status)}
+        className={cn(
+          "max-w-full whitespace-normal break-words text-center leading-tight",
+          planMode ? "px-1.5 text-[10px]" : "",
+        )}
+      >
         {statusLabels[table.status]}
       </Badge>
       {session ? (
-        <span className="text-xs font-semibold">
+        <span
+          className={cn(
+            "font-semibold",
+            planMode ? "text-[10px] leading-tight" : "text-xs",
+          )}
+        >
           {t("partySize")}: {session.party_size}
         </span>
       ) : null}
       {minutes !== null && minutes > LONG_STAY_MINUTES ? (
-        <Badge variant="danger">
+        <Badge
+          variant="danger"
+          className={cn(
+            "max-w-full whitespace-normal break-words text-center leading-tight",
+            planMode ? "px-1.5 text-[10px]" : "",
+          )}
+        >
           {t("legendLong")} · {minutes} {t("minutes")}
         </Badge>
       ) : null}
@@ -719,7 +748,8 @@ export function LiveFloorView({
     (order) => sessionId !== null && order.table_session_id === sessionId,
   );
   const unlinkedOrders = floor.orders.filter(
-    (order) => order.table_session_id === null,
+    (order) =>
+      order.table_session_id === null && order.table_id === selectedTableId,
   );
   const transferTargets = floor.tables.filter(
     (table) => table.is_active && table.id !== selectedTableId,
@@ -816,52 +846,57 @@ export function LiveFloorView({
           ) : null}
 
           {floor.plan && floor.tables.length > 0 ? (
-            <div
-              className="relative w-full overflow-hidden rounded-lg border border-border bg-muted/30"
-              style={{ aspectRatio: `${floor.plan.width} / ${floor.plan.height}` }}
-            >
-              {floor.tables.map((table) => {
-                const planWidth = floor.plan!.width > 0 ? floor.plan!.width : 1;
-                const planHeight =
-                  floor.plan!.height > 0 ? floor.plan!.height : 1;
-                const left = Math.max(
-                  0,
-                  Math.min(100, (table.x / planWidth) * 100),
-                );
-                const top = Math.max(
-                  0,
-                  Math.min(100, (table.y / planHeight) * 100),
-                );
-                const width = Math.max(
-                  4,
-                  Math.min(100 - left, (table.width / planWidth) * 100),
-                );
-                const height = Math.max(
-                  4,
-                  Math.min(100 - top, (table.height / planHeight) * 100),
-                );
-                const session = sessionByTable.get(table.id) ?? null;
-                return (
-                  <TableTile
-                    key={table.id}
-                    table={table}
-                    session={session}
-                    minutes={
-                      session ? elapsedMinutes(session.opened_at, now) : null
-                    }
-                    selected={selectedTableId === table.id}
-                    onSelect={() => setSelectedTableId(table.id)}
-                    planMode
-                    style={{
-                      left: `${left}%`,
-                      top: `${top}%`,
-                      width: `${width}%`,
-                      height: `${height}%`,
-                      transform: `rotate(${table.rotation}deg)`,
-                    }}
-                  />
-                );
-              })}
+            <div className="w-full overflow-x-auto rounded-lg border border-border bg-muted/30">
+              <div
+                className="relative min-w-[64rem] w-full"
+                style={{
+                  aspectRatio: `${floor.plan.width} / ${floor.plan.height}`,
+                }}
+              >
+                {floor.tables.map((table) => {
+                  const planWidth =
+                    floor.plan!.width > 0 ? floor.plan!.width : 1;
+                  const planHeight =
+                    floor.plan!.height > 0 ? floor.plan!.height : 1;
+                  const left = Math.max(
+                    0,
+                    Math.min(100, (table.x / planWidth) * 100),
+                  );
+                  const top = Math.max(
+                    0,
+                    Math.min(100, (table.y / planHeight) * 100),
+                  );
+                  const width = Math.max(
+                    4,
+                    Math.min(100 - left, (table.width / planWidth) * 100),
+                  );
+                  const height = Math.max(
+                    4,
+                    Math.min(100 - top, (table.height / planHeight) * 100),
+                  );
+                  const session = sessionByTable.get(table.id) ?? null;
+                  return (
+                    <TableTile
+                      key={table.id}
+                      table={table}
+                      session={session}
+                      minutes={
+                        session ? elapsedMinutes(session.opened_at, now) : null
+                      }
+                      selected={selectedTableId === table.id}
+                      onSelect={() => setSelectedTableId(table.id)}
+                      planMode
+                      style={{
+                        left: `${left}%`,
+                        top: `${top}%`,
+                        width: `${width}%`,
+                        height: `${height}%`,
+                        transform: `rotate(${table.rotation}deg)`,
+                      }}
+                    />
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
