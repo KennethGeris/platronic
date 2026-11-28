@@ -162,6 +162,13 @@
     "switch": "Changer de restaurant",
     "addRestaurant": "Ajouter un restaurant"
   },
+  "publicLinks": {
+    "title": "Pages publiques",
+    "publicScreen": "Écran public",
+    "reservations": "Réservations",
+    "onlineOrder": "Commande en ligne",
+    "addTable": "Ajoutez une table active pour prévisualiser la commande en ligne."
+  },
   "nav": {
     "dashboard": "Tableau de bord",
     "orders": "Commandes",

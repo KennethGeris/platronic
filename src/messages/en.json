@@ -162,6 +162,13 @@
     "switch": "Switch restaurant",
     "addRestaurant": "Add a restaurant"
   },
+  "publicLinks": {
+    "title": "Public pages",
+    "publicScreen": "Public screen",
+    "reservations": "Reservations",
+    "onlineOrder": "Online order",
+    "addTable": "Add an active table to preview online ordering."
+  },
   "nav": {
     "dashboard": "Dashboard",
     "orders": "Orders",
