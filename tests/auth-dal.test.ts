@@ -5,13 +5,25 @@ const RESTAURANT_ID = "22222222-2222-4222-8222-222222222222";
 
 type QueryResult = { data?: unknown; error?: unknown };
 
-function createServerMock(resultsByTable: Record<string, QueryResult>) {
+type AuthResult = {
+  data: { user: unknown };
+  error: unknown;
+};
+
+function signedInResult(): AuthResult {
+  return {
+    data: { user: { id: USER_ID, email: "owner@example.com" } },
+    error: null,
+  };
+}
+
+function createServerMock(
+  resultsByTable: Record<string, QueryResult>,
+  getUser: () => Promise<AuthResult> = async () => signedInResult(),
+) {
   const client = {
     auth: {
-      getUser: async () => ({
-        data: { user: { id: USER_ID, email: "owner@example.com" } },
-        error: null,
-      }),
+      getUser,
     },
     from(table: string) {
       const query: Record<string, unknown> = {};
@@ -51,7 +63,7 @@ vi.mock("@/lib/auth/tenant-cookies", () => ({
   getActiveRestaurantCookie: async () => null,
 }));
 
-import { getActiveSession, getMemberships } from "@/lib/auth/dal";
+import { getCurrentUser, getActiveSession, getMemberships } from "@/lib/auth/dal";
 
 function baseline(): Record<string, QueryResult> {
   return {
@@ -136,5 +148,52 @@ describe("auth DAL tenant lookup failures", () => {
 
     expect(session?.restaurant.id).toBe(RESTAURANT_ID);
     expect(session?.role).toBe("owner");
+  });
+});
+
+function authError(name: string, status: number, message: string) {
+  return Object.assign(new Error(message), {
+    __isAuthError: true,
+    name,
+    status,
+  });
+}
+
+describe("auth DAL sign-in failures", () => {
+  beforeEach(() => {
+    clientRef.current = null;
+  });
+
+  it.each([
+    authError("AuthSessionMissingError", 400, "Auth session missing!"),
+    authError("AuthApiError", 401, "Invalid JWT"),
+    authError("AuthApiError", 404, "User not found"),
+  ])("returns null for a confirmed signed-out error", async (error) => {
+    clientRef.current = createServerMock(baseline(), async () => ({
+      data: { user: null },
+      error,
+    }));
+
+    await expect(getCurrentUser()).resolves.toBeNull();
+  });
+
+  it.each([
+    authError("AuthApiError", 500, "Auth service unavailable"),
+    authError("AuthApiError", 429, "Too many requests"),
+  ])("throws for an operational auth error", async (error) => {
+    clientRef.current = createServerMock(baseline(), async () => ({
+      data: { user: null },
+      error,
+    }));
+
+    await expect(getCurrentUser()).rejects.toThrow(error.message);
+  });
+
+  it("throws when the auth request itself fails", async () => {
+    clientRef.current = createServerMock(baseline(), async () => {
+      throw new TypeError("network down");
+    });
+
+    await expect(getCurrentUser()).rejects.toThrow("network down");
   });
 });

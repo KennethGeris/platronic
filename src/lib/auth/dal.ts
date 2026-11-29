@@ -4,6 +4,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { isSignedOutAuthError } from "./errors";
 import { getActiveRestaurantCookie } from "./tenant-cookies";
 import { selectActiveMembership } from "./tenant";
 import type {
@@ -29,12 +30,19 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.getUser();
     if (error) {
-      return null;
+      if (isSignedOutAuthError(error)) {
+        return null;
+      }
+      throw error;
     }
     return data.user;
-  } catch {
-    // Supabase not configured, or a transient network failure.
-    return null;
+  } catch (error) {
+    // Only a confirmed missing/invalid session means "signed out". Config and
+    // network failures must reach an error boundary, not a login redirect.
+    if (isSignedOutAuthError(error)) {
+      return null;
+    }
+    throw error instanceof Error ? error : new Error(String(error));
   }
 });
 
