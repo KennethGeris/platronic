@@ -22,6 +22,7 @@ import {
 import {
   deleteReservation,
   findOverlappingReservations,
+  getExistingReservationTable,
   getReservation,
   getReservableTable,
   insertReservation,
@@ -62,6 +63,7 @@ function parseForm(formData: FormData) {
 async function toWrite(
   session: ActiveSession,
   input: ReservationInput,
+  currentTableId?: string | null,
 ): Promise<
   { ok: true; value: ReservationWrite } | { ok: false; error: ReservationFormState["error"] }
 > {
@@ -75,7 +77,13 @@ async function toWrite(
 
   let tableId = input.tableId;
   if (tableId) {
-    const table = await getReservableTable(session.restaurant.id, tableId);
+    // The edit form keeps an existing assignment even if that table was
+    // archived later. Allow an unchanged table through a non-status-filtered
+    // lookup, while still rejecting new assignments to inactive tables.
+    const table =
+      currentTableId && tableId === currentTableId
+        ? await getExistingReservationTable(session.restaurant.id, tableId)
+        : await getReservableTable(session.restaurant.id, tableId);
     if (!table) {
       return { ok: false, error: "invalidTable" };
     }
@@ -174,7 +182,7 @@ export async function updateReservationAction(
       return { error: "invalidReservation" };
     }
 
-    const write = await toWrite(session, parsed.data);
+    const write = await toWrite(session, parsed.data, current.table_id);
     if (!write.ok) {
       return { error: write.error };
     }

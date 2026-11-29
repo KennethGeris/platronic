@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   canAccessModule: vi.fn(),
   canManageReservations: vi.fn(),
   getReservableTable: vi.fn(),
+  getExistingReservationTable: vi.fn(),
   findOverlappingReservations: vi.fn(),
   insertReservation: vi.fn(),
   getReservation: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock("@/lib/auth/roles", () => ({
 
 vi.mock("@/lib/reservations/repository", () => ({
   getReservableTable: mocks.getReservableTable,
+  getExistingReservationTable: mocks.getExistingReservationTable,
   findOverlappingReservations: mocks.findOverlappingReservations,
   insertReservation: mocks.insertReservation,
   getReservation: mocks.getReservation,
@@ -145,7 +147,7 @@ describe("updateReservationAction session integrity", () => {
   });
 
   it("still allows notes edits on a seated reservation", async () => {
-    mocks.getReservableTable.mockResolvedValue({
+    mocks.getExistingReservationTable.mockResolvedValue({
       id: TABLE_ID,
       label: "t1",
       seats: 4,
@@ -155,5 +157,68 @@ describe("updateReservationAction session integrity", () => {
       updateReservationAction({}, seatedForm(TABLE_ID)),
     ).resolves.toEqual({ success: true });
     expect(mocks.updateReservation).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("updateReservationAction archived tables", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireSession.mockResolvedValue({
+      role: "owner",
+      user: { id: "owner-1" },
+      restaurant: {
+        id: TENANT_ID,
+        timezone: "America/Toronto",
+      },
+    });
+    mocks.canAccessModule.mockReturnValue(true);
+    mocks.canManageReservations.mockReturnValue(true);
+    mocks.findOverlappingReservations.mockResolvedValue([]);
+  });
+
+  function editForm(tableId: string): FormData {
+    const formData = reservationForm();
+    formData.set("id", RESERVATION_ID);
+    formData.set("status", "confirmed");
+    formData.set("tableId", tableId);
+    return formData;
+  }
+
+  it("allows an unchanged table that was archived after booking", async () => {
+    mocks.getReservation.mockResolvedValue({
+      status: "confirmed",
+      table_id: TABLE_ID,
+      table_session_id: null,
+    });
+    mocks.getExistingReservationTable.mockResolvedValue({
+      id: TABLE_ID,
+      label: "t1",
+      seats: 4,
+    });
+
+    await expect(
+      updateReservationAction({}, editForm(TABLE_ID)),
+    ).resolves.toEqual({ success: true });
+    expect(mocks.getExistingReservationTable).toHaveBeenCalledWith(
+      TENANT_ID,
+      TABLE_ID,
+    );
+    expect(mocks.getReservableTable).not.toHaveBeenCalled();
+    expect(mocks.updateReservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("still rejects assigning a different inactive table", async () => {
+    mocks.getReservation.mockResolvedValue({
+      status: "confirmed",
+      table_id: null,
+      table_session_id: null,
+    });
+    mocks.getReservableTable.mockResolvedValue(null);
+
+    await expect(
+      updateReservationAction({}, editForm(OTHER_TABLE_ID)),
+    ).resolves.toEqual({ error: "invalidTable" });
+    expect(mocks.getExistingReservationTable).not.toHaveBeenCalled();
+    expect(mocks.updateReservation).not.toHaveBeenCalled();
   });
 });

@@ -112,6 +112,29 @@ export async function getReservableTable(
 }
 
 /**
+ * Looks up a table already attached to a reservation, including one archived
+ * since it was booked. Tenant scope still applies; only new assignments are
+ * restricted to active tables.
+ */
+export async function getExistingReservationTable(
+  tenantId: string,
+  tableId: string,
+): Promise<ReservationTable | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("dining_tables")
+    .select("id,label,seats")
+    .eq("id", tableId)
+    .eq("restaurant_id", tenantId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data;
+}
+
+/**
  * Narrow the candidate set with an index-friendly `reserved_at < new_end`, then
  * the caller applies the full half-open overlap check. The database exclusion
  * constraint is the final guard against concurrent double bookings.
