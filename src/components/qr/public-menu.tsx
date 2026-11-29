@@ -213,8 +213,17 @@ export function PublicMenu({
     tipSelection,
   );
 
-  function changeQuantity(itemId: string, delta: number) {
+  // The server treats the order UUID as an idempotency key and rejects a
+  // changed cart under the same ID. Any field that enters the fingerprint must
+  // therefore start a new UUID, while identical retries keep the old one.
+  function markCartChanged() {
+    orderIdRef.current = null;
     setStatus("idle");
+    setErrorCode(null);
+  }
+
+  function changeQuantity(itemId: string, delta: number) {
+    markCartChanged();
     setQuantities((current) => {
       const next = Math.max(0, Math.min(99, (current[itemId] ?? 0) + delta));
       const updated = { ...current };
@@ -250,8 +259,7 @@ export function PublicMenu({
       return;
     }
 
-    setStatus("idle");
-    setErrorCode(null);
+    markCartChanged();
     if (modifier.isDefault) {
       setRemovedModifiers((current) => {
         const ids = current[itemId] ?? [];
@@ -349,6 +357,11 @@ export function PublicMenu({
         const payload = (await response.json().catch(() => ({}))) as {
           error?: ErrorCode;
         };
+        // A conflict means this UUID already carries a different fingerprint.
+        // Start a fresh intent instead of trapping the guest in a rejected ID.
+        if (payload.error === "conflict") {
+          orderIdRef.current = null;
+        }
         setErrorCode(payload.error ?? "generic");
         setStatus("error");
         return;
@@ -526,8 +539,7 @@ export function PublicMenu({
                         name="tipMode"
                         checked={tipMode === value}
                         onChange={() => {
-                          setStatus("idle");
-                          setErrorCode(null);
+                          markCartChanged();
                           setTipMode(value);
                         }}
                         className="size-4"
@@ -554,8 +566,7 @@ export function PublicMenu({
                           name="tipPercent"
                           checked={tipPercent === percent}
                           onChange={() => {
-                            setStatus("idle");
-                            setErrorCode(null);
+                            markCartChanged();
                             setTipPercent(percent);
                           }}
                           className="size-4"
@@ -573,8 +584,7 @@ export function PublicMenu({
                       inputMode="decimal"
                       value={tipAmount}
                       onChange={(event) => {
-                        setStatus("idle");
-                        setErrorCode(null);
+                        markCartChanged();
                         setTipAmount(event.target.value);
                       }}
                       maxLength={10}
@@ -600,7 +610,10 @@ export function PublicMenu({
                         name="customerName"
                         autoComplete="name"
                         value={customerName}
-                        onChange={(event) => setCustomerName(event.target.value)}
+                        onChange={(event) => {
+                          markCartChanged();
+                          setCustomerName(event.target.value);
+                        }}
                         maxLength={120}
                         placeholder={t("guestNamePlaceholder")}
                         required
@@ -616,7 +629,10 @@ export function PublicMenu({
                         type="tel"
                         autoComplete="tel"
                         value={customerPhone}
-                        onChange={(event) => setCustomerPhone(event.target.value)}
+                        onChange={(event) => {
+                          markCartChanged();
+                          setCustomerPhone(event.target.value);
+                        }}
                         maxLength={40}
                         placeholder={t("guestPhonePlaceholder")}
                         required
@@ -633,7 +649,10 @@ export function PublicMenu({
                       type="email"
                       autoComplete="email"
                       value={customerEmail}
-                      onChange={(event) => setCustomerEmail(event.target.value)}
+                      onChange={(event) => {
+                        markCartChanged();
+                        setCustomerEmail(event.target.value);
+                      }}
                       maxLength={254}
                       placeholder={t("guestEmailPlaceholder")}
                       required
@@ -682,7 +701,10 @@ export function PublicMenu({
                 <Input
                   id="qr-notes"
                   value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
+                  onChange={(event) => {
+                    markCartChanged();
+                    setNotes(event.target.value);
+                  }}
                   maxLength={500}
                   placeholder={t("notesPlaceholder")}
                 />
