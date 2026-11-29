@@ -132,11 +132,13 @@ function BillPanelContent({
       return [];
     }
     try {
-      return calculateEvenSplits(bill.totalCents, splitCount);
+      // The split RPC derives amounts from the outstanding balance, so the
+      // preview must do the same after a partial payment.
+      return calculateEvenSplits(bill.balanceCents, splitCount);
     } catch {
       return [];
     }
-  }, [canViewTotals, mode, bill.totalCents, splitCount]);
+  }, [canViewTotals, mode, bill.balanceCents, splitCount]);
 
   return (
     <Card>
