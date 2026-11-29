@@ -20,7 +20,12 @@ export function QueueStatus() {
     getServerQueueSnapshot,
   );
 
-  if (queue.pending === 0 && queue.failed === 0 && !queue.syncing) {
+  if (
+    queue.pending === 0 &&
+    queue.failed === 0 &&
+    !queue.syncing &&
+    !queue.lastError
+  ) {
     return null;
   }
 
