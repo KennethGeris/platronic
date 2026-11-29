@@ -14,6 +14,7 @@ import {
   type BillSplitMode,
 } from "@/lib/bills/split";
 import type { BillDetail, BillFormState } from "@/lib/bills/types";
+import { shouldRotatePaymentId } from "@/lib/bills/payment-id";
 import { localizedText } from "@/lib/i18n/localized";
 import { centsToInput, formatCurrency } from "@/lib/money";
 import { Alert } from "@/components/ui/alert";
@@ -61,6 +62,9 @@ function BillPanelContent({
   const isFrench = locale.startsWith("fr");
   const moneyLocale = isFrench ? "fr-CA" : "en-CA";
   const settled = billIsSettled(bill.balanceCents);
+  // Stable until a tender completes: a repeated submit replays the same id,
+  // then the next partial payment gets its own idempotency key.
+  const [paymentId, setPaymentId] = useState(() => crypto.randomUUID());
 
   const handleSplitAction = useCallback(
     async (previous: BillFormState, formData: FormData) => {
@@ -78,6 +82,9 @@ function BillPanelContent({
       if (result.success) {
         onSaved?.();
       }
+      if (shouldRotatePaymentId(result)) {
+        setPaymentId(crypto.randomUUID());
+      }
       return result;
     },
     [onSaved],
@@ -94,8 +101,6 @@ function BillPanelContent({
   const [mode, setMode] = useState<BillSplitMode>("even");
   const [splitCount, setSplitCount] = useState(2);
   const [assignments, setAssignments] = useState<Record<string, number>>({});
-  // Stable per form instance: a repeated submit replays the same payment id.
-  const [paymentId] = useState(() => crypto.randomUUID());
 
   const items = useMemo(
     () => bill.orders.flatMap((order) => order.items),
@@ -386,6 +391,7 @@ function BillPanelContent({
                   {t("paymentAmount")}
                 </Label>
                 <Input
+                  key={`${paymentId}-${bill.balanceCents}`}
                   id={`bill-amount-${bill.sessionId}`}
                   name="amount"
                   inputMode="decimal"
