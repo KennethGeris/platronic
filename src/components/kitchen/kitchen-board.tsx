@@ -213,6 +213,9 @@ export function KitchenBoard({
           }
           if (status === "SUBSCRIBED") {
             setConnection("live");
+            // Events sent while the channel was down are not replayed, so a
+            // wall display must resync as soon as it reconnects.
+            void refresh();
           } else if (
             status === "CHANNEL_ERROR" ||
             status === "TIMED_OUT" ||

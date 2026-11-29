@@ -694,6 +694,10 @@ export function LiveFloorView({
         }
         if (status === "SUBSCRIBED") {
           setConnection("live");
+          // Realtime does not replay events missed during a disconnect.
+          void refresh();
+          // The bill detail is a separate fetch from the floor snapshot.
+          setDetailVersion((version) => version + 1);
         } else if (
           status === "CHANNEL_ERROR" ||
           status === "TIMED_OUT" ||
