@@ -255,7 +255,7 @@ export function AppNav({
             <button
               type="button"
               aria-expanded={menuOpen}
-              aria-controls="mobile-module-menu"
+              aria-controls={menuOpen ? "mobile-module-menu" : undefined}
               onClick={() =>
                 setOpenMenuForPath((current) =>
                   current === pathname ? null : pathname,
