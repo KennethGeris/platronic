@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { signOutAndContinueAction } from "@/lib/auth/actions";
 import { acceptStaffInvitationAction } from "@/lib/staff/actions";
 import { normalizeEmail } from "@/lib/staff/schemas";
 import type {
@@ -119,9 +120,12 @@ export function InviteAcceptForm({
                 email: details.email,
               })}
             </p>
-            <Link href={signInHref} className="mt-2 inline-block underline">
-              {t("signInAction")}
-            </Link>
+            <form action={signOutAndContinueAction}>
+              <input type="hidden" name="next" value={`/invite/${token}`} />
+              <button type="submit" className="mt-2 text-sm font-semibold underline">
+                {t("switchAccountAction")}
+              </button>
+            </form>
           </Alert>
         ) : null}
 

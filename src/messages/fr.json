@@ -825,6 +825,7 @@
     "signInRequired": "Connectez-vous ou créez un compte avec le courriel invité.",
     "signInPrompt": "Utilisez {email} pour choisir un mot de passe ou vous connecter, puis acceptez cette invitation.",
     "signInAction": "Se connecter",
+    "switchAccountAction": "Se déconnecter pour changer de compte",
     "createAccountAction": "Créer un compte",
     "haveAccountAction": "J'ai déjà un compte",
     "openDashboard": "Ouvrir le tableau de bord",

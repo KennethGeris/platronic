@@ -324,7 +324,7 @@ export async function switchRestaurantAction(
   revalidatePath("/", "layout");
 }
 
-export async function signOutAction(): Promise<void> {
+async function signOutAndRedirect(path: string): Promise<never> {
   try {
     const supabase = await createClient();
     await supabase.auth.signOut();
@@ -333,5 +333,24 @@ export async function signOutAction(): Promise<void> {
   }
 
   await clearActiveRestaurantCookie();
-  redirect("/");
+  redirect(path);
+}
+
+export async function signOutAction(): Promise<void> {
+  await signOutAndRedirect("/");
+}
+
+/**
+ * Used when a signed-in user must switch accounts (for example, an invitation
+ * belongs to a different email). Sanitize the return path so a crafted form
+ * cannot turn sign-out into an open redirect or bounce back through /login.
+ */
+export async function signOutAndContinueAction(
+  formData: FormData,
+): Promise<void> {
+  const rawNext = formData.get("next");
+  const next = safeAuthRedirectPath(
+    typeof rawNext === "string" ? rawNext : null,
+  );
+  await signOutAndRedirect(next);
 }

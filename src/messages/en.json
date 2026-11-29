@@ -825,6 +825,7 @@
     "signInRequired": "Sign in or create an account with the invited email first.",
     "signInPrompt": "Use {email} to set your password or sign in, then accept this invitation.",
     "signInAction": "Sign in",
+    "switchAccountAction": "Sign out to switch accounts",
     "createAccountAction": "Create account",
     "haveAccountAction": "I already have an account",
     "openDashboard": "Open dashboard",
