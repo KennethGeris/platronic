@@ -546,18 +546,29 @@ export function LiveFloorView({
   role,
   moneyLocale,
   paymentMethods,
+  timeZone,
 }: {
   snapshot: FloorSnapshot;
   tenantId: string;
   role: MemberRole;
   moneyLocale: string;
   paymentMethods: ("cash" | "interac")[];
+  timeZone: string;
 }) {
   const t = useTranslations("floorView");
   const planT = useTranslations("floorPlanAdmin");
   const sessionT = useTranslations("tableSessions");
   const statuses = useTranslations("statuses");
   const common = useTranslations("common");
+
+  // Timestamps arrive in the server snapshot. Format them in the restaurant's
+  // timezone so SSR and hydration agree, and staff see their own day boundary.
+  const formatDateTime = (iso: string) =>
+    new Intl.DateTimeFormat(moneyLocale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: timeZone || "UTC",
+    }).format(new Date(iso));
 
   const [floor, setFloor] = useState(snapshot);
   const [syncedSnapshot, setSyncedSnapshot] = useState(snapshot);
@@ -984,9 +995,7 @@ export function LiveFloorView({
                         </p>
                         <p className="text-muted-foreground">
                           {t("partySize")}: {reservation.party_size} ·{" "}
-                          {new Date(reservation.reserved_at).toLocaleString(
-                            moneyLocale,
-                          )}
+                          {formatDateTime(reservation.reserved_at)}
                         </p>
                         {canManageSession ? (
                           <form action={seatReservationAction} className="mt-2">
@@ -1027,9 +1036,7 @@ export function LiveFloorView({
                       <span className="text-muted-foreground">
                         {sessionT("openedAt")}:{" "}
                       </span>
-                      {new Date(openSession.opened_at).toLocaleString(
-                        moneyLocale,
-                      )}
+                      {formatDateTime(openSession.opened_at)}
                     </p>
                     <p>
                       <span className="text-muted-foreground">

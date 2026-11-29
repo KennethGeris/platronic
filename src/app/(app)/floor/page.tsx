@@ -36,6 +36,7 @@ export default async function FloorPage() {
       tenantId={session.restaurant.id}
       role={session.role}
       moneyLocale={locale.startsWith("fr") ? "fr-CA" : "en-CA"}
+      timeZone={session.restaurant.timezone || "UTC"}
       paymentMethods={counterPaymentMethods(
         session.restaurant.payment_methods_enabled,
       )}
