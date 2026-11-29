@@ -52,12 +52,13 @@ function sampleOrder(): PosOrderExport {
     tableLabel: null,
     subtotalCents: 1000,
     taxCents: 150,
-    totalCents: 1150,
+    tipCents: 200,
+    totalCents: 1350,
     notes: 'Note with comma, "quote", and =formula',
     payment: {
       method: "cash",
       providerRef: null,
-      amountCents: 1150,
+      amountCents: 1350,
       status: "completed",
     },
     items: [
@@ -169,6 +170,9 @@ describe("idempotency keys", () => {
       createPosExportIdempotencyKey([{ ...order, totalCents: 999 }]),
     );
     expect(first).not.toBe(
+      createPosExportIdempotencyKey([{ ...order, tipCents: 300 }]),
+    );
+    expect(first).not.toBe(
       createPosExportIdempotencyKey([
         {
           ...order,
@@ -274,10 +278,36 @@ describe("POS CSV escaping and export", () => {
     expect(json.ok).toBe(true);
     if (!json.ok) return;
     expect(JSON.parse(json.body)).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       adapter: "export",
       count: 1,
+      orders: [{ subtotalCents: 1000, taxCents: 150, tipCents: 200, totalCents: 1350 }],
     });
+  });
+
+  it("exports tips as a separate CSV column and keeps no-item line totals clean", async () => {
+    const order = sampleOrder();
+    const csv = await jsonCsvPosAdapter.exportOrders([order], {
+      format: "csv",
+    });
+    expect(csv.ok).toBe(true);
+    if (!csv.ok) return;
+
+    expect(csv.body.split("\r\n", 1)[0]).toContain("tip_cents");
+    expect(csv.body).toContain('"200","1350"');
+
+    const withoutItems = await jsonCsvPosAdapter.exportOrders(
+      [{ ...order, items: [] }],
+      { format: "csv" },
+    );
+    expect(withoutItems.ok).toBe(true);
+    if (!withoutItems.ok) return;
+    expect(withoutItems.body).toContain(
+      '"1000","1000","150","200","1350"',
+    );
+    expect(withoutItems.body).not.toContain(
+      '"1350","1000","150","200","1350"',
+    );
   });
 
   it("never exports tenant orders through the demo adapter", async () => {

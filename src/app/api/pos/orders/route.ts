@@ -71,7 +71,7 @@ export async function GET() {
   const { data: orders, error: ordersError } = await supabase
     .from("orders")
     .select(
-      "id,restaurant_id,order_number,order_type,status,subtotal_cents,tax_cents,total_cents,notes,table_id,created_at",
+      "id,restaurant_id,order_number,order_type,status,subtotal_cents,tax_cents,tip_cents,total_cents,notes,table_id,created_at",
     )
     .eq("restaurant_id", tenantId)
     .eq("status", "paid")
@@ -183,6 +183,7 @@ export async function GET() {
         : null,
       subtotalCents: order.subtotal_cents,
       taxCents: order.tax_cents,
+      tipCents: order.tip_cents ?? 0,
       totalCents: order.total_cents,
       notes: order.notes,
       payment: {

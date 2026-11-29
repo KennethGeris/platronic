@@ -19,7 +19,7 @@ export const demoPosAdapter: PosAdapter = {
       format === "json"
         ? JSON.stringify(
             {
-              schemaVersion: 1,
+              schemaVersion: 2,
               adapter: "demo",
               format,
               idempotencyKey,

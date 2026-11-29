@@ -38,6 +38,7 @@ export type PosOrderExport = {
   tableLabel: string | null;
   subtotalCents: number;
   taxCents: number;
+  tipCents: number;
   totalCents: number;
   notes: string | null;
   payment: PosExportPayment;
@@ -45,7 +46,7 @@ export type PosOrderExport = {
 };
 
 export type PosExportDocument = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   adapter: PosAdapterMode;
   format: PosExportFormat;
   generatedAt: string;
