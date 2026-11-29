@@ -52,9 +52,26 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  const isPublicMenuPage =
+    url.pathname === "/r" || url.pathname.startsWith("/r/");
+
   if (request.mode === "navigate") {
+    // A QR scan or refresh is a navigation, so it must use the same cache as
+    // the in-app fetches below. Authenticated pages still fall back to the
+    // generic offline page and are never stored on a shared tablet.
+    const fromNetwork = fetch(request).then((response) => {
+      if (response.ok && isPublicMenuPage) {
+        const copy = response.clone();
+        caches.open(VERSION).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    });
     event.respondWith(
-      fetch(request).catch(() => caches.match("/offline")),
+      fromNetwork.catch(() =>
+        isPublicMenuPage
+          ? caches.match(request).then((cached) => cached || caches.match("/offline"))
+          : caches.match("/offline"),
+      ),
     );
     return;
   }
@@ -84,8 +101,6 @@ self.addEventListener("fetch", (event) => {
 
   // Only public QR menu pages are eligible. Never cache /app, /orders, /api,
   // or any other authenticated route on a shared tablet.
-  const isPublicMenuPage = url.pathname === "/r" || url.pathname.startsWith("/r/");
-
   if (isPublicMenuPage) {
     event.respondWith(
       fetch(request)
