@@ -7,6 +7,7 @@ import { redactFloorSnapshotAmounts } from "@/lib/auth/redact-money";
 import { canViewBillTotals } from "@/lib/auth/roles";
 import { getFloorSnapshot } from "@/lib/floor-plans/repository";
 import { canAccessModule } from "@/lib/modules/access";
+import { counterPaymentMethods } from "@/lib/payments/methods";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,9 @@ export default async function FloorPage() {
       tenantId={session.restaurant.id}
       role={session.role}
       moneyLocale={locale.startsWith("fr") ? "fr-CA" : "en-CA"}
+      paymentMethods={counterPaymentMethods(
+        session.restaurant.payment_methods_enabled,
+      )}
     />
   );
 }

@@ -72,9 +72,6 @@ type DetailState = Awaited<ReturnType<typeof fetchSessionDetailAction>> | null;
 const initialSessionState: SessionFormState = {};
 const LONG_STAY_MINUTES = 120;
 const POLL_INTERVAL_MS = 30_000;
-// FloorSnapshot carries no restaurant settings; mirror the fallback used by
-// recordSessionPaymentAction when payment methods are not supplied by a caller.
-const DEFAULT_PAYMENT_METHODS: ("cash" | "interac")[] = ["cash", "interac"];
 const selectClasses =
   "flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm";
 
@@ -548,11 +545,13 @@ export function LiveFloorView({
   tenantId,
   role,
   moneyLocale,
+  paymentMethods,
 }: {
   snapshot: FloorSnapshot;
   tenantId: string;
   role: MemberRole;
   moneyLocale: string;
+  paymentMethods: ("cash" | "interac")[];
 }) {
   const t = useTranslations("floorView");
   const planT = useTranslations("floorPlanAdmin");
@@ -1083,7 +1082,7 @@ export function LiveFloorView({
                     canViewTotals={detailCanViewTotals}
                     canEditSplits={canEditBillSplits(role)}
                     canRecordPayments={canRecordPayments(role)}
-                    paymentMethods={DEFAULT_PAYMENT_METHODS}
+                    paymentMethods={paymentMethods}
                     onSaved={handleSaved}
                   />
 
