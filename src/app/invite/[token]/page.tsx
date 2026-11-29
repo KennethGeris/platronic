@@ -58,6 +58,7 @@ export default async function InvitePage({
         details={details}
         currentUserEmail={user?.email ?? null}
         isSignedIn={Boolean(user)}
+        timeZone={details.timezone || "UTC"}
       />
     </InviteShell>
   );

@@ -73,6 +73,8 @@ export type InviteDetailsView = {
   token: string;
   restaurantId: string;
   restaurantName: string;
+  /** IANA timezone used to display the absolute expiry instant. */
+  timezone: string | null;
   email: string;
   role: InvitedRole;
   expiresAt: string;

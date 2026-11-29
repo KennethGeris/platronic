@@ -60,6 +60,7 @@ export default async function StaffPage() {
         members={members}
         invitations={invitationViews}
         currentUserId={session.user.id}
+        timeZone={session.restaurant.timezone || "UTC"}
       />
     </div>
   );

@@ -21,11 +21,13 @@ export function InviteAcceptForm({
   details,
   currentUserEmail,
   isSignedIn,
+  timeZone,
 }: {
   token: string;
   details: InviteDetailsView;
   currentUserEmail: string | null;
   isSignedIn: boolean;
+  timeZone: string;
 }) {
   const t = useTranslations("staffAdmin");
   const errors = useTranslations("staffAdmin.errors");
@@ -52,7 +54,7 @@ export function InviteAcceptForm({
   const expiresAt = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "UTC",
+    timeZone: timeZone || "UTC",
   }).format(new Date(details.expiresAt));
 
   return (

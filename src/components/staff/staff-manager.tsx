@@ -33,11 +33,13 @@ const selectClass =
 const readOnlyInputClass =
   "flex h-10 w-full rounded-md border border-input bg-muted px-3 text-xs";
 
-function formatDate(locale: string, iso: string): string {
+function formatDate(locale: string, iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "UTC",
+    // An explicit restaurant timezone keeps server and browser output identical
+    // while showing a time that matches the invitation's workspace.
+    timeZone: timeZone || "UTC",
   }).format(new Date(iso));
 }
 
@@ -269,7 +271,13 @@ const invitationBadgeVariant: Record<
   expired: "warning",
 };
 
-function InvitationRow({ invitation }: { invitation: StaffInvitationView }) {
+function InvitationRow({
+  invitation,
+  timeZone,
+}: {
+  invitation: StaffInvitationView;
+  timeZone: string;
+}) {
   const t = useTranslations("staffAdmin");
   const roles = useTranslations("roles");
   const locale = useLocale();
@@ -288,8 +296,16 @@ function InvitationRow({ invitation }: { invitation: StaffInvitationView }) {
         </Badge>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>{t("invitedOn", { date: formatDate(locale, invitation.createdAt) })}</span>
-        <span>{t("expiresOn", { date: formatDate(locale, invitation.expiresAt) })}</span>
+        <span>
+          {t("invitedOn", {
+            date: formatDate(locale, invitation.createdAt, timeZone),
+          })}
+        </span>
+        <span>
+          {t("expiresOn", {
+            date: formatDate(locale, invitation.expiresAt, timeZone),
+          })}
+        </span>
       </div>
       <CopyLinkButton value={invitation.url} />
       {invitation.status === "pending" ? (
@@ -309,10 +325,12 @@ export function StaffManager({
   members,
   invitations,
   currentUserId,
+  timeZone,
 }: {
   members: StaffMemberView[];
   invitations: StaffInvitationView[];
   currentUserId: string;
+  timeZone: string;
 }) {
   const t = useTranslations("staffAdmin");
   const activeOwnerCount = members.filter(
@@ -369,7 +387,11 @@ export function StaffManager({
             <p className="text-sm text-muted-foreground">{t("noInvitations")}</p>
           ) : (
             invitations.map((invitation) => (
-              <InvitationRow key={invitation.id} invitation={invitation} />
+              <InvitationRow
+                key={invitation.id}
+                invitation={invitation}
+                timeZone={timeZone}
+              />
             ))
           )}
         </CardContent>

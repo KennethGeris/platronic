@@ -300,7 +300,7 @@ export async function getInviteDetails(
 
   const { data: restaurant, error: restaurantError } = await admin
     .from("restaurants")
-    .select("name")
+    .select("name,timezone")
     .eq("id", invitation.restaurant_id)
     .maybeSingle();
   if (restaurantError) {
@@ -311,6 +311,7 @@ export async function getInviteDetails(
     token: invitation.token,
     restaurantId: invitation.restaurant_id,
     restaurantName: restaurant?.name ?? "Platoric",
+    timezone: restaurant?.timezone ?? null,
     email: invitation.email,
     role: invitation.role,
     expiresAt: invitation.expires_at,
