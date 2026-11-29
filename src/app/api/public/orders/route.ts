@@ -425,13 +425,18 @@ async function placePublicOrder(
       order.id,
     );
     if (sessionLink !== "linked") {
-      console.error("[public order] could not link table session", {
+      const log = sessionLink === "noSession" ? console.warn : console.error;
+      log("[public order] could not link table session", {
         orderId: input.orderId,
         tableId,
         status: sessionLink,
       });
       await admin.from("orders").delete().eq("id", order.id);
-      return errorResponse("upstream", 500);
+      // An occupied table without an open session is a staff action, not an
+      // infrastructure outage. Keep the guest-facing message actionable.
+      return sessionLink === "noSession"
+        ? errorResponse("tableNotOccupied", 409)
+        : errorResponse("upstream", 500);
     }
   }
 

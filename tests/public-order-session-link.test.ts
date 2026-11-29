@@ -178,8 +178,26 @@ describe("public QR order session linking", () => {
     ).toHaveLength(0);
   });
 
-  it("deletes the order when the session link fails", async () => {
+  it("returns an actionable seated-table error when no session is open", async () => {
     mocks.linkOrderToOpenTableSession.mockResolvedValue("noSession");
+    const results = healthyAdmin();
+    results.orders.push({ data: null, error: null });
+    mocks.adminRef.current = createAdminMock(results);
+
+    const response = await POST(qrRequest());
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "tableNotOccupied" });
+    expect(mocks.markOrderComplete).not.toHaveBeenCalled();
+    expect(
+      mocks.adminRef.current?.calls.some(
+        (call) => call.table === "orders" && call.operations.some(([op]) => op === "delete"),
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps a real linking failure as an upstream error", async () => {
+    mocks.linkOrderToOpenTableSession.mockResolvedValue("error");
     const results = healthyAdmin();
     results.orders.push({ data: null, error: null });
     mocks.adminRef.current = createAdminMock(results);
@@ -188,7 +206,6 @@ describe("public QR order session linking", () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "upstream" });
-    expect(mocks.markOrderComplete).not.toHaveBeenCalled();
     expect(
       mocks.adminRef.current?.calls.some(
         (call) => call.table === "orders" && call.operations.some(([op]) => op === "delete"),
