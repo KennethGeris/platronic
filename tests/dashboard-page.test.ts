@@ -1,16 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TENANT_ID = "11111111-1111-4111-8111-111111111111";
 
 type QueryResult = { data?: unknown; error?: unknown; count?: number | null };
 
 function createServerMock(resultsByTable: Record<string, QueryResult>) {
+  const gteCalls: Array<[string, string]> = [];
   const client = {
     from(table: string) {
       const query: Record<string, unknown> = {};
-      for (const method of ["select", "eq", "gte", "order", "limit"]) {
+      for (const method of ["select", "eq", "order", "limit"]) {
         query[method] = () => query;
       }
+      query.gte = (...args: [string, string]) => {
+        gteCalls.push(args);
+        return query;
+      };
       query.then = (
         resolve: (value: QueryResult) => unknown,
         reject?: (reason?: unknown) => unknown,
@@ -22,7 +27,7 @@ function createServerMock(resultsByTable: Record<string, QueryResult>) {
       return query;
     },
   };
-  return { client };
+  return { client, gteCalls };
 }
 
 const { clientRef } = vi.hoisted(() => ({
@@ -44,6 +49,7 @@ vi.mock("@/lib/auth/dal", () => ({
     restaurant: {
       id: TENANT_ID,
       name: "Test Diner",
+      timezone: "America/Toronto",
       is_published: true,
     },
     user: { email: "owner@example.com", user_metadata: {} },
@@ -69,6 +75,10 @@ function baseline(): Record<string, QueryResult> {
 describe("dashboard load failures", () => {
   beforeEach(() => {
     clientRef.current = null;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it.each([
@@ -112,5 +122,18 @@ describe("dashboard load failures", () => {
     };
 
     expect(element.props.children).not.toBe("loadError");
+  });
+
+  it("starts today at the restaurant's local midnight", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-28T14:00:00.000Z"));
+    clientRef.current = createServerMock(baseline());
+
+    await DashboardPage();
+
+    expect(clientRef.current.gteCalls[0]).toEqual([
+      "created_at",
+      "2026-11-28T05:00:00.000Z",
+    ]);
   });
 });

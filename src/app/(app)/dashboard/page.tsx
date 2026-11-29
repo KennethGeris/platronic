@@ -27,6 +27,7 @@ import {
 } from "@/lib/auth/roles";
 import { isLowStock } from "@/lib/inventory/stock";
 import { canAccessModule } from "@/lib/modules/access";
+import { reportWindow } from "@/lib/reports/schemas";
 import { formatCurrency } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import type { OrderStatus } from "@/types/database";
@@ -94,8 +95,13 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const restaurantId = session.restaurant.id;
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  // Match the Reports page: "today" starts at the restaurant's local midnight,
+  // not the server's. Otherwise the two views disagree about the same day.
+  const todayStart = reportWindow(
+    "today",
+    new Date(),
+    session.restaurant.timezone || "UTC",
+  ).from.toISOString();
 
   const [ordersResult, inventoryResult, menuResult, tablesResult, staffResult, recentResult] =
     await Promise.all([
@@ -103,7 +109,7 @@ export default async function DashboardPage() {
         .from("orders")
         .select("id,status,total_cents,created_at")
         .eq("restaurant_id", restaurantId)
-        .gte("created_at", startOfDay.toISOString()),
+        .gte("created_at", todayStart),
       supabase
         .from("inventory_items")
         .select("id,name,quantity,low_stock_threshold,unit")
