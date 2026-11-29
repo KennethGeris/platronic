@@ -1,6 +1,13 @@
 "use client";
 
-import { startTransition, useEffect, useActionState, useMemo, useState } from "react";
+import {
+  startTransition,
+  useEffect,
+  useActionState,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { canRecordPayments, canTakeOrders } from "@/lib/auth/roles";
 import {
@@ -137,6 +144,26 @@ function CreateOrderForm({
   const [removedDefaults, setRemovedDefaults] = useState<
     Record<string, string[]>
   >({});
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const handledOrderId = useRef<string | null>(null);
+
+  // This form submits manually so the quantities and notes are uncontrolled.
+  // Clear them once the order is saved, otherwise a second click would create
+  // the same ticket again under a fresh idempotency id.
+  useEffect(() => {
+    if (
+      !state.success ||
+      !state.orderId ||
+      handledOrderId.current === state.orderId
+    ) {
+      return;
+    }
+    handledOrderId.current = state.orderId;
+    formRef.current?.reset();
+    setSelectedModifiers({});
+    setRemovedDefaults({});
+    setQueued(false);
+  }, [state.success, state.orderId]);
 
   const modifiersByItem = useMemo(() => {
     const map = new Map<string, PublicMenuModifier[]>();
@@ -275,7 +302,11 @@ function CreateOrderForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-lg border border-border bg-muted/30 p-4"
+    >
       {state.error ? (
         <Alert variant="danger">
           {state.error === "invalidModifier"
