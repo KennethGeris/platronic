@@ -24,6 +24,9 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
     updateRestaurantSettingsAction,
     initialState,
   );
+  // A submitted form is reset after the action resolves. Feed raw values back
+  // as defaults on failure so validation errors do not erase the user's input.
+  const values = state.values;
 
   return (
     <form action={formAction} className="max-w-2xl space-y-6">
@@ -44,7 +47,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
             <Input
               id="settings-name"
               name="name"
-              defaultValue={restaurant.name}
+              defaultValue={values?.name ?? restaurant.name}
               required
               minLength={2}
               maxLength={80}
@@ -55,7 +58,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
             <Input
               id="settings-slug"
               name="slug"
-              defaultValue={restaurant.slug}
+              defaultValue={values?.slug ?? restaurant.slug}
               required
               maxLength={80}
             />
@@ -66,7 +69,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
             <Input
               id="settings-address"
               name="address"
-              defaultValue={restaurant.address ?? ""}
+              defaultValue={values?.address ?? restaurant.address ?? ""}
               maxLength={200}
             />
           </div>
@@ -75,7 +78,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
             <Input
               id="settings-phone"
               name="phone"
-              defaultValue={restaurant.phone ?? ""}
+              defaultValue={values?.phone ?? restaurant.phone ?? ""}
               maxLength={30}
             />
           </div>
@@ -93,7 +96,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
               <select
                 id="settings-timezone"
                 name="timezone"
-                defaultValue={restaurant.timezone}
+                defaultValue={values?.timezone ?? restaurant.timezone}
                 className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
               >
                 {CANADIAN_TIMEZONES.map((timezone) => (
@@ -110,7 +113,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
               <select
                 id="settings-defaultLocale"
                 name="defaultLocale"
-                defaultValue={restaurant.default_locale}
+                defaultValue={values?.defaultLocale ?? restaurant.default_locale}
                 className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
               >
                 <option value="en">{common("english")}</option>
@@ -143,7 +146,10 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
               min={0}
               max={30}
               step="0.01"
-              defaultValue={restaurant.default_tax_rate_bps / 100}
+              defaultValue={
+                values?.defaultTaxRatePercent ??
+                String(restaurant.default_tax_rate_bps / 100)
+              }
               required
             />
             <p className="text-xs text-muted-foreground">{t("taxRateHint")}</p>
@@ -161,7 +167,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantRow }) {
             <input
               type="checkbox"
               name="isPublished"
-              defaultChecked={restaurant.is_published}
+              defaultChecked={values ? values.isPublished : restaurant.is_published}
               className="size-4"
             />
             {t("isPublished")}

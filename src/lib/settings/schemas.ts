@@ -37,3 +37,37 @@ export const settingsSchema = z.object({
 });
 
 export type RestaurantSettingsInput = z.infer<typeof settingsSchema>;
+
+/**
+ * Raw submitted values, kept so a validation error can repopulate the form.
+ * Parsed values are not suitable: the slug and tax rate are normalized before
+ * the schema sees them, which would silently change what the user typed.
+ */
+export type SettingsFormValues = {
+  name: string;
+  slug: string;
+  timezone: string;
+  defaultLocale: string;
+  address: string;
+  phone: string;
+  isPublished: boolean;
+  defaultTaxRatePercent: string;
+};
+
+export function settingsFormValues(formData: FormData): SettingsFormValues {
+  const text = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : "";
+  };
+
+  return {
+    name: text("name"),
+    slug: text("slug"),
+    timezone: text("timezone"),
+    defaultLocale: text("defaultLocale"),
+    address: text("address"),
+    phone: text("phone"),
+    isPublished: formData.get("isPublished") === "on",
+    defaultTaxRatePercent: text("defaultTaxRatePercent") || "5",
+  };
+}

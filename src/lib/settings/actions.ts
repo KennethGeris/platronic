@@ -5,38 +5,44 @@ import { requireSession } from "@/lib/auth/dal";
 import { canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { updateRestaurantSettings } from "@/lib/settings/repository";
-import { settingsSchema } from "@/lib/settings/schemas";
+import {
+  settingsFormValues,
+  settingsSchema,
+  type SettingsFormValues,
+} from "@/lib/settings/schemas";
 
 export type SettingsFormState = {
   error?: "invalidInput" | "forbidden" | "slugTaken" | "generic";
   success?: boolean;
+  values?: SettingsFormValues;
 };
 
 export async function updateRestaurantSettingsAction(
   _previous: SettingsFormState,
   formData: FormData,
 ): Promise<SettingsFormState> {
+  const values = settingsFormValues(formData);
   const session = await requireSession();
   if (
     !canAccessModule(session.role, "settings") ||
     !canManageRestaurant(session.role)
   ) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
   const parsed = settingsSchema.safeParse({
-    name: formData.get("name"),
-    slug: formData.get("slug"),
-    timezone: formData.get("timezone"),
-    defaultLocale: formData.get("defaultLocale"),
-    address: formData.get("address") ?? "",
-    phone: formData.get("phone") ?? "",
-    isPublished: formData.get("isPublished") === "on",
+    name: values.name,
+    slug: values.slug,
+    timezone: values.timezone,
+    defaultLocale: values.defaultLocale,
+    address: values.address,
+    phone: values.phone,
+    isPublished: values.isPublished,
     currency: formData.get("currency") ?? "CAD",
-    defaultTaxRateBps: formData.get("defaultTaxRatePercent") ?? "5",
+    defaultTaxRateBps: values.defaultTaxRatePercent,
   });
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
@@ -51,8 +57,8 @@ export async function updateRestaurantSettingsAction(
       "code" in error &&
       error.code === "23505"
     ) {
-      return { error: "slugTaken" };
+      return { error: "slugTaken", values };
     }
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }

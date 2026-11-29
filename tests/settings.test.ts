@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { settingsSchema } from "@/lib/settings/schemas";
+import {
+  settingsFormValues,
+  settingsSchema,
+} from "@/lib/settings/schemas";
 
 const baseInput = {
   name: "Demo Bistro",
@@ -73,5 +76,39 @@ describe("settingsSchema", () => {
         defaultTaxRateBps: "-1",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("settingsFormValues", () => {
+  it("keeps raw text and treats an absent checkbox as unchecked", () => {
+    const data = new FormData();
+    data.set("name", "Bistro 192");
+    data.set("slug", "Bad Slug!");
+    data.set("timezone", "America/New_York");
+    data.set("defaultLocale", "fr");
+    data.set("address", "12 King St");
+    data.set("phone", "555-0100");
+    data.set("defaultTaxRatePercent", "8.25");
+
+    expect(settingsFormValues(data)).toEqual({
+      name: "Bistro 192",
+      slug: "Bad Slug!",
+      timezone: "America/New_York",
+      defaultLocale: "fr",
+      address: "12 King St",
+      phone: "555-0100",
+      isPublished: false,
+      defaultTaxRatePercent: "8.25",
+    });
+  });
+
+  it("defaults a missing tax rate to the form's 5% default", () => {
+    const data = new FormData();
+    data.set("isPublished", "on");
+
+    expect(settingsFormValues(data)).toMatchObject({
+      isPublished: true,
+      defaultTaxRatePercent: "5",
+    });
   });
 });
