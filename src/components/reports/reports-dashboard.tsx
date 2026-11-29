@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { localizedText } from "@/lib/i18n/localized";
 import { formatCurrency } from "@/lib/money";
+import { formatReportDateRange } from "@/lib/reports/format";
 import {
   REPORT_RANGES,
   REPORT_SORTS,
@@ -18,17 +19,16 @@ type Props = {
   range: ReportRange;
   sort: ReportSort;
   locale: string;
+  timeZone: string;
 };
 
-function formatDateRange(from: string, to: string, locale: string): string {
-  const formatter = new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-  return `${formatter.format(new Date(from))} – ${formatter.format(new Date(to))}`;
-}
-
-export function ReportsDashboard({ summary, range, sort, locale }: Props) {
+export function ReportsDashboard({
+  summary,
+  range,
+  sort,
+  locale,
+  timeZone,
+}: Props) {
   const t = useTranslations("reportsUi");
   const rangeT = useTranslations("reportsUi.ranges");
   const sortT = useTranslations("reportsUi.sorts");
@@ -66,7 +66,7 @@ export function ReportsDashboard({ summary, range, sort, locale }: Props) {
       </header>
 
       <p className="text-sm text-muted-foreground">
-        {t("period")}: {formatDateRange(summary.from, summary.to, locale)}
+        {t("period")}: {formatReportDateRange(summary.from, summary.to, locale, timeZone)}
       </p>
 
       {summary.paidOrderCount === 0 && summary.orderCount > 0 ? (

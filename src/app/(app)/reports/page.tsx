@@ -51,6 +51,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
       range={range}
       sort={sort}
       locale={locale}
+      timeZone={session.restaurant.timezone || "UTC"}
     />
   );
 }
