@@ -89,7 +89,23 @@ export async function getFloorSnapshot(tenantId: string): Promise<FloorSnapshot>
         .limit(500),
     ]);
 
-  const ready = !planResult.error && !sectionsResult.error && !sessionsResult.error;
+  // Supabase reports query failures as `{ data: null, error }`. Without these
+  // checks a partial outage would look like an empty floor and let the editor
+  // save over real data. Fail closed so the page can render its load error.
+  const queryErrors = [
+    planResult.error,
+    sectionsResult.error,
+    tablesResult.error,
+    sessionsResult.error,
+    reservationsResult.error,
+    ordersResult.error,
+    paymentsResult.error,
+  ].filter((error): error is NonNullable<typeof error> => Boolean(error));
+  if (queryErrors.length > 0) {
+    throw new Error(queryErrors.map((error) => error.message).join("; "));
+  }
+
+  const ready = true;
   const plan = (planResult.data ?? null) as FloorPlanRow | null;
   const sections = (sectionsResult.data ?? []) as FloorSectionRow[];
   const tables = ((tablesResult.data ?? []) as DiningTableRow[]).map(normalizeTable);

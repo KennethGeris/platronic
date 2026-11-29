@@ -97,4 +97,29 @@ describe("getFloorSnapshot", () => {
       args: ["status", "cancelled"],
     });
   });
+
+  it.each([
+    "floor_plans",
+    "floor_sections",
+    "dining_tables",
+    "table_sessions",
+    "reservations",
+    "orders",
+    "payments",
+  ])("throws when the %s query fails", async (table) => {
+    clientRef.current = createServerMock({
+      floor_plans: { data: null, error: null },
+      floor_sections: { data: [], error: null },
+      dining_tables: { data: [], error: null },
+      table_sessions: { data: [], error: null },
+      reservations: { data: [], error: null },
+      orders: { data: [], error: null },
+      payments: { data: [], error: null },
+      [table]: { data: null, error: { message: `${table} failed` } },
+    });
+
+    await expect(getFloorSnapshot(TENANT_ID)).rejects.toThrow(
+      `${table} failed`,
+    );
+  });
 });
