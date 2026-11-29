@@ -283,6 +283,38 @@ export async function linkOrderToSession(
   return !error;
 }
 
+export type OpenSessionLinkResult = "linked" | "noSession" | "error";
+
+/**
+ * A dine-in order created by an offline replay can arrive after the table was
+ * seated. Link it before the idempotency marker is written so a close cannot
+ * settle a session while the ticket is still unassigned to it.
+ */
+export async function linkOrderToOpenTableSession(
+  tenantId: string,
+  tableId: string,
+  orderId: string,
+): Promise<OpenSessionLinkResult> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("table_sessions")
+    .select("id")
+    .eq("restaurant_id", tenantId)
+    .eq("table_id", tableId)
+    .eq("status", "open")
+    .order("opened_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    return "error";
+  }
+  if (!data?.id) {
+    return "noSession";
+  }
+  const linked = await linkOrderToSession(tenantId, orderId, data.id);
+  return linked ? "linked" : "error";
+}
+
 /**
  * Adopt orders that were already assigned to a table before the table was
  * seated. The session RPC derives the tenant from the actor; this service-role

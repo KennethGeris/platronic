@@ -66,6 +66,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import {
+  linkOrderToOpenTableSession,
   linkOrdersToSession,
   linkOrderToSession,
 } from "@/lib/table-sessions/repository";
@@ -219,5 +220,68 @@ describe("linkOrderToSession", () => {
       table_session_id: SESSION_ID,
       table_id: TABLE_ID,
     });
+  });
+});
+
+describe("linkOrderToOpenTableSession", () => {
+  beforeEach(() => {
+    adminRef.current = null;
+  });
+
+  it("links a new dine-in order to the table's open session", async () => {
+    const { calls } = setAdmin({
+      table_sessions: [
+        { data: { id: SESSION_ID }, error: null },
+        {
+          data: { id: SESSION_ID, table_id: TABLE_ID, status: "open" },
+          error: null,
+        },
+      ],
+      orders: [
+        {
+          data: { id: ORDER_ID, table_id: TABLE_ID, table_session_id: null },
+          error: null,
+        },
+        { error: null },
+      ],
+    });
+
+    await expect(
+      linkOrderToOpenTableSession(RESTAURANT_ID, TABLE_ID, ORDER_ID),
+    ).resolves.toBe("linked");
+
+    const lookup = calls.find(
+      (call) => call.table === "table_sessions",
+    )!.filters;
+    expect(lookup).toContainEqual({ method: "eq", args: ["table_id", TABLE_ID] });
+    expect(lookup).toContainEqual({ method: "eq", args: ["status", "open"] });
+    const updateCall = calls.find(
+      (call) => call.table === "orders" && call.update,
+    )!;
+    expect(updateCall.update).toMatchObject({
+      table_session_id: SESSION_ID,
+    });
+  });
+
+  it("returns noSession when the table has no open visit", async () => {
+    setAdmin({
+      table_sessions: [{ data: null, error: null }],
+      orders: [],
+    });
+
+    await expect(
+      linkOrderToOpenTableSession(RESTAURANT_ID, TABLE_ID, ORDER_ID),
+    ).resolves.toBe("noSession");
+  });
+
+  it("returns error when the session lookup fails", async () => {
+    setAdmin({
+      table_sessions: [{ error: { message: "sessions down" } }],
+      orders: [],
+    });
+
+    await expect(
+      linkOrderToOpenTableSession(RESTAURANT_ID, TABLE_ID, ORDER_ID),
+    ).resolves.toBe("error");
   });
 });

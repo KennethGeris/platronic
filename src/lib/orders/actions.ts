@@ -37,6 +37,7 @@ import {
   isOrderTableGuardError,
   orderTableId,
 } from "@/lib/orders/table-eligibility";
+import { linkOrderToOpenTableSession } from "@/lib/table-sessions/repository";
 import type {
   OrderItemModifierInsert,
   PublicMenuModifier,
@@ -508,6 +509,23 @@ export async function createOrderAction(
       });
       await admin.from("orders").delete().eq("id", orderId);
       return { error: "upstream" };
+    }
+    // Offline replay may create the ticket after its table was seated. Link it
+    // before writing the fingerprint so a failed link can be retried cleanly.
+    if (tableId) {
+      const sessionLink = await linkOrderToOpenTableSession(
+        tenantId,
+        tableId,
+        orderId,
+      );
+      if (sessionLink === "error") {
+        console.error("[createOrderAction] could not link dine-in order", {
+          orderId,
+          tableId,
+        });
+        await admin.from("orders").delete().eq("id", orderId);
+        return { error: "upstream" };
+      }
     }
     if (
       !(await markOrderComplete(admin, orderId, tenantId, fingerprint))
