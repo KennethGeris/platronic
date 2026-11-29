@@ -135,6 +135,23 @@ export default async function DashboardPage() {
         menuResult.error.message.toLowerCase().includes("does not exist")),
   );
 
+  // Supabase reports query failures as `{ data: null, error }`. Without this
+  // check an outage renders as zero orders, $0 revenue, and unchecked setup
+  // steps, which looks like an empty restaurant rather than a failed load.
+  const queryErrors = [
+    ordersResult.error,
+    inventoryResult.error,
+    menuResult.error,
+    tablesResult.error,
+    staffResult.error,
+    recentResult.error,
+  ].filter((queryError): queryError is NonNullable<typeof queryError> =>
+    Boolean(queryError),
+  );
+  if (!schemaMissing && queryErrors.length > 0) {
+    return <Alert variant="danger">{t("loadError")}</Alert>;
+  }
+
   const orders = ordersResult.data ?? [];
   const inventory = inventoryResult.data ?? [];
   const recentOrders = recentResult.data ?? [];

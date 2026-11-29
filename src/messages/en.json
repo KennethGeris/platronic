@@ -194,6 +194,7 @@
     "title": "Dashboard",
     "greeting": "Good to see you, {name}.",
     "subtitle": "Here's what's happening at {restaurant}.",
+    "loadError": "Could not load the dashboard. Check your connection and try again.",
     "todayOrders": "Orders today",
     "todayRevenue": "Revenue today",
     "openOrders": "Open orders",

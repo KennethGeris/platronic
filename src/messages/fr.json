@@ -194,6 +194,7 @@
     "title": "Tableau de bord",
     "greeting": "Ravi de vous revoir, {name}.",
     "subtitle": "Voici ce qui se passe chez {restaurant}.",
+    "loadError": "Impossible de charger le tableau de bord. Vérifiez votre connexion et réessayez.",
     "todayOrders": "Commandes du jour",
     "todayRevenue": "Revenus du jour",
     "openOrders": "Commandes en cours",
