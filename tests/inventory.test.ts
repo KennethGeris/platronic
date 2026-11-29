@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { formatInventoryMeasurement } from "@/lib/inventory/format";
-import { inventoryItemSchema, parseQuantity } from "@/lib/inventory/schemas";
+import {
+  inventoryFormValues,
+  inventoryItemSchema,
+  parseQuantity,
+} from "@/lib/inventory/schemas";
 import { isLowStock } from "@/lib/inventory/stock";
 
 describe("parseQuantity", () => {
@@ -57,6 +61,32 @@ describe("inventoryItemSchema", () => {
         lowStockThreshold: "5",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("inventoryFormValues", () => {
+  it("keeps raw invalid input instead of normalizing it", () => {
+    const data = new FormData();
+    data.set("name", "  Chicken  ");
+    data.set("unit", "kg");
+    data.set("quantity", "12,5");
+    data.set("lowStockThreshold", "not-a-number");
+
+    expect(inventoryFormValues(data)).toEqual({
+      name: "  Chicken  ",
+      unit: "kg",
+      quantity: "12,5",
+      lowStockThreshold: "not-a-number",
+    });
+  });
+
+  it("uses form defaults for missing fields", () => {
+    expect(inventoryFormValues(new FormData())).toEqual({
+      name: "",
+      unit: "unit",
+      quantity: "0",
+      lowStockThreshold: "0",
+    });
   });
 });
 

@@ -38,3 +38,25 @@ export const inventoryItemSchema = z.object({
 export const inventoryIdSchema = z.string().uuid();
 
 export type InventoryItemInput = z.infer<typeof inventoryItemSchema>;
+
+/** Raw submitted strings so validation errors can repopulate the form. */
+export type InventoryFormValues = {
+  name: string;
+  unit: string;
+  quantity: string;
+  lowStockThreshold: string;
+};
+
+export function inventoryFormValues(formData: FormData): InventoryFormValues {
+  const text = (key: string, fallback: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : fallback;
+  };
+
+  return {
+    name: text("name", ""),
+    unit: text("unit", "unit"),
+    quantity: text("quantity", "0"),
+    lowStockThreshold: text("lowStockThreshold", "0"),
+  };
+}

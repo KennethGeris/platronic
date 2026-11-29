@@ -51,6 +51,9 @@ function InventoryForm({
   const common = useTranslations("common");
   const action = item ? updateInventoryItemAction : createInventoryItemAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  // React resets submitted forms after the action settles; echo raw values back
+  // so a validation error does not erase what the user typed.
+  const values = state.values;
 
   useEffect(() => {
     if (state.success) {
@@ -68,7 +71,7 @@ function InventoryForm({
           <Input
             id={`inventory-name-${item?.id ?? "new"}`}
             name="name"
-            defaultValue={item?.name ?? ""}
+            defaultValue={values?.name ?? item?.name ?? ""}
             required
             maxLength={80}
           />
@@ -78,7 +81,7 @@ function InventoryForm({
           <Input
             id={`inventory-unit-${item?.id ?? "new"}`}
             name="unit"
-            defaultValue={item?.unit ?? "unit"}
+            defaultValue={values?.unit ?? item?.unit ?? "unit"}
             required
             maxLength={20}
             placeholder="kg"
@@ -94,7 +97,7 @@ function InventoryForm({
             id={`inventory-quantity-${item?.id ?? "new"}`}
             name="quantity"
             inputMode="decimal"
-            defaultValue={String(item?.quantity ?? 0)}
+            defaultValue={values?.quantity ?? String(item?.quantity ?? 0)}
             required
           />
         </div>
@@ -106,7 +109,9 @@ function InventoryForm({
             id={`inventory-threshold-${item?.id ?? "new"}`}
             name="lowStockThreshold"
             inputMode="decimal"
-            defaultValue={String(item?.low_stock_threshold ?? 0)}
+            defaultValue={
+              values?.lowStockThreshold ?? String(item?.low_stock_threshold ?? 0)
+            }
             required
           />
         </div>

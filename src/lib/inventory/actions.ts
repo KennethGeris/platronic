@@ -10,13 +10,16 @@ import {
   updateInventoryItem,
 } from "@/lib/inventory/repository";
 import {
+  inventoryFormValues,
   inventoryIdSchema,
   inventoryItemSchema,
+  type InventoryFormValues,
 } from "@/lib/inventory/schemas";
 
 export type InventoryFormState = {
   error?: "invalidInput" | "forbidden" | "generic";
   success?: boolean;
+  values?: InventoryFormValues;
 };
 
 async function requireInventoryEditor(): Promise<ActiveSession | null> {
@@ -30,27 +33,19 @@ async function requireInventoryEditor(): Promise<ActiveSession | null> {
   return session;
 }
 
-function formValues(formData: FormData) {
-  return {
-    name: formData.get("name"),
-    unit: formData.get("unit") ?? "unit",
-    quantity: formData.get("quantity") ?? "0",
-    lowStockThreshold: formData.get("lowStockThreshold") ?? "0",
-  };
-}
-
 export async function createInventoryItemAction(
   _previous: InventoryFormState,
   formData: FormData,
 ): Promise<InventoryFormState> {
+  const values = inventoryFormValues(formData);
   const session = await requireInventoryEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
-  const parsed = inventoryItemSchema.safeParse(formValues(formData));
+  const parsed = inventoryItemSchema.safeParse(values);
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
@@ -58,7 +53,7 @@ export async function createInventoryItemAction(
     revalidatePath("/inventory");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -66,15 +61,16 @@ export async function updateInventoryItemAction(
   _previous: InventoryFormState,
   formData: FormData,
 ): Promise<InventoryFormState> {
+  const values = inventoryFormValues(formData);
   const session = await requireInventoryEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
   const idResult = inventoryIdSchema.safeParse(formData.get("id"));
-  const parsed = inventoryItemSchema.safeParse(formValues(formData));
+  const parsed = inventoryItemSchema.safeParse(values);
   if (!idResult.success || !parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
@@ -82,7 +78,7 @@ export async function updateInventoryItemAction(
     revalidatePath("/inventory");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
