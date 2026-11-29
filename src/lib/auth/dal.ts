@@ -56,15 +56,25 @@ export const getMemberships = cache(
         .eq("is_active", true)
         .order("created_at", { ascending: true });
 
-      if (error || !rows || rows.length === 0) {
+      // Supabase reports query failures as `{ data: null, error }`. Treat a
+      // real query error as an operational failure; only a successful query
+      // that genuinely found no active memberships should mean "no tenant".
+      if (error) {
+        throw new Error(error.message);
+      }
+      if (!rows || rows.length === 0) {
         return [];
       }
 
       const restaurantIds = rows.map((row) => row.restaurant_id);
-      const { data: restaurants } = await supabase
+      const { data: restaurants, error: restaurantsError } = await supabase
         .from("restaurants")
         .select("*")
         .in("id", restaurantIds);
+
+      if (restaurantsError) {
+        throw new Error(restaurantsError.message);
+      }
 
       const byId = new Map(
         (restaurants ?? []).map((restaurant) => [restaurant.id, restaurant]),
@@ -74,8 +84,10 @@ export const getMemberships = cache(
         ...row,
         restaurants: byId.get(row.restaurant_id) ?? null,
       }));
-    } catch {
-      return [];
+    } catch (error) {
+      // Programming/configuration errors (for example an unconfigured
+      // Supabase client) must not look like an empty tenant list.
+      throw error instanceof Error ? error : new Error(String(error));
     }
   },
 );
