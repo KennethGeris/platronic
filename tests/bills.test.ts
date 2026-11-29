@@ -7,11 +7,30 @@ import {
   calculateEvenSplits,
   calculateGuestSplits,
   calculateItemSplits,
+  clampSplitIndex,
+  parseSplitCount,
 } from "@/lib/bills/split";
 
 describe("BILL_SPLIT_MODES", () => {
   it("exposes the three supported checkout modes", () => {
     expect(BILL_SPLIT_MODES).toEqual(["even", "byItem", "byGuest"]);
+  });
+});
+
+describe("split form helpers", () => {
+  it("parses only whole in-range split counts", () => {
+    expect(parseSplitCount("15")).toBe(15);
+    expect(parseSplitCount("1")).toBe(1);
+    expect(parseSplitCount("")).toBe(1);
+    expect(parseSplitCount("0")).toBe(1);
+    expect(parseSplitCount("51")).toBe(1);
+    expect(parseSplitCount("1.5")).toBe(1);
+  });
+
+  it("keeps assignments in range when the count shrinks", () => {
+    expect(clampSplitIndex(4, 3)).toBe(2);
+    expect(clampSplitIndex(1, 3)).toBe(1);
+    expect(clampSplitIndex(-1, 3)).toBe(0);
   });
 });
 

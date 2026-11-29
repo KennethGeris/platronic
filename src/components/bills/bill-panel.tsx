@@ -8,8 +8,11 @@ import {
 } from "@/lib/bills/actions";
 import {
   BILL_SPLIT_MODES,
+  MAX_SPLIT_COUNT,
   billIsSettled,
   calculateEvenSplits,
+  clampSplitIndex,
+  parseSplitCount,
   type BillSplitAssignment,
   type BillSplitMode,
 } from "@/lib/bills/split";
@@ -99,7 +102,10 @@ function BillPanelContent({
     initialState,
   );
   const [mode, setMode] = useState<BillSplitMode>("even");
-  const [splitCount, setSplitCount] = useState(2);
+  // Keep the raw text while editing so clearing the field does not snap the
+  // count to 1, but submit and preview only a validated whole number.
+  const [splitCountText, setSplitCountText] = useState("2");
+  const splitCount = parseSplitCount(splitCountText);
   const [assignments, setAssignments] = useState<Record<string, number>>({});
 
   const items = useMemo(
@@ -116,9 +122,10 @@ function BillPanelContent({
         ? []
         : items.map((item) => ({
             orderItemId: item.id,
-            splitIndex: assignments[item.id] ?? 0,
+            // Shrinking the count must not leave assignments pointing past it.
+            splitIndex: clampSplitIndex(assignments[item.id] ?? 0, splitCount),
           })),
-    [mode, items, assignments],
+    [mode, items, assignments, splitCount],
   );
   const evenPreview = useMemo(() => {
     if (!canViewTotals || mode !== "even") {
@@ -197,6 +204,7 @@ function BillPanelContent({
         {canEditSplits && !settled ? (
           <form action={splitAction} className="space-y-3 rounded-md border border-border bg-muted/30 p-4">
             <input type="hidden" name="sessionId" value={bill.sessionId} />
+            <input type="hidden" name="splitCount" value={splitCount} />
             <input
               type="hidden"
               name="assignments"
@@ -234,19 +242,13 @@ function BillPanelContent({
                 </Label>
                 <Input
                   id={`bill-count-${bill.sessionId}`}
-                  name="splitCount"
+                  name="splitCountInput"
                   type="number"
                   min={1}
-                  max={50}
-                  value={splitCount}
-                  onChange={(event) => {
-                    const next = Number(event.target.value);
-                    setSplitCount(
-                      Number.isInteger(next) && next >= 1 && next <= 50
-                        ? next
-                        : 1,
-                    );
-                  }}
+                  max={MAX_SPLIT_COUNT}
+                  value={splitCountText}
+                  onChange={(event) => setSplitCountText(event.target.value)}
+                  onBlur={() => setSplitCountText(String(splitCount))}
                   required
                 />
               </div>
@@ -288,7 +290,10 @@ function BillPanelContent({
                           </span>
                           <select
                             aria-label={`${t("assignItem")}: ${label}`}
-                            value={assignments[item.id] ?? 0}
+                            value={clampSplitIndex(
+                              assignments[item.id] ?? 0,
+                              splitCount,
+                            )}
                             onChange={(event) =>
                               setAssignments((current) => ({
                                 ...current,

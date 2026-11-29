@@ -15,7 +15,22 @@ export type BillSplitAssignment = {
   quantity?: number;
 };
 
-const MAX_SPLIT_COUNT = 50;
+export const MAX_SPLIT_COUNT = 50;
+
+/** A text field can be empty mid-edit; only whole in-range counts are usable. */
+export function parseSplitCount(text: string): number {
+  const value = Number(text);
+  return Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_SPLIT_COUNT
+    ? value
+    : 1;
+}
+
+/** Keep an existing assignment usable after the split count is reduced. */
+export function clampSplitIndex(index: number, splitCount: number): number {
+  return Math.min(Math.max(index, 0), splitCount - 1);
+}
 
 function assertSplitCount(count: number): void {
   if (!Number.isInteger(count) || count < 1 || count > MAX_SPLIT_COUNT) {
