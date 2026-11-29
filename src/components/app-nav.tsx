@@ -85,8 +85,15 @@ export function AppNav({
         setOpenMenuForPath(null);
       }
     };
+    // History navigation can bring us back to the path where the drawer was
+    // opened. Clear it so Back/Forward never reopens the menu on its own.
+    const closeOnHistoryChange = () => setOpenMenuForPath(null);
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    window.addEventListener("popstate", closeOnHistoryChange);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("popstate", closeOnHistoryChange);
+    };
   }, [menuOpen]);
 
   const isActive = (href: string) =>
