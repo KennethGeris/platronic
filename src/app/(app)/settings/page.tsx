@@ -19,7 +19,7 @@ import { Alert } from "@/components/ui/alert";
 import { listPaymentProviders } from "@/lib/payments/provider";
 import { isStripeConfigured } from "@/lib/payments/stripe";
 import {
-  getPosAdapterMode,
+  getEffectivePosMode,
   isPosExportUrlConfigured,
 } from "@/lib/pos/adapter";
 
@@ -59,7 +59,7 @@ export default async function SettingsPage() {
   }
 
   const paymentProviders = listPaymentProviders();
-  const posMode = getPosAdapterMode();
+  const posMode = getEffectivePosMode(session.restaurant.pos_mode);
   const posExportConfigured = isPosExportUrlConfigured();
 
   return (

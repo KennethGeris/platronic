@@ -26,3 +26,16 @@ export function isPosExportUrlConfigured(): boolean {
     Boolean(process.env.POS_EXPORT_URL?.trim())
   );
 }
+
+/**
+ * Env config is a capability gate; the tenant's saved setting decides whether
+ * that capability is actually used. An owner who selects Demo must never get a
+ * real export just because the host is configured for export.
+ */
+export function getEffectivePosMode(
+  restaurantMode: PosAdapterMode | null | undefined,
+): PosAdapterMode {
+  const envAllowsExport =
+    getPosAdapterMode() === "export" && isPosExportUrlConfigured();
+  return envAllowsExport && restaurantMode === "export" ? "export" : "demo";
+}

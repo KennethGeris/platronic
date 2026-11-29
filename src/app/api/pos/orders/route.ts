@@ -1,7 +1,7 @@
 import { requireSession } from "@/lib/auth/dal";
 import { canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
-import { getPosAdapter, getPosAdapterMode } from "@/lib/pos/adapter";
+import { getEffectivePosMode, getPosAdapter } from "@/lib/pos/adapter";
 import { buildPosExportDocument } from "@/lib/pos/export";
 import type { PosExportLineItem, PosOrderExport } from "@/lib/pos/types";
 import { createClient } from "@/lib/supabase/server";
@@ -47,7 +47,7 @@ export async function GET() {
 
   const tenantId = session.restaurant.id;
   const useFrenchNames = session.restaurant.default_locale === "fr";
-  const posMode = getPosAdapterMode();
+  const posMode = getEffectivePosMode(session.restaurant.pos_mode);
 
   // Demo mode is a no-op adapter. Never build a real tenant export and label it
   // "demo"; that would leak paid order data from an endpoint intended to be off.
