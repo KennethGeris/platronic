@@ -23,21 +23,12 @@ export async function loadReportData(
   const from = window.from.toISOString();
   const to = window.to.toISOString();
 
-  const [orders, payments, inventory, tables, sessions, reservations] =
-    await Promise.all([
+  const [orders, inventory, tables, sessions, reservations] = await Promise.all(
+    [
       fetchAllPages<ReportOrder>((pageFrom, pageTo) =>
         supabase
           .from("orders")
           .select("id,status,tax_cents,tip_cents,total_cents,created_at")
-          .eq("restaurant_id", tenantId)
-          .gte("created_at", from)
-          .lte("created_at", to)
-          .range(pageFrom, pageTo),
-      ),
-      fetchAllPages<ReportSource["payments"][number]>((pageFrom, pageTo) =>
-        supabase
-          .from("payments")
-          .select("id,order_id,method,amount_cents,status,created_at")
           .eq("restaurant_id", tenantId)
           .gte("created_at", from)
           .lte("created_at", to)
@@ -76,7 +67,8 @@ export async function loadReportData(
             .lte("reserved_at", to)
             .range(pageFrom, pageTo),
       ),
-    ]);
+    ],
+  );
 
   const countableOrderIds = orders
     .filter((order) =>
@@ -85,6 +77,26 @@ export async function loadReportData(
       ),
     )
     .map((order) => order.id);
+
+  // A tender can settle just after the report window closes. Tie payments to
+  // the paid orders already selected for the window so gross sales always
+  // reconcile with the method breakdown.
+  const paidOrderIds = orders
+    .filter((order) => order.status === "paid")
+    .map((order) => order.id);
+  const payments: ReportSource["payments"][number][] = [];
+  for (const orderIdBatch of chunkIds(paidOrderIds)) {
+    const batchPayments = await fetchAllPages<ReportSource["payments"][number]>(
+      (pageFrom, pageTo) =>
+        supabase
+          .from("payments")
+          .select("id,order_id,method,amount_cents,status,created_at")
+          .eq("restaurant_id", tenantId)
+          .in("order_id", orderIdBatch)
+          .range(pageFrom, pageTo),
+    );
+    payments.push(...batchPayments);
+  }
 
   const orderItems: ReportOrderItem[] = [];
   for (const orderIdBatch of chunkIds(countableOrderIds)) {

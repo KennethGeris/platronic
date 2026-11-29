@@ -70,7 +70,8 @@ const source: ReportSource = {
       method: "card",
       amount_cents: 1650,
       status: "completed",
-      created_at: "2026-11-27T12:01:00.000Z",
+      // Settled after the period ended; the order still belongs to it.
+      created_at: "2026-11-28T00:02:00.000Z",
     },
     {
       id: "pay-2",

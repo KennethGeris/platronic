@@ -194,11 +194,9 @@ export function aggregateReport(
     PAYMENT_METHODS.map((method) => [method, 0]),
   );
   for (const payment of source.payments) {
-    if (
-      payment.status !== "completed" ||
-      !paidOrderIds.has(payment.order_id) ||
-      !isInWindow(payment.created_at, window)
-    ) {
+    // Payments are loaded by paid order id, not by tender timestamp: an order
+    // placed near midnight can be paid just after the window closes.
+    if (payment.status !== "completed" || !paidOrderIds.has(payment.order_id)) {
       continue;
     }
     totalsByMethod.set(
