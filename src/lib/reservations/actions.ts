@@ -129,12 +129,11 @@ export async function createReservationAction(
     return { error: "invalidInput" };
   }
 
-  const write = await toWrite(session, parsed.data);
-  if (!write.ok) {
-    return { error: write.error };
-  }
-
   try {
+    const write = await toWrite(session, parsed.data);
+    if (!write.ok) {
+      return { error: write.error };
+    }
     if (!(await tableIsAvailable(session, write.value))) {
       return { error: "tableUnavailable" };
     }
