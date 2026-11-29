@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { TableStatus } from "@/types/database";
 
 export const TABLE_STATUSES = [
   "available",
@@ -46,6 +47,17 @@ export const tableStatusInputSchema = z.object({
 
 export type TableInput = z.infer<typeof tableSchema>;
 export type TableStatusInput = z.infer<typeof tableStatusSchema>;
+
+/**
+ * `is_active` and `status` can drift: archiving from the tables page writes
+ * only `status`. Treat either signal as inactive so a floor-plan save cannot
+ * silently re-activate a table that staff intentionally archived.
+ */
+export function isTableActive(
+  table: { is_active: boolean; status: TableStatus },
+): boolean {
+  return table.is_active && table.status !== "inactive";
+}
 
 /** Absolute URL encoded in a table's QR code. */
 export function buildTableQrUrl(

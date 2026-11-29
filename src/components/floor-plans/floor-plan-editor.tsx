@@ -32,7 +32,11 @@ import type {
   SectionWrite,
   TablePlacementWrite,
 } from "@/lib/floor-plans/types";
-import { buildTableQrUrl, TABLE_STATUSES } from "@/lib/tables/schemas";
+import {
+  buildTableQrUrl,
+  isTableActive,
+  TABLE_STATUSES,
+} from "@/lib/tables/schemas";
 import type {
   DiningTableRow,
   FloorSectionRow,
@@ -331,7 +335,7 @@ export function FloorPlanEditor({
         sectionIndex: table.section_id
           ? sectionIndexById.get(table.section_id) ?? null
           : null,
-        isActive: table.is_active,
+        isActive: isTableActive(table),
       })),
     [tables, sectionIndexById],
   );
@@ -444,7 +448,7 @@ export function FloorPlanEditor({
         height: table.height,
         shape: table.shape,
         rotation: table.rotation,
-        isActive: table.is_active,
+        isActive: isTableActive(table),
       };
       const clamped = clampPlacement(
         placement,
@@ -695,7 +699,7 @@ export function FloorPlanEditor({
                       height: safeNumber(table.height, DEFAULT_GRID),
                       shape: table.shape === "rectangle" ? "rectangle" : "round",
                       rotation: safeNumber(table.rotation, 0),
-                      isActive: table.is_active,
+                      isActive: isTableActive(table),
                     };
                     const centerX = placement.x + placement.width / 2;
                     const centerY = placement.y + placement.height / 2;
@@ -1347,12 +1351,17 @@ export function FloorPlanEditor({
                               <input
                                 id={`table-active-${selectedTable.id}`}
                                 type="checkbox"
-                                checked={selectedTable.is_active}
-                                onChange={(event) =>
+                                checked={isTableActive(selectedTable)}
+                                onChange={(event) => {
+                                  const isActive = event.target.checked;
                                   updateTable(selectedTable.id, {
-                                    is_active: event.target.checked,
-                                  })
-                                }
+                                    is_active: isActive,
+                                    ...(isActive &&
+                                    selectedTable.status === "inactive"
+                                      ? { status: "available" as const }
+                                      : {}),
+                                  });
+                                }}
                                 className="size-4"
                               />
                               Active

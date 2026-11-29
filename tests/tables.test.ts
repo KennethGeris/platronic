@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTableQrUrl,
+  isTableActive,
   qrTokenSchema,
   tableSchema,
   tableStatusInputSchema,
@@ -64,6 +65,19 @@ describe("tableStatusSchema", () => {
         status: "inactive",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("isTableActive", () => {
+  it("treats a status-archived table as inactive even if the flag is stale", () => {
+    expect(
+      isTableActive({ is_active: true, status: "inactive" }),
+    ).toBe(false);
+  });
+
+  it("keeps other statuses active only while the flag is set", () => {
+    expect(isTableActive({ is_active: true, status: "occupied" })).toBe(true);
+    expect(isTableActive({ is_active: false, status: "available" })).toBe(false);
   });
 });
 
