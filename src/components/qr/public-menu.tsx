@@ -468,7 +468,7 @@ export function PublicMenu({
       </div>
 
       {items.length > 0 ? (
-        <div className="contents lg:sticky lg:top-4 lg:block lg:h-fit lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:self-start">
+        <div className="contents lg:block lg:h-fit lg:self-start">
           <form
             className="sticky bottom-0 -mx-4 mt-10 border-t border-border bg-card/95 px-4 py-4 backdrop-blur lg:static lg:mx-0 lg:mt-0 lg:rounded-lg lg:border lg:p-5 lg:shadow-sm lg:backdrop-blur-none"
             onSubmit={(event) => {
@@ -515,11 +515,11 @@ export function PublicMenu({
                 <legend className="px-1 text-sm font-semibold">
                   {t("tipTitle")}
                 </legend>
-                <div className="grid grid-cols-3 gap-2 text-sm">
+                <div className="flex flex-wrap gap-2 text-sm">
                   {(["none", "percent", "flat"] as const).map((value) => (
                     <label
                       key={value}
-                      className="flex items-center gap-2 rounded-md border border-border px-2 py-2"
+                      className="flex items-center gap-2 whitespace-nowrap rounded-md border border-border px-2 py-2"
                     >
                       <input
                         type="radio"
