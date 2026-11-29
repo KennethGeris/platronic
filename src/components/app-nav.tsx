@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Armchair,
@@ -12,11 +13,13 @@ import {
   LayoutDashboard,
   LayoutGrid,
   MapPinned,
+  MoreHorizontal,
   Receipt,
   Settings,
   UserCog,
   Users,
   UtensilsCrossed,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
@@ -67,6 +70,24 @@ export function AppNav({
 }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
+  // Tie the drawer to the path where it was opened so navigation closes it
+  // without a state-setting effect.
+  const [openMenuForPath, setOpenMenuForPath] = useState<string | null>(null);
+  const menuOpen = openMenuForPath === pathname;
+  const closeMenu = () => setOpenMenuForPath(null);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenMenuForPath(null);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
@@ -130,11 +151,75 @@ export function AppNav({
         </nav>
       </aside>
 
+      {menuOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label={t("closeMenu")}
+            className="absolute inset-0 h-full w-full bg-black/40"
+            onClick={() => closeMenu()}
+          />
+          <div
+            id="mobile-module-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("openMenu")}
+            className="safe-bottom absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-card p-4 shadow-lg"
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="truncate text-sm font-semibold">{restaurantName}</p>
+              <button
+                autoFocus
+                type="button"
+                aria-label={t("closeMenu")}
+                onClick={() => closeMenu()}
+                className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-5">
+              {groups.map((group) => (
+                <div key={group.key}>
+                  <p className="pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {t(group.key)}
+                  </p>
+                  <ul className="grid grid-cols-2 gap-1">
+                    {group.items.map((module) => {
+                      const Icon = moduleIcons[module.id];
+                      const active = isActive(module.href);
+                      return (
+                        <li key={module.id}>
+                          <Link
+                            href={module.href}
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => closeMenu()}
+                            className={cn(
+                              "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                              active
+                                ? "bg-primary-soft text-amber-950"
+                                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                            )}
+                          >
+                            <Icon className="size-4" aria-hidden="true" />
+                            <span className="truncate">{t(module.labelKey)}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <nav
         aria-label={t("openMenu")}
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur lg:hidden"
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-6">
           {primary.map((module) => {
             const Icon = moduleIcons[module.id];
             const active = isActive(module.href);
@@ -159,6 +244,22 @@ export function AppNav({
               </li>
             );
           })}
+          <li>
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-module-menu"
+              onClick={() =>
+                setOpenMenuForPath((current) =>
+                  current === pathname ? null : pathname,
+                )
+              }
+              className="flex flex-col items-center gap-0.5 px-1 py-2 text-[10px] font-medium text-muted-foreground"
+            >
+              <MoreHorizontal className="size-5" aria-hidden="true" />
+              <span className="max-w-full truncate">{t("more")}</span>
+            </button>
+          </li>
         </ul>
       </nav>
     </>
