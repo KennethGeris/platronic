@@ -7,6 +7,7 @@ import {
   isActiveReservationStatus,
   isArchivedReservationStatus,
   isPastReservation,
+  reservationFormValues,
   reservationSchema,
   tableHasEnoughSeats,
   toDateTimeLocal,
@@ -22,6 +23,44 @@ const reservationInput = {
   status: "pending",
   notes: "  Window seat  ",
 };
+
+describe("reservationFormValues", () => {
+  it("keeps raw invalid input so a failed save does not erase the draft", () => {
+    const data = new FormData();
+    data.set("customerName", "  Ada Lovelace  ");
+    data.set("customerPhone", "555-0100");
+    data.set("partySize", "0");
+    data.set("reservedAt", "2026-02-30T19:30");
+    data.set("durationMinutes", "10");
+    data.set("tableId", "not-a-uuid");
+    data.set("status", "seated");
+    data.set("notes", "  Window seat  ");
+
+    expect(reservationFormValues(data)).toEqual({
+      customerName: "  Ada Lovelace  ",
+      customerPhone: "555-0100",
+      partySize: "0",
+      reservedAt: "2026-02-30T19:30",
+      durationMinutes: "10",
+      tableId: "not-a-uuid",
+      status: "seated",
+      notes: "  Window seat  ",
+    });
+  });
+
+  it("uses form defaults for missing fields", () => {
+    expect(reservationFormValues(new FormData())).toEqual({
+      customerName: "",
+      customerPhone: "",
+      partySize: "2",
+      reservedAt: "",
+      durationMinutes: "90",
+      tableId: "",
+      status: "pending",
+      notes: "",
+    });
+  });
+});
 
 describe("reservationSchema", () => {
   it("trims values, coerces numbers, and maps empty fields to null", () => {

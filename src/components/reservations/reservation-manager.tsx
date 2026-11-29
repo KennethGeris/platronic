@@ -99,6 +99,9 @@ function ReservationForm({
   const common = useTranslations("common");
   const action = reservation ? updateReservationAction : createReservationAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  // React resets submitted forms after the action settles; echo raw values back
+  // so a validation error does not erase the booking draft.
+  const values = state.values;
   const key = reservation?.id ?? "new";
 
   useEffect(() => {
@@ -128,7 +131,7 @@ function ReservationForm({
           <Input
             id={`reservation-name-${key}`}
             name="customerName"
-            defaultValue={reservation?.customer_name ?? ""}
+            defaultValue={values?.customerName ?? reservation?.customer_name ?? ""}
             required
             maxLength={120}
           />
@@ -139,7 +142,7 @@ function ReservationForm({
             id={`reservation-phone-${key}`}
             name="customerPhone"
             type="tel"
-            defaultValue={reservation?.customer_phone ?? ""}
+            defaultValue={values?.customerPhone ?? reservation?.customer_phone ?? ""}
             maxLength={40}
           />
         </div>
@@ -151,7 +154,7 @@ function ReservationForm({
             type="number"
             min={1}
             max={200}
-            defaultValue={reservation?.party_size ?? 2}
+            defaultValue={values?.partySize ?? reservation?.party_size ?? 2}
             required
           />
         </div>
@@ -162,9 +165,10 @@ function ReservationForm({
             name="reservedAt"
             type="datetime-local"
             defaultValue={
-              reservation
+              values?.reservedAt ??
+              (reservation
                 ? toDateTimeLocal(new Date(reservation.reserved_at), timeZone)
-                : defaultDateTime
+                : defaultDateTime)
             }
             required
           />
@@ -178,7 +182,7 @@ function ReservationForm({
             min={15}
             max={480}
             step={15}
-            defaultValue={reservation?.duration_minutes ?? 90}
+            defaultValue={values?.durationMinutes ?? reservation?.duration_minutes ?? 90}
             required
           />
         </div>
@@ -187,7 +191,7 @@ function ReservationForm({
           <select
             id={`reservation-table-${key}`}
             name="tableId"
-            defaultValue={reservation?.table_id ?? ""}
+            defaultValue={values?.tableId ?? reservation?.table_id ?? ""}
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
           >
             <option value="">{t("noTable")}</option>
@@ -203,7 +207,7 @@ function ReservationForm({
           <select
             id={`reservation-status-${key}`}
             name="status"
-            defaultValue={reservation?.status ?? "pending"}
+            defaultValue={values?.status ?? reservation?.status ?? "pending"}
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
           >
             {RESERVATION_STATUSES.map((status) => (
@@ -218,7 +222,7 @@ function ReservationForm({
           <Textarea
             id={`reservation-notes-${key}`}
             name="notes"
-            defaultValue={reservation?.notes ?? ""}
+            defaultValue={values?.notes ?? reservation?.notes ?? ""}
             maxLength={1000}
           />
         </div>

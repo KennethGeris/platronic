@@ -85,7 +85,7 @@ describe("createReservationAction error handling", () => {
 
     await expect(
       createReservationAction({}, reservationForm()),
-    ).resolves.toEqual({ error: "generic" });
+    ).resolves.toMatchObject({ error: "generic" });
     expect(mocks.insertReservation).not.toHaveBeenCalled();
   });
 
@@ -142,7 +142,7 @@ describe("updateReservationAction session integrity", () => {
 
     await expect(
       updateReservationAction({}, seatedForm(OTHER_TABLE_ID)),
-    ).resolves.toEqual({ error: "invalidInput" });
+    ).resolves.toMatchObject({ error: "invalidInput" });
     expect(mocks.updateReservation).not.toHaveBeenCalled();
   });
 
@@ -217,7 +217,7 @@ describe("updateReservationAction archived tables", () => {
 
     await expect(
       updateReservationAction({}, editForm(OTHER_TABLE_ID)),
-    ).resolves.toEqual({ error: "invalidTable" });
+    ).resolves.toMatchObject({ error: "invalidTable" });
     expect(mocks.getExistingReservationTable).not.toHaveBeenCalled();
     expect(mocks.updateReservation).not.toHaveBeenCalled();
   });

@@ -58,6 +58,38 @@ export const reservationDeleteInputSchema = z.object({
   id: reservationIdSchema,
 });
 
+/** Raw submitted values so validation errors can repopulate the form. */
+export type ReservationFormValues = {
+  customerName: string;
+  customerPhone: string;
+  partySize: string;
+  reservedAt: string;
+  durationMinutes: string;
+  tableId: string;
+  status: string;
+  notes: string;
+};
+
+export function reservationFormValues(
+  formData: FormData,
+): ReservationFormValues {
+  const text = (key: string, fallback = "") => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : fallback;
+  };
+
+  return {
+    customerName: text("customerName"),
+    customerPhone: text("customerPhone"),
+    partySize: text("partySize", "2"),
+    reservedAt: text("reservedAt"),
+    durationMinutes: text("durationMinutes", "90"),
+    tableId: text("tableId"),
+    status: text("status", "pending"),
+    notes: text("notes"),
+  };
+}
+
 /** `datetime-local` values are calendar values, not UTC instants. */
 export function isValidDateTimeLocal(value: string): boolean {
   const match = DATE_TIME_LOCAL_RE.exec(value);

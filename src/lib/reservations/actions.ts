@@ -14,6 +14,7 @@ import {
   isActiveReservationStatus,
   isArchivedReservationStatus,
   reservationDeleteInputSchema,
+  reservationFormValues,
   reservationSchema,
   reservationStatusInputSchema,
   tableHasEnoughSeats,
@@ -48,16 +49,7 @@ function text(formData: FormData, key: string): string {
 }
 
 function parseForm(formData: FormData) {
-  return reservationSchema.safeParse({
-    customerName: text(formData, "customerName"),
-    customerPhone: text(formData, "customerPhone"),
-    partySize: text(formData, "partySize"),
-    reservedAt: text(formData, "reservedAt"),
-    durationMinutes: text(formData, "durationMinutes"),
-    tableId: text(formData, "tableId"),
-    status: text(formData, "status"),
-    notes: text(formData, "notes"),
-  });
+  return reservationSchema.safeParse(reservationFormValues(formData));
 }
 
 async function toWrite(
@@ -129,23 +121,24 @@ export async function createReservationAction(
   _previous: ReservationFormState,
   formData: FormData,
 ): Promise<ReservationFormState> {
+  const values = reservationFormValues(formData);
   const session = await requireReservationManager();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
   const parsed = parseForm(formData);
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
     const write = await toWrite(session, parsed.data);
     if (!write.ok) {
-      return { error: write.error };
+      return { error: write.error, values };
     }
     if (!(await tableIsAvailable(session, write.value))) {
-      return { error: "tableUnavailable" };
+      return { error: "tableUnavailable", values };
     }
     await insertReservation(
       session.restaurant.id,
@@ -155,7 +148,7 @@ export async function createReservationAction(
     revalidatePath("/reservations");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -163,9 +156,10 @@ export async function updateReservationAction(
   _previous: ReservationFormState,
   formData: FormData,
 ): Promise<ReservationFormState> {
+  const values = reservationFormValues(formData);
   const session = await requireReservationManager();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
   const idResult = reservationDeleteInputSchema.safeParse({
@@ -173,18 +167,18 @@ export async function updateReservationAction(
   });
   const parsed = parseForm(formData);
   if (!idResult.success || !parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
     const current = await getReservation(session.restaurant.id, idResult.data.id);
     if (!current) {
-      return { error: "invalidReservation" };
+      return { error: "invalidReservation", values };
     }
 
     const write = await toWrite(session, parsed.data, current.table_id);
     if (!write.ok) {
-      return { error: write.error };
+      return { error: write.error, values };
     }
     // A seated booking owns an open table session with its orders and payments.
     // Moving it here would leave that session behind on the old table; staff
@@ -194,10 +188,10 @@ export async function updateReservationAction(
       (write.value.tableId !== current.table_id ||
         write.value.status !== "seated")
     ) {
-      return { error: "invalidInput" };
+      return { error: "invalidInput", values };
     }
     if (!(await tableIsAvailable(session, write.value, idResult.data.id))) {
-      return { error: "tableUnavailable" };
+      return { error: "tableUnavailable", values };
     }
 
     await updateReservation(
@@ -208,7 +202,7 @@ export async function updateReservationAction(
     revalidatePath("/reservations");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 

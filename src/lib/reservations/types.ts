@@ -1,5 +1,6 @@
 /** Shared, serializable types for the reservations admin surface. */
 
+import type { ReservationFormValues } from "@/lib/reservations/schemas";
 import type { DiningTableRow, ReservationRow } from "@/types/database";
 
 export type ReservationFormState = {
@@ -15,6 +16,7 @@ export type ReservationFormState = {
     | "unsafeDelete"
     | "generic";
   success?: boolean;
+  values?: ReservationFormValues;
 };
 
 export type ReservationTable = Pick<DiningTableRow, "id" | "label" | "seats">;
