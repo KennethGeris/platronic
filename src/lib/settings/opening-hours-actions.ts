@@ -6,9 +6,13 @@ import { requireSession } from "@/lib/auth/dal";
 import { canManageRestaurant } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import {
+  closureFormValues,
   closureInputSchema,
-  parseWeeklyHoursForm,
+  weeklyHoursFormValues,
+  weeklyHoursSchema,
+  type ClosureFormValues,
 } from "@/lib/hours/schemas";
+import type { WeeklyHourInput } from "@/lib/hours/schedule";
 import {
   addRestaurantClosure,
   removeRestaurantClosure,
@@ -18,6 +22,8 @@ import {
 export type HoursFormState = {
   error?: "invalidInput" | "forbidden" | "duplicate" | "generic";
   success?: boolean;
+  values?: WeeklyHourInput[];
+  closureValues?: ClosureFormValues;
 };
 
 async function authorizedRestaurant() {
@@ -40,14 +46,15 @@ export async function updateOpeningHoursAction(
   _previous: HoursFormState,
   formData: FormData,
 ): Promise<HoursFormState> {
+  const values = weeklyHoursFormValues(formData);
   const restaurant = await authorizedRestaurant();
   if (!restaurant) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
-  const parsed = parseWeeklyHoursForm(formData);
+  const parsed = weeklyHoursSchema.safeParse(values);
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
@@ -55,7 +62,7 @@ export async function updateOpeningHoursAction(
     revalidateGuestPages(restaurant.slug);
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -63,18 +70,15 @@ export async function addRestaurantClosureAction(
   _previous: HoursFormState,
   formData: FormData,
 ): Promise<HoursFormState> {
+  const closureValues = closureFormValues(formData);
   const restaurant = await authorizedRestaurant();
   if (!restaurant) {
-    return { error: "forbidden" };
+    return { error: "forbidden", closureValues };
   }
 
-  const parsed = closureInputSchema.safeParse({
-    startsOn: formData.get("startsOn"),
-    endsOn: formData.get("endsOn"),
-    reason: formData.get("reason") ?? "",
-  });
+  const parsed = closureInputSchema.safeParse(closureValues);
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", closureValues };
   }
 
   try {
@@ -89,9 +93,9 @@ export async function addRestaurantClosureAction(
     // The unique constraint guards legacy single days; the exclusion
     // constraint guards overlapping canonical ranges.
     if (code === "23505" || code === "23P01") {
-      return { error: "duplicate" };
+      return { error: "duplicate", closureValues };
     }
-    return { error: "generic" };
+    return { error: "generic", closureValues };
   }
 }
 

@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { bookingDateSchema, bookingTimeSchema } from "@/lib/bookings/schemas";
-import { WEEKDAYS, timeToMinutes, type Weekday } from "./schedule";
+import {
+  WEEKDAYS,
+  timeToMinutes,
+  type Weekday,
+  type WeeklyHourInput,
+} from "./schedule";
 
 export const openingHourSchema = z
   .object({
@@ -53,14 +58,42 @@ export const closureInputSchema = z
 
 export type ClosureInput = z.infer<typeof closureInputSchema>;
 
+/** Raw closure fields so a failed save can repopulate the form. */
+export type ClosureFormValues = {
+  startsOn: string;
+  endsOn: string;
+  reason: string;
+};
+
+export function closureFormValues(formData: FormData): ClosureFormValues {
+  const text = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : "";
+  };
+
+  return {
+    startsOn: text("startsOn"),
+    endsOn: text("endsOn"),
+    reason: text("reason"),
+  };
+}
+
+/** Raw weekly fields so a failed save does not erase every edited day. */
+export function weeklyHoursFormValues(formData: FormData): WeeklyHourInput[] {
+  const text = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : "";
+  };
+
+  return WEEKDAYS.map(({ value }) => ({
+    weekday: value,
+    openTime: text(`openTime-${value}`),
+    closeTime: text(`closeTime-${value}`),
+    isClosed: formData.get(`closed-${value}`) === "on",
+  }));
+}
+
 /** Form fields are named `openTime-0`, `closed-2`, etc. */
 export function parseWeeklyHoursForm(formData: FormData) {
-  return weeklyHoursSchema.safeParse(
-    WEEKDAYS.map(({ value }) => ({
-      weekday: value,
-      openTime: formData.get(`openTime-${value}`),
-      closeTime: formData.get(`closeTime-${value}`),
-      isClosed: formData.get(`closed-${value}`) === "on",
-    })),
-  );
+  return weeklyHoursSchema.safeParse(weeklyHoursFormValues(formData));
 }

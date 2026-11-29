@@ -62,6 +62,10 @@ export function OpeningHoursForm({ hours, closures }: Props) {
     addRestaurantClosureAction,
     initialState,
   );
+  // React resets submitted forms after the action settles; echo raw values back
+  // so a validation error does not erase the edited schedule or closure.
+  const hoursValues = hoursState.values;
+  const closureValues = closureState.closureValues;
 
   return (
     <div className="space-y-6">
@@ -75,7 +79,7 @@ export function OpeningHoursForm({ hours, closures }: Props) {
             <HoursFeedback state={hoursState} savedKey="savedHours" />
             <div className="space-y-2">
               {WEEKDAYS.map((weekday, index) => {
-                const value = defaults[index] ?? fallback[index];
+                const value = hoursValues?.[index] ?? defaults[index] ?? fallback[index];
                 return (
                   <div
                     key={weekday.value}
@@ -136,18 +140,26 @@ export function OpeningHoursForm({ hours, closures }: Props) {
                 id="closure-starts-on"
                 name="startsOn"
                 type="date"
+                defaultValue={closureValues?.startsOn}
                 required
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="closure-ends-on">{t("closureEndsOn")}</Label>
-              <Input id="closure-ends-on" name="endsOn" type="date" required />
+              <Input
+                id="closure-ends-on"
+                name="endsOn"
+                type="date"
+                defaultValue={closureValues?.endsOn}
+                required
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="closure-reason">{t("closureReason")}</Label>
               <Input
                 id="closure-reason"
                 name="reason"
+                defaultValue={closureValues?.reason}
                 maxLength={80}
                 placeholder={t("closureReasonPlaceholder")}
               />

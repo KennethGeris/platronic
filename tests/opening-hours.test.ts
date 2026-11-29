@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  closureFormValues,
   closureInputSchema,
   parseWeeklyHoursForm,
+  weeklyHoursFormValues,
   weeklyHoursSchema,
 } from "@/lib/hours/schemas";
 import {
@@ -172,5 +174,48 @@ describe("opening hours form schemas", () => {
         reason: "",
       }).success,
     ).toBe(false);
+  });
+
+  it("keeps raw weekly fields so a failed save does not erase edits", () => {
+    const formData = new FormData();
+    formData.set("openTime-0", "25:99");
+    formData.set("closeTime-0", "09:00");
+    formData.set("closed-1", "on");
+    formData.set("openTime-2", "11:30");
+
+    const values = weeklyHoursFormValues(formData);
+
+    expect(values).toHaveLength(7);
+    expect(values[0]).toEqual({
+      weekday: 0,
+      openTime: "25:99",
+      closeTime: "09:00",
+      isClosed: false,
+    });
+    expect(values[1]).toEqual({
+      weekday: 1,
+      openTime: "",
+      closeTime: "",
+      isClosed: true,
+    });
+    expect(values[2]).toMatchObject({ openTime: "11:30", closeTime: "" });
+  });
+
+  it("keeps raw closure fields so a duplicate does not erase the draft", () => {
+    const formData = new FormData();
+    formData.set("startsOn", "2026-12-03");
+    formData.set("endsOn", "2026-12-01");
+    formData.set("reason", "  Holiday  ");
+
+    expect(closureFormValues(formData)).toEqual({
+      startsOn: "2026-12-03",
+      endsOn: "2026-12-01",
+      reason: "  Holiday  ",
+    });
+    expect(closureFormValues(new FormData())).toEqual({
+      startsOn: "",
+      endsOn: "",
+      reason: "",
+    });
   });
 });
