@@ -4,6 +4,8 @@ import {
   canDeleteReservation,
   dateTimeLocalToIso,
   hasReservationConflict,
+  isActiveReservationStatus,
+  isArchivedReservationStatus,
   isPastReservation,
   reservationSchema,
   tableHasEnoughSeats,
@@ -77,6 +79,20 @@ describe("reservation statuses and timezone conversion", () => {
       "cancelled",
       "no_show",
     ]);
+  });
+
+  it("separates active statuses from archived ones", () => {
+    expect(
+      (["pending", "confirmed", "seated"] as const).map(
+        isActiveReservationStatus,
+      ),
+    ).toEqual([true, true, true]);
+    expect(
+      (["cancelled", "no_show"] as const).map(isActiveReservationStatus),
+    ).toEqual([false, false]);
+    expect(
+      (["cancelled", "no_show"] as const).map(isArchivedReservationStatus),
+    ).toEqual([true, true]);
   });
 
   it("converts restaurant-local times to UTC across daylight saving", () => {

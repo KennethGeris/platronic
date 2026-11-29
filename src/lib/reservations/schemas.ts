@@ -177,6 +177,12 @@ export function isArchivedReservationStatus(status: ReservationStatus): boolean 
   return status === "cancelled" || status === "no_show";
 }
 
+export function isActiveReservationStatus(status: ReservationStatus): boolean {
+  return (ACTIVE_RESERVATION_STATUSES as readonly ReservationStatus[]).includes(
+    status,
+  );
+}
+
 type ReservationTiming = Pick<
   ReservationRow,
   "reserved_at" | "duration_minutes" | "status"

@@ -12,6 +12,8 @@ import {
 import {
   RESERVATION_STATUSES,
   canDeleteReservation,
+  isActiveReservationStatus,
+  isArchivedReservationStatus,
   toDateTimeLocal,
 } from "@/lib/reservations/schemas";
 import type {
@@ -325,7 +327,12 @@ function ReservationCard({
         {canManage ? (
           <div className="flex flex-wrap gap-1 border-t border-border pt-3">
             {RESERVATION_STATUSES.filter(
-              (status) => status !== reservation.status,
+              (status) =>
+                status !== reservation.status &&
+                !(
+                  isArchivedReservationStatus(reservation.status) &&
+                  isActiveReservationStatus(status)
+                ),
             ).map((status) => (
               <form key={status} action={setReservationStatusAction}>
                 <input type="hidden" name="id" value={reservation.id} />

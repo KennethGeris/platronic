@@ -11,6 +11,8 @@ import {
   canDeleteReservation,
   dateTimeLocalToIso,
   hasReservationConflict,
+  isActiveReservationStatus,
+  isArchivedReservationStatus,
   reservationDeleteInputSchema,
   reservationSchema,
   reservationStatusInputSchema,
@@ -211,6 +213,14 @@ export async function setReservationStatusAction(
   try {
     const current = await getReservation(session.restaurant.id, parsed.data.id);
     if (!current) {
+      return;
+    }
+    // Cancelled and no-show bookings no longer hold their table. Reactivating
+    // one here would skip the seat and overlap checks used for new bookings.
+    if (
+      isArchivedReservationStatus(current.status) &&
+      isActiveReservationStatus(parsed.data.status)
+    ) {
       return;
     }
     await setReservationStatus(
