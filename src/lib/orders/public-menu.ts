@@ -29,13 +29,19 @@ export async function loadPublicMenu(
 ): Promise<PublicMenuSnapshot | null> {
   const supabase = createAdminClient();
 
-  const { data: restaurant } = await supabase
+  const { data: restaurant, error: restaurantError } = await supabase
     .from("restaurants")
     .select("id,name,address,phone,timezone,default_tax_rate_bps")
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
 
+  // Supabase reports failures as `{ data: null, error }`. Only a successful
+  // lookup with no row means "no such published restaurant"; a query error is
+  // an outage and must not be rendered as a 404 to guests.
+  if (restaurantError) {
+    throw new Error(restaurantError.message);
+  }
   if (!restaurant) {
     return null;
   }
@@ -50,6 +56,9 @@ export async function loadPublicMenu(
         .maybeSingle()
     : { data: null, error: null };
 
+  if (tableResult.error) {
+    throw new Error(tableResult.error.message);
+  }
   if (tableToken && !tableResult.data) {
     return null;
   }
@@ -70,6 +79,13 @@ export async function loadPublicMenu(
       .eq("is_active", true)
       .order("sort_order", { ascending: true }),
   ]);
+
+  const menuErrors = [categoriesResult.error, itemsResult.error].filter(
+    (error): error is NonNullable<typeof error> => Boolean(error),
+  );
+  if (menuErrors.length > 0) {
+    throw new Error(menuErrors.map((error) => error.message).join("; "));
+  }
 
   const categories: PublicMenuCategory[] = (categoriesResult.data ?? []).map(
     (category) => ({

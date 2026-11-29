@@ -29,7 +29,7 @@ export default async function PublicMenuPage({ params }: PageParams) {
   const common = await getTranslations("common");
   const locale = await getLocale();
 
-  const data = await loadPublicMenu(slug, table).catch(() => null);
+  const data = await loadPublicMenu(slug, table);
   if (!data?.diningTable) {
     notFound();
   }

@@ -26,7 +26,7 @@ export default async function OnlineOrderPage({ params }: PageParams) {
   const common = await getTranslations("common");
   const locale = await getLocale();
 
-  const data = await loadPublicMenu(slug).catch(() => null);
+  const data = await loadPublicMenu(slug);
   if (!data) {
     notFound();
   }
