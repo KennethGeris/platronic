@@ -141,7 +141,13 @@ export async function getSessionDetail(
     .eq("id", sessionId)
     .eq("restaurant_id", tenantId)
     .maybeSingle();
-  if (error || !session) {
+  // Supabase reports query failures as `{ data: null, error }`. Collapsing an
+  // error into "not found" (or into an empty array below) makes bills render
+  // zero balances and can allow duplicate tenders during a partial outage.
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!session) {
     return null;
   }
 
@@ -179,6 +185,19 @@ export async function getSessionDetail(
         .order("created_at", { ascending: true })
         .limit(500),
     ]);
+
+  const queryErrors = [
+    ordersResult.error,
+    itemsResult.error,
+    paymentsResult.error,
+    splitsResult.error,
+    splitItemsResult.error,
+  ].filter((queryError): queryError is NonNullable<typeof queryError> =>
+    Boolean(queryError),
+  );
+  if (queryErrors.length > 0) {
+    throw new Error(queryErrors.map((queryError) => queryError.message).join("; "));
+  }
 
   const orders = (ordersResult.data ?? []) as OrderRow[];
   const allItems = (itemsResult.data ?? []) as OrderItemRow[];
