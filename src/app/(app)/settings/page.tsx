@@ -44,8 +44,18 @@ export default async function SettingsPage() {
       getRestaurantOpeningHours(session.restaurant.id),
       getRestaurantClosures(session.restaurant.id),
     ]);
-  } catch {
-    // The form renders the default 10:00–22:00 week until the SQL is applied.
+  } catch (error) {
+    // Only a genuinely missing migration should fall back to the default week.
+    // A Supabase outage must not render defaults that staff can save over the
+    // real hours.
+    const code = (error as { code?: unknown } | null)?.code;
+    const message =
+      error instanceof Error
+        ? error.message.toLowerCase()
+        : String(error).toLowerCase();
+    if (code !== "42P01" && !message.includes("does not exist")) {
+      throw error;
+    }
   }
 
   const paymentProviders = listPaymentProviders();
