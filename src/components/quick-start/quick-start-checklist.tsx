@@ -98,6 +98,7 @@ function FirstItemForm({ onDone }: { onDone: () => void }) {
     createMenuItemAction,
     initialMenuState,
   );
+  const values = state.values;
 
   useEffect(() => {
     if (state.success) {
@@ -131,6 +132,7 @@ function FirstItemForm({ onDone }: { onDone: () => void }) {
           <Input
             id="quick-start-item-price"
             name="price"
+            defaultValue={values?.price}
             required
             inputMode="decimal"
             placeholder="12.50"

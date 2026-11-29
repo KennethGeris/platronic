@@ -90,6 +90,9 @@ function ModifierForm({
   const common = useTranslations("common");
   const action = modifier ? updateMenuModifierAction : createMenuModifierAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  // React resets submitted forms after the action settles; echo raw values back
+  // so a validation error does not erase the modification draft.
+  const modifierValues = state.modifierValues;
   const key = modifier?.id ?? "new";
   const [isDefault, setIsDefault] = useState(modifier?.is_default ?? false);
 
@@ -110,7 +113,7 @@ function ModifierForm({
           <Input
             id={`modifier-nameEn-${key}`}
             name="nameEn"
-            defaultValue={modifier?.name_en ?? ""}
+            defaultValue={modifierValues?.nameEn ?? modifier?.name_en ?? ""}
             required
             maxLength={80}
           />
@@ -120,7 +123,7 @@ function ModifierForm({
           <Input
             id={`modifier-nameFr-${key}`}
             name="nameFr"
-            defaultValue={modifier?.name_fr ?? ""}
+            defaultValue={modifierValues?.nameFr ?? modifier?.name_fr ?? ""}
             maxLength={80}
           />
         </div>
@@ -148,7 +151,10 @@ function ModifierForm({
             name="removeDelta"
             type="text"
             inputMode="decimal"
-            defaultValue={modifier ? centsToInput(modifier.remove_delta_cents) : "0.00"}
+            defaultValue={
+              modifierValues?.removeDelta ??
+              (modifier ? centsToInput(modifier.remove_delta_cents) : "0.00")
+            }
             required
           />
         </div>
@@ -160,7 +166,10 @@ function ModifierForm({
             name="priceDelta"
             type="text"
             inputMode="decimal"
-            defaultValue={modifier ? centsToInput(modifier.price_delta_cents) : "0.00"}
+            defaultValue={
+              modifierValues?.priceDelta ??
+              (modifier ? centsToInput(modifier.price_delta_cents) : "0.00")
+            }
             required
           />
         </div>
@@ -322,6 +331,7 @@ function CategoryForm({
   const common = useTranslations("common");
   const action = category ? updateCategoryAction : createCategoryAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  const values = state.values;
 
   useEffect(() => {
     if (state.success) {
@@ -339,7 +349,7 @@ function CategoryForm({
           <Input
             id={`nameEn-${category?.id ?? "new"}`}
             name="nameEn"
-            defaultValue={category?.name_en ?? ""}
+            defaultValue={values?.nameEn ?? category?.name_en ?? ""}
             required
             maxLength={80}
           />
@@ -349,7 +359,7 @@ function CategoryForm({
           <Input
             id={`nameFr-${category?.id ?? "new"}`}
             name="nameFr"
-            defaultValue={category?.name_fr ?? ""}
+            defaultValue={values?.nameFr ?? category?.name_fr ?? ""}
             maxLength={80}
           />
         </div>
@@ -362,7 +372,7 @@ function CategoryForm({
           type="number"
           min={0}
           max={9999}
-          defaultValue={category?.sort_order ?? 0}
+          defaultValue={values?.sortOrder ?? category?.sort_order ?? 0}
         />
       </div>
       <div className="flex gap-2">
@@ -397,6 +407,7 @@ function ItemForm({
   const action = item ? updateMenuItemAction : createMenuItemAction;
   const key = item?.id ?? defaultCategoryId ?? "new";
   const [state, formAction, pending] = useActionState(action, initialState);
+  const values = state.values;
 
   useEffect(() => {
     if (state.success) {
@@ -414,7 +425,7 @@ function ItemForm({
           <Input
             id={`item-nameEn-${key}`}
             name="nameEn"
-            defaultValue={item?.name_en ?? ""}
+            defaultValue={values?.nameEn ?? item?.name_en ?? ""}
             required
             maxLength={80}
           />
@@ -424,7 +435,7 @@ function ItemForm({
           <Input
             id={`item-nameFr-${key}`}
             name="nameFr"
-            defaultValue={item?.name_fr ?? ""}
+            defaultValue={values?.nameFr ?? item?.name_fr ?? ""}
             maxLength={80}
           />
         </div>
@@ -435,7 +446,7 @@ function ItemForm({
           <Input
             id={`item-descEn-${key}`}
             name="descriptionEn"
-            defaultValue={item?.description_en ?? ""}
+            defaultValue={values?.descriptionEn ?? item?.description_en ?? ""}
             maxLength={500}
           />
         </div>
@@ -444,7 +455,7 @@ function ItemForm({
           <Input
             id={`item-descFr-${key}`}
             name="descriptionFr"
-            defaultValue={item?.description_fr ?? ""}
+            defaultValue={values?.descriptionFr ?? item?.description_fr ?? ""}
             maxLength={500}
           />
         </div>
@@ -455,7 +466,9 @@ function ItemForm({
           <select
             id={`item-category-${key}`}
             name="categoryId"
-            defaultValue={item?.category_id ?? defaultCategoryId ?? ""}
+            defaultValue={
+              values?.categoryId ?? item?.category_id ?? defaultCategoryId ?? ""
+            }
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
           >
             <option value="">{t("uncategorized")}</option>
@@ -473,7 +486,9 @@ function ItemForm({
             name="price"
             type="text"
             inputMode="decimal"
-            defaultValue={item ? centsToInput(item.price_cents) : "0.00"}
+            defaultValue={
+              values?.price ?? (item ? centsToInput(item.price_cents) : "0.00")
+            }
             required
           />
         </div>
@@ -487,7 +502,8 @@ function ItemForm({
             max={30}
             step="0.01"
             defaultValue={
-              item?.tax_rate_bps == null ? "" : item.tax_rate_bps / 100
+              values?.taxRatePercent ??
+              (item?.tax_rate_bps == null ? "" : item.tax_rate_bps / 100)
             }
             placeholder={String(defaultTaxRateBps / 100)}
           />
@@ -503,7 +519,7 @@ function ItemForm({
             type="number"
             min={0}
             max={9999}
-            defaultValue={item?.sort_order ?? 0}
+            defaultValue={values?.sortOrder ?? item?.sort_order ?? 0}
           />
         </div>
       </div>
@@ -511,7 +527,7 @@ function ItemForm({
         <input
           type="checkbox"
           name="isAvailable"
-          defaultChecked={item?.is_available ?? true}
+          defaultChecked={values ? values.isAvailable : (item?.is_available ?? true)}
           className="size-4"
         />
         {t("available")}

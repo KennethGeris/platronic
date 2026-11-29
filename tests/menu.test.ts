@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   categorySchema,
+  menuFormValues,
   menuItemSchema,
+  menuModifierFormValues,
   modifierSchema,
 } from "@/lib/menu/schemas";
 
@@ -121,6 +123,47 @@ describe("menuItemSchema", () => {
     expect(
       menuItemSchema.safeParse({ ...itemInput, priceCents: "-1" }).success,
     ).toBe(false);
+  });
+});
+
+describe("menu form values", () => {
+  it("keeps raw item input so a failed save does not erase the draft", () => {
+    const data = new FormData();
+    data.set("nameEn", "  Poutine  ");
+    data.set("nameFr", "");
+    data.set("descriptionEn", "Gravy and cheese curds");
+    data.set("price", "12,50");
+    data.set("taxRatePercent", "5.001");
+    data.set("sortOrder", "2");
+    data.set("categoryId", "");
+    data.set("isAvailable", "on");
+
+    expect(menuFormValues(data)).toEqual({
+      nameEn: "  Poutine  ",
+      nameFr: "",
+      descriptionEn: "Gravy and cheese curds",
+      descriptionFr: "",
+      price: "12,50",
+      taxRatePercent: "5.001",
+      sortOrder: "2",
+      categoryId: "",
+      isAvailable: true,
+    });
+  });
+
+  it("keeps raw modifier input and an unchecked default flag", () => {
+    const data = new FormData();
+    data.set("nameEn", "Extra cheese");
+    data.set("priceDelta", "1.50");
+    data.set("removeDelta", "-1,50");
+
+    expect(menuModifierFormValues(data)).toEqual({
+      nameEn: "Extra cheese",
+      nameFr: "",
+      priceDelta: "1.50",
+      removeDelta: "-1,50",
+      isDefault: false,
+    });
   });
 });
 

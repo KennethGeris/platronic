@@ -64,6 +64,63 @@ export const menuItemSchema = z
 
 export const menuIdSchema = z.string().uuid();
 
+/** Raw submitted strings so validation errors can repopulate a menu form. */
+export type MenuFormValues = {
+  nameEn: string;
+  nameFr: string;
+  sortOrder: string;
+  categoryId: string;
+  descriptionEn: string;
+  descriptionFr: string;
+  price: string;
+  taxRatePercent: string;
+  isAvailable: boolean;
+};
+
+export function menuFormValues(formData: FormData): MenuFormValues {
+  const text = (key: string, fallback = "") => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : fallback;
+  };
+
+  return {
+    nameEn: text("nameEn"),
+    nameFr: text("nameFr"),
+    sortOrder: text("sortOrder", "0"),
+    categoryId: text("categoryId"),
+    descriptionEn: text("descriptionEn"),
+    descriptionFr: text("descriptionFr"),
+    price: text("price"),
+    taxRatePercent: text("taxRatePercent"),
+    isAvailable: formData.get("isAvailable") === "on",
+  };
+}
+
+export type MenuModifierFormValues = {
+  nameEn: string;
+  nameFr: string;
+  priceDelta: string;
+  removeDelta: string;
+  isDefault: boolean;
+};
+
+export function menuModifierFormValues(
+  formData: FormData,
+): MenuModifierFormValues {
+  const text = (key: string, fallback = "") => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : fallback;
+  };
+
+  return {
+    nameEn: text("nameEn"),
+    nameFr: text("nameFr"),
+    priceDelta: text("priceDelta", "0"),
+    removeDelta: text("removeDelta", "0"),
+    isDefault: formData.get("isDefault") === "on",
+  };
+}
+
 /** Price deltas may be negative (discounts) or positive (add-ons). */
 function parseSignedAmountToCents(input: string): number | null {
   const trimmed = input.trim().replace(/\s/g, "").replace(",", ".");

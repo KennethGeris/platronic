@@ -22,9 +22,13 @@ import {
 } from "@/lib/menu/repository";
 import {
   categorySchema,
+  menuFormValues,
   menuIdSchema,
   menuItemSchema,
+  menuModifierFormValues,
   modifierSchema,
+  type MenuFormValues,
+  type MenuModifierFormValues,
 } from "@/lib/menu/schemas";
 
 export type MenuFormState = {
@@ -35,6 +39,8 @@ export type MenuFormState = {
     | "invalidModifier"
     | "generic";
   success?: boolean;
+  values?: MenuFormValues;
+  modifierValues?: MenuModifierFormValues;
 };
 
 async function requireMenuEditor(): Promise<ActiveSession | null> {
@@ -45,32 +51,19 @@ async function requireMenuEditor(): Promise<ActiveSession | null> {
   return session;
 }
 
-function formValues(formData: FormData) {
-  return {
-    nameEn: formData.get("nameEn"),
-    nameFr: formData.get("nameFr") ?? "",
-    sortOrder: formData.get("sortOrder") ?? 0,
-    categoryId: formData.get("categoryId") ?? "",
-    descriptionEn: formData.get("descriptionEn") ?? "",
-    descriptionFr: formData.get("descriptionFr") ?? "",
-    price: formData.get("price") ?? "",
-    taxRateBps: formData.get("taxRatePercent") ?? "",
-    isAvailable: formData.get("isAvailable") === "on",
-  };
-}
-
 export async function createCategoryAction(
   _previous: MenuFormState,
   formData: FormData,
 ): Promise<MenuFormState> {
+  const values = menuFormValues(formData);
   const session = await requireMenuEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
-  const parsed = categorySchema.safeParse(formValues(formData));
+  const parsed = categorySchema.safeParse(values);
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
@@ -78,7 +71,7 @@ export async function createCategoryAction(
     revalidatePath("/menu");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -86,15 +79,16 @@ export async function updateCategoryAction(
   _previous: MenuFormState,
   formData: FormData,
 ): Promise<MenuFormState> {
+  const values = menuFormValues(formData);
   const session = await requireMenuEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
   const idResult = menuIdSchema.safeParse(formData.get("id"));
-  const parsed = categorySchema.safeParse(formValues(formData));
+  const parsed = categorySchema.safeParse(values);
   if (!idResult.success || !parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
@@ -102,7 +96,7 @@ export async function updateCategoryAction(
     revalidatePath("/menu");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -133,18 +127,19 @@ export async function createMenuItemAction(
   _previous: MenuFormState,
   formData: FormData,
 ): Promise<MenuFormState> {
+  const values = menuFormValues(formData);
   const session = await requireMenuEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
-  const values = formValues(formData);
   const parsed = menuItemSchema.safeParse({
     ...values,
     priceCents: values.price,
+    taxRateBps: values.taxRatePercent,
   });
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
   if (
     !(await categoryBelongsToTenant(
@@ -152,7 +147,7 @@ export async function createMenuItemAction(
       parsed.data.categoryId,
     ))
   ) {
-    return { error: "invalidCategory" };
+    return { error: "invalidCategory", values };
   }
 
   try {
@@ -161,7 +156,7 @@ export async function createMenuItemAction(
     revalidatePath("/quick-start");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -169,19 +164,20 @@ export async function updateMenuItemAction(
   _previous: MenuFormState,
   formData: FormData,
 ): Promise<MenuFormState> {
+  const values = menuFormValues(formData);
   const session = await requireMenuEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
   const idResult = menuIdSchema.safeParse(formData.get("id"));
-  const values = formValues(formData);
   const parsed = menuItemSchema.safeParse({
     ...values,
     priceCents: values.price,
+    taxRateBps: values.taxRatePercent,
   });
   if (!idResult.success || !parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
   if (
     !(await categoryBelongsToTenant(
@@ -189,7 +185,7 @@ export async function updateMenuItemAction(
       parsed.data.categoryId,
     ))
   ) {
-    return { error: "invalidCategory" };
+    return { error: "invalidCategory", values };
   }
 
   try {
@@ -197,7 +193,7 @@ export async function updateMenuItemAction(
     revalidatePath("/menu");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -225,34 +221,29 @@ export async function toggleMenuItemAction(formData: FormData): Promise<void> {
   }
 }
 
-function modifierValues(formData: FormData) {
-  return {
-    nameEn: formData.get("nameEn"),
-    nameFr: formData.get("nameFr") ?? "",
-    priceDeltaCents: formData.get("priceDelta") ?? "0",
-    removeDeltaCents: formData.get("removeDelta") ?? "0",
-    isDefault: formData.get("isDefault") === "on",
-  };
-}
-
 export async function createMenuModifierAction(
   _previous: MenuFormState,
   formData: FormData,
 ): Promise<MenuFormState> {
+  const modifierValues = menuModifierFormValues(formData);
   const session = await requireMenuEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", modifierValues };
   }
 
   const itemResult = menuIdSchema.safeParse(formData.get("menuItemId"));
-  const parsed = modifierSchema.safeParse(modifierValues(formData));
+  const parsed = modifierSchema.safeParse({
+    ...modifierValues,
+    priceDeltaCents: modifierValues.priceDelta,
+    removeDeltaCents: modifierValues.removeDelta,
+  });
   if (!itemResult.success || !parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", modifierValues };
   }
   if (
     !(await menuItemBelongsToTenant(session.restaurant.id, itemResult.data))
   ) {
-    return { error: "invalidModifier" };
+    return { error: "invalidModifier", modifierValues };
   }
 
   try {
@@ -264,7 +255,7 @@ export async function createMenuModifierAction(
     revalidatePath("/menu");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", modifierValues };
   }
 }
 
@@ -272,16 +263,21 @@ export async function updateMenuModifierAction(
   _previous: MenuFormState,
   formData: FormData,
 ): Promise<MenuFormState> {
+  const modifierValues = menuModifierFormValues(formData);
   const session = await requireMenuEditor();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", modifierValues };
   }
 
   const idResult = menuIdSchema.safeParse(formData.get("id"));
   const itemResult = menuIdSchema.safeParse(formData.get("menuItemId"));
-  const parsed = modifierSchema.safeParse(modifierValues(formData));
+  const parsed = modifierSchema.safeParse({
+    ...modifierValues,
+    priceDeltaCents: modifierValues.priceDelta,
+    removeDeltaCents: modifierValues.removeDelta,
+  });
   if (!idResult.success || !itemResult.success || !parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", modifierValues };
   }
   if (
     !(await menuModifierBelongsToTenant(
@@ -290,7 +286,7 @@ export async function updateMenuModifierAction(
       itemResult.data,
     ))
   ) {
-    return { error: "invalidModifier" };
+    return { error: "invalidModifier", modifierValues };
   }
 
   try {
@@ -302,7 +298,7 @@ export async function updateMenuModifierAction(
     revalidatePath("/menu");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", modifierValues };
   }
 }
 
