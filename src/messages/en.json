@@ -978,6 +978,7 @@
     "savePlan": "Save plan",
     "saved": "Plan saved",
     "unsaved": "Unsaved changes",
+    "unsavedLeave": "Leave the floor plan? Your unsaved changes will be lost.",
     "addTable": "Add table",
     "tableLabel": "Table label",
     "seats": "Seats",

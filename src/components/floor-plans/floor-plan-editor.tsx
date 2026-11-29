@@ -258,9 +258,22 @@ export function FloorPlanEditor({
     [snapshot],
   );
 
+  useEffect(() => {
+    if (!canEdit || !dirty) {
+      return;
+    }
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [canEdit, dirty]);
+
   // Server refreshes replace local drafts once the saved data actually changes.
+  // Never discard a draft silently while the manager is still editing it.
   // Adjusting state during render avoids a cascading effect-driven render.
-  if (snapshotKey !== syncedSnapshotKey) {
+  if (!dirty && snapshotKey !== syncedSnapshotKey) {
     setSyncedSnapshotKey(snapshotKey);
     setPlan({
       name: snapshot.plan?.name?.trim() ? snapshot.plan.name : t("title"),
@@ -535,6 +548,15 @@ export function FloorPlanEditor({
         </div>
         <Link
           href="/tables"
+          onClick={(event) => {
+            if (!dirty) {
+              return;
+            }
+            event.preventDefault();
+            if (window.confirm(t("unsavedLeave"))) {
+              router.push("/tables");
+            }
+          }}
           className={buttonClasses({ variant: "outline", size: "sm" })}
         >
           <Printer className="size-4" />

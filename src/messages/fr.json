@@ -978,6 +978,7 @@
     "savePlan": "Enregistrer le plan",
     "saved": "Plan enregistré",
     "unsaved": "Modifications non enregistrées",
+    "unsavedLeave": "Quitter le plan de salle? Vos modifications non enregistrées seront perdues.",
     "addTable": "Ajouter une table",
     "tableLabel": "Étiquette de la table",
     "seats": "Places",
