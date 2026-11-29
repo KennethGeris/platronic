@@ -15,6 +15,7 @@
     "english": "English",
     "french": "French",
     "signOut": "Sign out",
+    "signOutQueuePending": "Sync queued orders before signing out.",
     "online": "Online",
     "offline": "Offline",
     "offlineNotice": "You're offline. Orders and changes will sync when the connection returns.",

@@ -15,6 +15,7 @@
     "english": "Anglais",
     "french": "Français",
     "signOut": "Se déconnecter",
+    "signOutQueuePending": "Synchronisez les commandes en attente avant de vous déconnecter.",
     "online": "En ligne",
     "offline": "Hors ligne",
     "offlineNotice": "Vous êtes hors ligne. Les commandes et les changements seront synchronisés au retour de la connexion.",

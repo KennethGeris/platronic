@@ -44,16 +44,22 @@ export async function saveMenuSnapshot(
   return snapshot;
 }
 
-/** Removes every per-user artifact before another staff member signs in. */
-export async function clearOfflineData(): Promise<void> {
+/**
+ * Removes per-user snapshots before another staff member signs in. The outbox
+ * is deliberately preserved when it still holds writes: queued tickets belong
+ * to the current staff member and must not be discarded or replayed under a
+ * different account. Returns the pending count so callers can block sign-out.
+ */
+export async function clearOfflineData(): Promise<number> {
   const db = getOfflineDb();
-  await Promise.all([
-    db.outbox.clear(),
-    db.menuSnapshots.clear(),
-    db.floorSnapshots.clear(),
-  ]);
+  const pending = await db.outbox.count();
+  if (pending > 0) {
+    return pending;
+  }
+  await Promise.all([db.menuSnapshots.clear(), db.floorSnapshots.clear()]);
   publishQueueEntries([]);
   setQueueState({ lastError: null, syncing: false });
+  return 0;
 }
 
 /**
