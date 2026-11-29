@@ -135,19 +135,20 @@ export async function setTableStatusAction(formData: FormData): Promise<void> {
 }
 
 export async function regenerateQrTokenAction(
+  _previous: TableFormState,
   formData: FormData,
-): Promise<void> {
+): Promise<TableFormState> {
   const session = await requireTableManager();
   if (!session) {
-    return;
+    return { error: "forbidden" };
   }
 
   const idResult = tableIdSchema.safeParse(formData.get("id"));
   if (!idResult.success) {
-    return;
+    return { error: "invalidInput" };
   }
   if (!(await tableBelongsToTenant(session.restaurant.id, idResult.data))) {
-    return;
+    return { error: "invalidTable" };
   }
 
   try {
@@ -157,7 +158,8 @@ export async function regenerateQrTokenAction(
       newQrToken(),
     );
     revalidateTablePaths();
+    return { success: true };
   } catch {
-    // See setTableStatusAction.
+    return { error: "generic" };
   }
 }

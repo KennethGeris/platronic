@@ -160,15 +160,84 @@ function StatusForm({
 
 function RegenerateForm({ table }: { table: DiningTableRow }) {
   const t = useTranslations("tablesAdmin");
+  const [confirming, setConfirming] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  if (!confirming) {
+    return (
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          // Remount the action form so a previous success or error cannot
+          // linger when this table is regenerated again.
+          setAttempt((value) => value + 1);
+          setConfirming(true);
+        }}
+      >
+        <RefreshCw className="size-4" />
+        {t("regenerateQr")}
+      </Button>
+    );
+  }
 
   return (
-    <form action={regenerateQrTokenAction}>
-      <input type="hidden" name="id" value={table.id} />
-      <Button type="submit" size="sm" variant="ghost" title={t("regenerateQr")}>
-        <RefreshCw className="size-4" />
-        <span className="sr-only">{t("regenerateQr")}</span>
-      </Button>
-    </form>
+    <ConfirmRegenerateForm
+      key={attempt}
+      table={table}
+      onCancel={() => setConfirming(false)}
+    />
+  );
+}
+
+function ConfirmRegenerateForm({
+  table,
+  onCancel,
+}: {
+  table: DiningTableRow;
+  onCancel: () => void;
+}) {
+  const t = useTranslations("tablesAdmin");
+  const errors = useTranslations("tablesAdmin.errors");
+  const common = useTranslations("common");
+  const [state, formAction, pending] = useActionState(
+    regenerateQrTokenAction,
+    initialState,
+  );
+
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+      <p className="text-sm">{t("regenerateQrWarning")}</p>
+      {state.error ? (
+        <Alert variant="danger">{errors(state.error)}</Alert>
+      ) : null}
+      {state.success ? (
+        <Alert variant="success">{t("qrRegenerated")}</Alert>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <form action={formAction}>
+          <input type="hidden" name="id" value={table.id} />
+          <Button
+            type="submit"
+            size="sm"
+            variant="danger"
+            disabled={pending || Boolean(state.success)}
+          >
+            {pending ? common("saving") : t("regenerateQrConfirm")}
+          </Button>
+        </form>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={onCancel}
+          disabled={pending}
+        >
+          {state.success ? common("done") : common("cancel")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -248,7 +317,6 @@ export function TableManager({
                           <Pencil className="size-4" />
                           <span className="sr-only">{t("edit")}</span>
                         </Button>
-                        <RegenerateForm table={table} />
                       </div>
                     ) : null}
                   </CardHeader>
@@ -280,6 +348,7 @@ export function TableManager({
                         </p>
                       )}
                     </div>
+                    {canEdit ? <RegenerateForm table={table} /> : null}
                     {canEdit ? (
                       <div className="flex flex-wrap gap-1 border-t border-border pt-3">
                         {TABLE_STATUSES.filter(
