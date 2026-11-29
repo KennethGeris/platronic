@@ -176,6 +176,10 @@ export function aggregateReport(
     (sum, order) => sum + order.tax_cents,
     0,
   );
+  const tipsCollectedCents = paidOrders.reduce(
+    (sum, order) => sum + (order.tip_cents ?? 0),
+    0,
+  );
 
   const totalsByMethod = new Map<PaymentMethod, number>(
     PAYMENT_METHODS.map((method) => [method, 0]),
@@ -241,6 +245,7 @@ export function aggregateReport(
     paidOrderCount: paidOrders.length,
     grossSalesCents,
     taxCollectedCents,
+    tipsCollectedCents,
     salesByMethod: PAYMENT_METHODS.map((method) => ({
       method,
       amountCents: totalsByMethod.get(method) ?? 0,

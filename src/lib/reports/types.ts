@@ -29,7 +29,12 @@ export type ReportWindow = { from: Date; to: Date };
 
 export type ReportOrder = Pick<
   OrderRow,
-  "id" | "status" | "tax_cents" | "total_cents" | "created_at"
+  | "id"
+  | "status"
+  | "tax_cents"
+  | "tip_cents"
+  | "total_cents"
+  | "created_at"
 >;
 export type ReportPayment = Pick<
   PaymentRow,
@@ -103,6 +108,7 @@ export type ReportSummary = {
   paidOrderCount: number;
   grossSalesCents: number;
   taxCollectedCents: number;
+  tipsCollectedCents: number;
   salesByMethod: SalesByMethod[];
   topItems: TopMenuItem[];
   menuItemMetrics: MenuItemMetric[];

@@ -18,6 +18,7 @@ const source: ReportSource = {
       id: "paid-1",
       status: "paid",
       tax_cents: 150,
+      tip_cents: 100,
       total_cents: 1650,
       created_at: "2026-11-27T12:00:00.000Z",
     },
@@ -25,6 +26,7 @@ const source: ReportSource = {
       id: "paid-2",
       status: "paid",
       tax_cents: 250,
+      tip_cents: 200,
       total_cents: 2750,
       created_at: "2026-11-22T12:00:00.000Z",
     },
@@ -32,6 +34,7 @@ const source: ReportSource = {
       id: "draft",
       status: "draft",
       tax_cents: 500,
+      tip_cents: 0,
       total_cents: 5500,
       created_at: "2026-11-27T13:00:00.000Z",
     },
@@ -39,6 +42,7 @@ const source: ReportSource = {
       id: "served",
       status: "served",
       tax_cents: 100,
+      tip_cents: 0,
       total_cents: 1100,
       created_at: "2026-11-27T14:00:00.000Z",
     },
@@ -46,6 +50,7 @@ const source: ReportSource = {
       id: "cancelled",
       status: "cancelled",
       tax_cents: 250,
+      tip_cents: 200,
       total_cents: 2750,
       created_at: "2026-11-27T15:00:00.000Z",
     },
@@ -53,6 +58,7 @@ const source: ReportSource = {
       id: "old-paid",
       status: "paid",
       tax_cents: 999,
+      tip_cents: 500,
       total_cents: 9999,
       created_at: "2026-11-20T23:59:00.000Z",
     },
@@ -275,6 +281,7 @@ describe("aggregateReport", () => {
     expect(report.paidOrderCount).toBe(2);
     expect(report.grossSalesCents).toBe(4400);
     expect(report.taxCollectedCents).toBe(400);
+    expect(report.tipsCollectedCents).toBe(300);
     expect(report.salesByMethod).toEqual([
       { method: "cash", amountCents: 2750 },
       { method: "card", amountCents: 1650 },
@@ -385,6 +392,7 @@ describe("aggregateReport", () => {
     expect(report.paidOrderCount).toBe(0);
     expect(report.grossSalesCents).toBe(0);
     expect(report.taxCollectedCents).toBe(0);
+    expect(report.tipsCollectedCents).toBe(0);
     expect(report.topItems).toEqual([]);
     expect(report.menuItemMetrics).toEqual([]);
     expect(report.lowStock).toEqual([]);

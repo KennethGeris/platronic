@@ -28,7 +28,7 @@ export async function loadReportData(
       fetchAllPages<ReportOrder>((pageFrom, pageTo) =>
         supabase
           .from("orders")
-          .select("id,status,tax_cents,total_cents,created_at")
+          .select("id,status,tax_cents,tip_cents,total_cents,created_at")
           .eq("restaurant_id", tenantId)
           .gte("created_at", from)
           .lte("created_at", to)

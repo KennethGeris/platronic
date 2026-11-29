@@ -75,7 +75,7 @@ export function ReportsDashboard({ summary, range, sort, locale }: Props) {
         </p>
       ) : null}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -124,6 +124,16 @@ export function ReportsDashboard({ summary, range, sort, locale }: Props) {
           </CardHeader>
           <CardContent className="text-3xl font-bold">
             {money(summary.taxCollectedCents)}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {t("tipsCollected")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-3xl font-bold">
+            {money(summary.tipsCollectedCents)}
           </CardContent>
         </Card>
       </section>
