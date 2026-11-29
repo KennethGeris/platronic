@@ -40,6 +40,20 @@ export async function loadPublicSchedule(
       .gte("ends_on", date),
   ]);
 
+  // Supabase reports query failures as `{ data: null, error }`. Falling back
+  // to the legacy 10:00–22:00 week on an outage would advertise hours the
+  // restaurant never configured; surface an explicit unavailable state.
+  const queryErrors = [hoursResult.error, closuresResult.error].filter(
+    (error): error is NonNullable<typeof error> => Boolean(error),
+  );
+  if (queryErrors.length > 0) {
+    return {
+      weeklyHours: [],
+      closures: [],
+      today: { windows: [], closed: false, reason: null, unavailable: true },
+    };
+  }
+
   const rows: RestaurantOpeningHourRow[] = hoursResult.data ?? [];
   const closureRows: RestaurantClosureRow[] = closuresResult.data ?? [];
   const weeklyHours = normalizeWeeklyHours(rows);

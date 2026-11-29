@@ -9,7 +9,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
 import { todayInTimeZone } from "@/lib/bookings/dates";
 import { loadPublicSchedule } from "@/lib/hours/public-schedule";
-import { defaultWeeklyHours, getDaySchedule } from "@/lib/hours/schedule";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type PageProps = {
@@ -47,9 +46,7 @@ export default async function RestaurantPage({ params }: PageProps) {
   const restaurant = data;
 
   const today = todayInTimeZone(restaurant.timezone);
-  const schedule = await loadPublicSchedule(restaurant.id, today)
-    .then((result) => result.today)
-    .catch(() => getDaySchedule(defaultWeeklyHours(), [], today));
+  const schedule = (await loadPublicSchedule(restaurant.id, today)).today;
 
   const encodedSlug = encodeURIComponent(slug);
   const bookHref = `/r/${encodedSlug}/book`;

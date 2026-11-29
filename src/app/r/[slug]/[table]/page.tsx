@@ -6,10 +6,6 @@ import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { PublicMenu } from "@/components/qr/public-menu";
 import { todayInTimeZone } from "@/lib/bookings/dates";
-import {
-  defaultWeeklyHours,
-  getDaySchedule,
-} from "@/lib/hours/schedule";
 import { loadPublicSchedule } from "@/lib/hours/public-schedule";
 import { loadPublicMenu } from "@/lib/orders/public-menu";
 
@@ -36,9 +32,7 @@ export default async function PublicMenuPage({ params }: PageParams) {
 
   const { restaurant, diningTable, categories, items } = data;
   const today = todayInTimeZone(restaurant.timezone);
-  const schedule = await loadPublicSchedule(restaurant.id, today)
-    .then((result) => result.today)
-    .catch(() => getDaySchedule(defaultWeeklyHours(), [], today));
+  const schedule = (await loadPublicSchedule(restaurant.id, today)).today;
 
   return (
     <div className="min-h-dvh bg-background">

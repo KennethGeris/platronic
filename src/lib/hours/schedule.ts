@@ -35,6 +35,8 @@ export type DaySchedule = {
   windows: OpeningWindow[];
   closed: boolean;
   reason: string | null;
+  /** True when saved hours could not be read, so the UI must not claim them. */
+  unavailable?: boolean;
 };
 
 /** Restaurants that have not saved hours yet keep the legacy 10–22 window. */

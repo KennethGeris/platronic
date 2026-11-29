@@ -888,6 +888,7 @@
   },
   "guestInfo": {
     "todayHours": "Today's hours",
+    "hoursUnavailable": "Hours unavailable right now",
     "closedToday": "Closed today",
     "viewOnMap": "View on Google Maps"
   },

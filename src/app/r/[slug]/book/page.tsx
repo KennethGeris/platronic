@@ -9,11 +9,6 @@ import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { todayInTimeZone } from "@/lib/bookings/dates";
 import { loadPublicSchedule } from "@/lib/hours/public-schedule";
-import {
-  defaultWeeklyHours,
-  getDaySchedule,
-  type ClosureInput,
-} from "@/lib/hours/schedule";
 import { qrTokenSchema } from "@/lib/tables/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -80,13 +75,7 @@ export default async function BookTablePage({
 
   const { restaurant, orderHref } = data;
   const today = todayInTimeZone(restaurant.timezone);
-  const fallbackHours = defaultWeeklyHours();
-  const schedule = await loadPublicSchedule(restaurant.id, today)
-    .catch(() => ({
-      weeklyHours: fallbackHours,
-      closures: [] as ClosureInput[],
-      today: getDaySchedule(fallbackHours, [], today),
-    }));
+  const schedule = await loadPublicSchedule(restaurant.id, today);
   const bookHref = tableToken
     ? `/r/${encodeURIComponent(slug)}/book?table=${encodeURIComponent(tableToken)}`
     : `/r/${encodeURIComponent(slug)}/book`;

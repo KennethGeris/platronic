@@ -23,7 +23,9 @@ export async function GuestInfo({ address, phone, locale, schedule }: Props) {
       <span className="inline-flex items-center gap-2">
         <Clock3 className="size-4 text-muted-foreground" aria-hidden="true" />
         <span className="font-semibold">{t("todayHours")}</span>
-        {schedule.closed ? (
+        {schedule.unavailable ? (
+          <span className="text-muted-foreground">{t("hoursUnavailable")}</span>
+        ) : schedule.closed ? (
           <span className="text-muted-foreground">
             {t("closedToday")}
             {schedule.reason ? ` — ${schedule.reason}` : ""}
