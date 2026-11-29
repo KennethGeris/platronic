@@ -1,5 +1,6 @@
 import "server-only";
 
+import { fetchAllPages } from "@/lib/reports/pagination";
 import { createClient } from "@/lib/supabase/server";
 import type {
   DiningTableRow,
@@ -23,22 +24,24 @@ export async function listReservations(
   tenantId: string,
 ): Promise<ReservationWithTable[]> {
   const supabase = await createClient();
-  const [reservationsResult, tablesResult] = await Promise.all([
-    supabase
-      .from("reservations")
-      .select("*")
-      .eq("restaurant_id", tenantId)
-      .order("reserved_at", { ascending: true })
-      .limit(250),
+  // A fixed limit would show only the oldest history once a restaurant has
+  // more than 250 bookings, hiding every new reservation. Walk all pages so
+  // the upcoming/past split always sees the complete tenant list.
+  const [reservations, tablesResult] = await Promise.all([
+    fetchAllPages<ReservationRow>((from, to) =>
+      supabase
+        .from("reservations")
+        .select("*")
+        .eq("restaurant_id", tenantId)
+        .order("reserved_at", { ascending: true })
+        .range(from, to),
+    ),
     supabase
       .from("dining_tables")
       .select("id,label,seats")
       .eq("restaurant_id", tenantId),
   ]);
 
-  if (reservationsResult.error) {
-    throw new Error(reservationsResult.error.message);
-  }
   if (tablesResult.error) {
     throw new Error(tablesResult.error.message);
   }
@@ -47,7 +50,7 @@ export async function listReservations(
     (tablesResult.data ?? []).map((table) => [table.id, table]),
   );
 
-  return (reservationsResult.data ?? []).map((reservation) => ({
+  return reservations.map((reservation) => ({
     ...reservation,
     table: tablesById.get(reservation.table_id ?? "") ?? null,
   }));
