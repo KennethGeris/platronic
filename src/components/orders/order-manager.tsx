@@ -673,6 +673,13 @@ export function OrderManager({
                       ))}
                     </ul>
                   ) : null}
+                  {order.tip_cents > 0 ? (
+                    <p className="text-right text-sm text-muted-foreground">
+                      {t("tip", {
+                        amount: formatCurrency(order.tip_cents, moneyLocale),
+                      })}
+                    </p>
+                  ) : null}
                   {order.notes ? (
                     <p className="text-sm text-muted-foreground">{order.notes}</p>
                   ) : null}

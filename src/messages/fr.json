@@ -296,6 +296,7 @@
     "orderNumber": "Commande n° {number}",
     "tableLabel": "Table {table}",
     "cashAmount": "Montant en espèces (CAD)",
+    "tip": "Pourboire : {amount}",
     "outstanding": "Reste à payer",
     "recordPayment": "Enregistrer le paiement",
     "paymentSaved": "Paiement enregistré",

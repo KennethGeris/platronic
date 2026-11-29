@@ -296,6 +296,7 @@
     "orderNumber": "Order #{number}",
     "tableLabel": "Table {table}",
     "cashAmount": "Cash amount (CAD)",
+    "tip": "Tip: {amount}",
     "outstanding": "Outstanding",
     "recordPayment": "Record payment",
     "paymentSaved": "Payment recorded",
