@@ -43,6 +43,7 @@ export default async function CustomersPage() {
       transactions={transactions}
       canEdit={canViewReports(session.role)}
       canManuallyCorrect={canManageRestaurant(session.role)}
+      timeZone={session.restaurant.timezone || "UTC"}
     />
   );
 }

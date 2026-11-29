@@ -18,18 +18,23 @@ export function CustomerCard({
   transactions,
   canEdit,
   canManuallyCorrect,
+  timeZone,
 }: {
   customer: CustomerView;
   transactions: LoyaltyTransactionView[];
   canEdit: boolean;
   canManuallyCorrect: boolean;
+  timeZone: string;
 }) {
   const t = useTranslations("customersUi");
   const locale = useLocale();
   const [editing, setEditing] = useState(false);
   const intlLocale = locale.startsWith("fr") ? "fr-CA" : "en-CA";
   const numberFormat = new Intl.NumberFormat(intlLocale);
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium" });
+  const dateFormat = new Intl.DateTimeFormat(intlLocale, {
+    dateStyle: "medium",
+    timeZone: timeZone || "UTC",
+  });
 
   function formatDelta(value: number): string {
     return value > 0 ? `+${numberFormat.format(value)}` : numberFormat.format(value);

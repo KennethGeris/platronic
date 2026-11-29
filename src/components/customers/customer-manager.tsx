@@ -21,11 +21,13 @@ export function CustomerManager({
   transactions,
   canEdit,
   canManuallyCorrect,
+  timeZone,
 }: {
   customers: CustomerView[];
   transactions: LoyaltyTransactionView[];
   canEdit: boolean;
   canManuallyCorrect: boolean;
+  timeZone: string;
 }) {
   const t = useTranslations("customersUi");
   const [query, setQuery] = useState("");
@@ -101,6 +103,7 @@ export function CustomerManager({
               transactions={transactionsByCustomer.get(customer.id) ?? []}
               canEdit={canEdit}
               canManuallyCorrect={canManuallyCorrect}
+              timeZone={timeZone}
             />
           ))}
         </div>
