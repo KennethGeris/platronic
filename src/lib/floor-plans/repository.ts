@@ -11,6 +11,7 @@ import type {
   ReservationRow,
   TableSessionRow,
 } from "@/types/database";
+import { reconcileFloorSections } from "./section-reconciliation";
 import type {
   FloorSnapshot,
   SectionWrite,
@@ -191,9 +192,18 @@ export async function saveFloorPlan(
     planId = data.id;
   }
 
+  const { data: existingSections, error: sectionsReadError } = await supabase
+    .from("floor_sections")
+    .select("id, sort_order")
+    .eq("restaurant_id", tenantId)
+    .order("sort_order", { ascending: true });
+  if (sectionsReadError) {
+    throw new Error(sectionsReadError.message);
+  }
+
   const { data: currentTables, error: currentTablesError } = await supabase
     .from("dining_tables")
-    .select("id, status, is_active")
+    .select("id, status, is_active, section_id")
     .eq("restaurant_id", tenantId);
   if (currentTablesError) {
     throw new Error(currentTablesError.message);
@@ -201,36 +211,33 @@ export async function saveFloorPlan(
   const currentByTableId = new Map(
     (currentTables ?? []).map((table) => [
       table.id as string,
-      table as { status: DiningTableRow["status"]; is_active: boolean },
+      table as {
+        id: string;
+        status: DiningTableRow["status"];
+        is_active: boolean;
+        section_id: string | null;
+      },
     ]),
   );
 
-  const { error: deleteSectionsError } = await supabase
-    .from("floor_sections")
-    .delete()
-    .eq("restaurant_id", tenantId);
-  if (deleteSectionsError) {
-    throw new Error(deleteSectionsError.message);
-  }
-
-  const sectionIds: string[] = [];
-  for (const section of sections) {
-    const { data, error } = await supabase
+  // Upsert replacements before removing anything. A failed write must leave
+  // the previous layout and its table assignments in place.
+  const { rows: sectionRows, obsoleteIds } = reconcileFloorSections(
+    existingSections ?? [],
+    sections,
+    {
+      restaurantId: tenantId,
+      floorPlanId: planId,
+      newId: randomUUID,
+    },
+  );
+  if (sectionRows.length > 0) {
+    const { error: upsertSectionsError } = await supabase
       .from("floor_sections")
-      .insert({
-        id: randomUUID(),
-        restaurant_id: tenantId,
-        floor_plan_id: planId,
-        name: section.name,
-        color: section.color,
-        sort_order: section.sortOrder,
-      })
-      .select("id")
-      .single();
-    if (error) {
-      throw new Error(error.message);
+      .upsert(sectionRows, { onConflict: "id" });
+    if (upsertSectionsError) {
+      throw new Error(upsertSectionsError.message);
     }
-    sectionIds.push(data.id);
   }
 
   const allowed = new Set(tableIds);
@@ -241,7 +248,7 @@ export async function saveFloorPlan(
     const sectionId =
       placement.sectionIndex === null
         ? null
-        : sectionIds[placement.sectionIndex] ?? null;
+        : sectionRows[placement.sectionIndex]?.id ?? null;
     // `inactive` is sticky in the SQL reconciler. Clearing it here lets a
     // re-activated table return to service without dropping a live occupied
     // or reserved status.
@@ -272,6 +279,34 @@ export async function saveFloorPlan(
       .eq("restaurant_id", tenantId);
     if (error) {
       throw new Error(error.message);
+    }
+  }
+
+  // Only unused old sections can be removed safely; a table missing from the
+  // payload still points at its old section and must keep that grouping.
+  const placedTableIds = new Set(placements.map((placement) => placement.id));
+  const referencedObsoleteIds = new Set<string>();
+  for (const table of currentByTableId.values()) {
+    if (
+      placedTableIds.has(table.id) ||
+      !table.section_id ||
+      !obsoleteIds.includes(table.section_id)
+    ) {
+      continue;
+    }
+    referencedObsoleteIds.add(table.section_id);
+  }
+  const deletableIds = obsoleteIds.filter(
+    (id) => !referencedObsoleteIds.has(id),
+  );
+  if (deletableIds.length > 0) {
+    const { error: deleteSectionsError } = await supabase
+      .from("floor_sections")
+      .delete()
+      .eq("restaurant_id", tenantId)
+      .in("id", deletableIds);
+    if (deleteSectionsError) {
+      throw new Error(deleteSectionsError.message);
     }
   }
 }
