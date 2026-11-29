@@ -1,6 +1,6 @@
 # Manual verification checklist
 
-Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; all four passed on the current local tree (34 files, 275 tests). A production `next start -p 3100` smoke check also returned 200 for `/`, `/login`, `/r/demo-bistro/t1`, `/r/demo-bistro/book?table=t1`, and `/r/demo-bistro`, and 307 redirects to sign-in for `/floor` and `/floor-plan`. The items below need a real browser or the live Supabase project; none were completed in the review-hardening or feature passes.
+Automated checks (`npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`) cover code correctness; run them before using this checklist. A production smoke check should return 200 for `/`, `/login`, `/r/demo-bistro/t1`, `/r/demo-bistro/book?table=t1`, and `/r/demo-bistro`, and 307 redirects to sign-in for `/floor` and `/floor-plan`. The items below need a real browser or the live Supabase project.
 
 ## Supabase SQL editor
 
@@ -21,8 +21,16 @@ Apply migrations in this order. Do not run them against a database that has not 
 13. `supabase/migrations/0013_opening_hours_and_closures.sql` — weekly hours, dated closures, staff RLS/grants, and hours-aware versions of both 0010 booking RPCs. Required before `/settings` hours save or guest bookings respect open dates. Backfill keeps the old 10:00–22:00 window. Apply `0021_closure_date_ranges.sql` afterwards and confirm a multi-day range blocks its start, middle, and end while the next day stays bookable, and that a second overlapping range for the same restaurant is rejected.
 14. `supabase/migrations/0014_default_tax_rate_with_item_override.sql` — adds `restaurants.default_tax_rate_bps`, makes `menu_items.tax_rate_bps` nullable, and backfills each restaurant default from its most common item rate (5% fallback). Required before `/settings` default tax saves or blank item overrides inherit correctly.
 15. `supabase/migrations/0015_default_modifiers.sql` — adds `menu_modifiers.is_default` and `remove_delta_cents`. Required before default-on ingredients can start selected and apply a negative delta when removed.
+16. `supabase/migrations/0016_secure_internal_rpcs.sql` — revokes public access to `reconcile_dining_table_status` and `table_session_balance_cents`; grants execution only to `service_role`. Required before trusting internal session RPCs.
+17. `supabase/migrations/0017_tax_backfill_marker.sql` — seeds the tax backfill marker on existing databases.
+18. `supabase/migrations/0018_order_idempotency_fingerprints.sql` — adds `orders.idempotency_fingerprint` for server-side replay protection. Required before order writes will work.
+19. `supabase/migrations/0019_dine_in_requires_occupied_table.sql` — database trigger requiring an occupied table for dine-in/QR orders and forbidding a table on takeout orders.
+20. `supabase/migrations/0020_link_order_payments_to_sessions.sql` — backfills order-level counter payments with their table session, keeps future payments linked, and publishes payment/reservation changes for the live floor.
+21. `supabase/migrations/0021_closure_date_ranges.sql` — canonical inclusive `starts_on`/`ends_on` ranges, backfill, range-aware booking RPCs, and a tenant-scoped GiST exclusion constraint. Check a multi-day range blocks its start, middle, and end while the next day stays bookable, and that an overlapping range is rejected.
+22. `supabase/migrations/0022_order_tips.sql` — adds server-calculated `orders.tip_cents` with a 0–$100 check. Required before guest tips persist.
+23. `supabase/migrations/0023_exclude_cancelled_orders_from_bills.sql` — excludes cancelled orders from `table_session_balance_cents` and refuses cancellation after a completed tender. Required before voided tickets can be ignored at close.
 
-Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four 0008 RPCs, both 0010 RPCs (updated by 0013), the six 0011 RPCs, and the two 0013 schedule tables exist, and that no migration raised unexpected errors before testing those flows.
+Then run `supabase/tests/two_tenant_rls.sql` and confirm each assertion passes. It ends in `ROLLBACK`, so it does not leave test data behind. Confirm all four 0008 RPCs, both 0010 RPCs (updated by 0013 and 0021), the six 0011 RPCs (with the balance helper updated by 0016 and 0023), the two 0013 schedule tables, and `orders.tip_cents` exist, and that no migration raised unexpected errors before testing those flows.
 
 ## Browser smoke test
 
