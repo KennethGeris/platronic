@@ -40,6 +40,7 @@ import {
   createPublicWriteRateLimitStore,
 } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { linkOrderToOpenTableSession } from "@/lib/table-sessions/repository";
 
 export const runtime = "nodejs";
 
@@ -413,6 +414,27 @@ async function placePublicOrder(
     await admin.from("orders").delete().eq("id", order.id);
     return errorResponse("upstream", 500);
   }
+
+  // A QR ticket is part of the occupied table's visit. Fail closed if it
+  // cannot be linked, otherwise the floor bill can close with this order
+  // missing from its balance.
+  if (tableId) {
+    const sessionLink = await linkOrderToOpenTableSession(
+      restaurantId,
+      tableId,
+      order.id,
+    );
+    if (sessionLink !== "linked") {
+      console.error("[public order] could not link table session", {
+        orderId: input.orderId,
+        tableId,
+        status: sessionLink,
+      });
+      await admin.from("orders").delete().eq("id", order.id);
+      return errorResponse("upstream", 500);
+    }
+  }
+
   if (!(await markOrderComplete(admin, order.id, restaurantId, fingerprint))) {
     console.error("[public order] fingerprint completion failed", {
       orderId: input.orderId,
