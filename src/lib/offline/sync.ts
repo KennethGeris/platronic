@@ -128,10 +128,19 @@ export async function drainOutbox(): Promise<void> {
     );
 
     for (const entry of due) {
+      // The connection can drop after the initial check. Leaving untouched
+      // entries queued lets the online event retry them without spending a
+      // retry attempt on a connectivity failure.
+      if (!isOnline()) {
+        break;
+      }
       try {
         await replayEntry(entry);
         await removeOutboxEntry(entry.id);
       } catch (error) {
+        if (!isOnline()) {
+          break;
+        }
         await markOutboxEntryFailed(entry.id, error);
       }
     }
@@ -139,7 +148,7 @@ export async function drainOutbox(): Promise<void> {
     const remaining = await listOutboxEntries();
     publishQueueEntries(remaining);
     setQueueState({
-      online: true,
+      online: isOnline(),
       syncing: false,
       lastError: remaining.find((entry) => entry.lastError)?.lastError ?? null,
     });
