@@ -2,6 +2,7 @@ import { getOfflineDb } from "./db";
 import { publishQueueEntries } from "./queue-events";
 import {
   dedupeOutboxEntries,
+  shouldRetry,
   withFailedAttempt,
   type CloseTableSessionPayload,
   type CreateOrderPayload,
@@ -103,6 +104,26 @@ export async function enqueueCloseTableSession(
 export async function removeOutboxEntry(id: string): Promise<void> {
   await getOfflineDb().outbox.delete(id);
   await listOutboxEntries();
+}
+
+/**
+ * Entries that exhausted their retries cannot be saved by tapping Retry again.
+ * Give staff a deliberate way to drop them so the queue (and sign-out) is not
+ * permanently blocked by a write the server has already rejected.
+ */
+export async function discardExhaustedOutboxEntries(): Promise<number> {
+  const db = getOfflineDb();
+  const entries = await db.outbox.toArray();
+  const exhausted = entries.filter(
+    (entry) => Boolean(entry.lastError) && !shouldRetry(entry),
+  );
+  if (exhausted.length === 0) {
+    return 0;
+  }
+
+  await db.outbox.bulkDelete(exhausted.map((entry) => entry.id));
+  await listOutboxEntries();
+  return exhausted.length;
 }
 
 export async function markOutboxEntryFailed(

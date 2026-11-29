@@ -231,6 +231,28 @@ describe("outbox retry backoff", () => {
     expect(shouldRetry(exhausted)).toBe(false);
     expect(shouldRetry({ ...exhausted, attempts: MAX_ATTEMPTS - 1 })).toBe(true);
   });
+
+  it("counts only failed entries that can no longer be retried as exhausted", () => {
+    const now = Date.parse("2026-01-01T00:00:00.000Z");
+    const failed = withFailedAttempt(
+      orderEntry("a", "2026-01-01T00:00:00.000Z"),
+      "invalidItem",
+      now,
+    );
+    const exhausted = withFailedAttempt(
+      orderEntry("b", "2026-01-01T00:00:00.000Z", {
+        attempts: MAX_ATTEMPTS - 1,
+      }),
+      "forbidden",
+      now,
+    );
+
+    expect(getQueueCounts([failed, exhausted])).toEqual({
+      pending: 0,
+      failed: 2,
+      exhausted: 1,
+    });
+  });
 });
 
 describe("outbox failure state", () => {
@@ -258,7 +280,11 @@ describe("outbox failure state", () => {
       now,
     );
 
-    expect(getQueueCounts([pending, failed])).toEqual({ pending: 1, failed: 1 });
+    expect(getQueueCounts([pending, failed])).toEqual({
+      pending: 1,
+      failed: 1,
+      exhausted: 0,
+    });
     expect(nextScheduledAttemptAt([pending, failed], now)).toBe(
       "2026-01-01T00:00:01.000Z",
     );

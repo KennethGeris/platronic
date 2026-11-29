@@ -3,6 +3,8 @@ import { getQueueCounts, type OutboxEntry } from "./queue-logic";
 export type QueueSnapshot = {
   pending: number;
   failed: number;
+  /** Failed entries that will never be retried and need a deliberate discard. */
+  exhausted: number;
   syncing: boolean;
   online: boolean;
   lastError: string | null;
@@ -12,6 +14,7 @@ export type QueueSnapshot = {
 let snapshot: QueueSnapshot = {
   pending: 0,
   failed: 0,
+  exhausted: 0,
   syncing: false,
   online: true,
   lastError: null,

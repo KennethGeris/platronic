@@ -538,6 +538,8 @@
     "syncing": "Synchronisation…",
     "offline": "Hors ligne — les commandes sont enregistrées sur cet appareil.",
     "retry": "Réessayer maintenant",
+    "discard": "Supprimer {count, plural, one {# écriture bloquée} other {# écritures bloquées}}",
+    "discardConfirm": "Supprimer les écritures qui ne peuvent plus être synchronisées? Elles seront retirées de cet appareil sans possibilité de récupération.",
     "lastError": "Dernier problème de synchronisation : {error}",
     "queued": "Commande enregistrée hors ligne. Elle sera synchronisée automatiquement.",
     "queueUnavailable": "Impossible d'enregistrer cette commande sur l'appareil. Veuillez réessayer.",

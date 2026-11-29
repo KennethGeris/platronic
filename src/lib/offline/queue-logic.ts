@@ -170,17 +170,22 @@ export function markRetryNow(entry: OutboxEntry): OutboxEntry {
 export function getQueueCounts(entries: readonly OutboxEntry[]): {
   pending: number;
   failed: number;
+  exhausted: number;
 } {
   let pending = 0;
   let failed = 0;
+  let exhausted = 0;
   for (const entry of entries) {
     if (entry.lastError) {
       failed += 1;
+      if (!shouldRetry(entry)) {
+        exhausted += 1;
+      }
     } else {
       pending += 1;
     }
   }
-  return { pending, failed };
+  return { pending, failed, exhausted };
 }
 
 /** Earliest scheduled retry that is still in the future. */

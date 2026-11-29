@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { discardExhaustedOutboxEntries } from "@/lib/offline/outbox";
 import {
   getQueueSnapshot,
   getServerQueueSnapshot,
@@ -55,6 +56,20 @@ export function QueueStatus() {
               onClick={() => void retryFailedOutboxEntries()}
             >
               {t("retry")}
+            </Button>
+          ) : null}
+          {queue.exhausted > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                if (window.confirm(t("discardConfirm"))) {
+                  void discardExhaustedOutboxEntries();
+                }
+              }}
+            >
+              {t("discard", { count: queue.exhausted })}
             </Button>
           ) : null}
         </div>

@@ -538,6 +538,8 @@
     "syncing": "Syncing…",
     "offline": "Offline — orders are saved on this device.",
     "retry": "Retry now",
+    "discard": "Discard {count, plural, one {# stuck write} other {# stuck writes}}",
+    "discardConfirm": "Discard writes that can no longer sync? This removes them from this device and cannot be undone.",
     "lastError": "Last sync issue: {error}",
     "queued": "Order saved offline. It will sync automatically.",
     "queueUnavailable": "Could not save this order on the device. Please try again.",
