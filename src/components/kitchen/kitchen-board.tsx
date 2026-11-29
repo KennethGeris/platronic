@@ -32,6 +32,7 @@ import type { MemberRole } from "@/types/database";
 type ConnectionState = "connecting" | "live" | "offline";
 
 const initialActionState: KitchenActionState = {};
+const POLL_INTERVAL_MS = 30_000;
 
 // One shared ticker for every ticket. The server snapshot is fixed at zero so
 // hydration matches; the browser clock starts when the store is subscribed.
@@ -221,6 +222,21 @@ export function KitchenBoard({
       }
     };
   }, [tenantId, refresh]);
+
+  // A wall-mounted display cannot wait for someone to click Refresh when the
+  // channel drops. Poll only while realtime is unavailable and the tab is
+  // visible so background clients do not keep hitting the server.
+  useEffect(() => {
+    if (connection === "live" || typeof document === "undefined") {
+      return;
+    }
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }, POLL_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [connection, refresh]);
 
   const transitionLabels: Record<KitchenTargetStatus, string> = {
     preparing: t("startPreparing"),
