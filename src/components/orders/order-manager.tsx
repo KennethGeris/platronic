@@ -702,7 +702,12 @@ export function OrderManager({
                         {t("outstanding")}: {" "}
                         {formatCurrency(remainingCents, moneyLocale)}
                       </p>
+                      {/* A completed tender changes the balance; remount so the
+                          hidden payment ID and amount field both move to the
+                          next outstanding amount instead of replaying the
+                          first attempt with conflicting values. */}
                       <PaymentForm
+                        key={`${order.id}-${remainingCents}`}
                         orderId={order.id}
                         defaultAmountCents={remainingCents}
                         methods={counterMethods}
