@@ -143,10 +143,14 @@ export async function markOutboxEntryFailed(
   return updated;
 }
 
-/** Manual retry clears the failure state and the backoff timer. */
+/** Manual retry clears the failure state and backoff for retryable writes. */
 export async function resetFailedOutboxEntries(): Promise<void> {
   const db = getOfflineDb();
-  const failed = (await db.outbox.toArray()).filter((entry) => entry.lastError);
+  // Exhausted entries are deliberately excluded: their discard flow is the
+  // only way to restore full retry budget for a write the server rejected.
+  const failed = (await db.outbox.toArray()).filter(
+    (entry) => Boolean(entry.lastError) && shouldRetry(entry),
+  );
   if (failed.length === 0) {
     return;
   }

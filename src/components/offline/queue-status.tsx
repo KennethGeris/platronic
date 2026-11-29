@@ -53,7 +53,7 @@ export function QueueStatus() {
             </p>
           ) : null}
 
-          {queue.failed > 0 && queue.online ? (
+          {queue.failed > queue.exhausted && queue.online ? (
             <Button
               type="button"
               size="sm"
