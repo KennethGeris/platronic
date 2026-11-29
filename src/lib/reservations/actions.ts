@@ -178,6 +178,16 @@ export async function updateReservationAction(
     if (!write.ok) {
       return { error: write.error };
     }
+    // A seated booking owns an open table session with its orders and payments.
+    // Moving it here would leave that session behind on the old table; staff
+    // must use the table-transfer flow instead.
+    if (
+      (current.status === "seated" || current.table_session_id) &&
+      (write.value.tableId !== current.table_id ||
+        write.value.status !== "seated")
+    ) {
+      return { error: "invalidInput" };
+    }
     if (!(await tableIsAvailable(session, write.value, idResult.data.id))) {
       return { error: "tableUnavailable" };
     }
