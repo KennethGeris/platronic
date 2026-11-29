@@ -3,6 +3,7 @@ import {
   buildTableQrUrl,
   isTableActive,
   qrTokenSchema,
+  tableFormValues,
   tableSchema,
   tableStatusInputSchema,
   tableStatusSchema,
@@ -41,6 +42,29 @@ describe("tableSchema", () => {
     expect(tableSchema.safeParse({ ...tableInput, seats: "1.5" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("tableFormValues", () => {
+  it("keeps raw invalid seats and labels", () => {
+    const data = new FormData();
+    data.set("label", "  T4  ");
+    data.set("seats", "1.5");
+    data.set("status", "reserved");
+
+    expect(tableFormValues(data)).toEqual({
+      label: "  T4  ",
+      seats: "1.5",
+      status: "reserved",
+    });
+  });
+
+  it("uses form defaults for missing fields", () => {
+    expect(tableFormValues(new FormData())).toEqual({
+      label: "",
+      seats: "2",
+      status: "available",
+    });
   });
 });
 

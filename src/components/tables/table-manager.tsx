@@ -54,6 +54,9 @@ function TableForm({
   const common = useTranslations("common");
   const action = table ? updateTableAction : createTableAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  // React resets submitted forms after the action settles; echo raw values back
+  // so a validation error does not erase the attempted edit.
+  const values = state.values;
   const key = table?.id ?? "new";
 
   useEffect(() => {
@@ -75,7 +78,7 @@ function TableForm({
           <Input
             id={`table-label-${key}`}
             name="label"
-            defaultValue={table?.label ?? ""}
+            defaultValue={values?.label ?? table?.label ?? ""}
             required
             maxLength={80}
             placeholder="T4"
@@ -89,7 +92,7 @@ function TableForm({
             type="number"
             min={1}
             max={200}
-            defaultValue={table?.seats ?? 2}
+            defaultValue={values?.seats ?? table?.seats ?? 2}
             required
           />
         </div>
@@ -98,7 +101,7 @@ function TableForm({
           <select
             id={`table-status-${key}`}
             name="status"
-            defaultValue={table?.status ?? "available"}
+            defaultValue={values?.status ?? table?.status ?? "available"}
             className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
           >
             {TABLE_STATUSES.map((status) => (

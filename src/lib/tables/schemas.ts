@@ -48,6 +48,26 @@ export const tableStatusInputSchema = z.object({
 export type TableInput = z.infer<typeof tableSchema>;
 export type TableStatusInput = z.infer<typeof tableStatusSchema>;
 
+/** Raw submitted strings so validation errors can repopulate the form. */
+export type TableFormValues = {
+  label: string;
+  seats: string;
+  status: string;
+};
+
+export function tableFormValues(formData: FormData): TableFormValues {
+  const text = (key: string, fallback: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : fallback;
+  };
+
+  return {
+    label: text("label", ""),
+    seats: text("seats", "2"),
+    status: text("status", "available"),
+  };
+}
+
 /**
  * `is_active` and `status` can drift: archiving from the tables page writes
  * only `status`. Treat either signal as inactive so a floor-plan save cannot

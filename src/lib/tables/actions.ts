@@ -14,6 +14,7 @@ import {
 } from "@/lib/tables/repository";
 import {
   qrTokenSchema,
+  tableFormValues,
   tableIdSchema,
   tableSchema,
   tableStatusInputSchema,
@@ -47,26 +48,19 @@ function revalidateTablePaths(): void {
   revalidatePath("/r/[slug]/book", "page");
 }
 
-function formValues(formData: FormData) {
-  return {
-    label: formData.get("label"),
-    seats: formData.get("seats") ?? 0,
-    status: formData.get("status") ?? "available",
-  };
-}
-
 export async function createTableAction(
   _previous: TableFormState,
   formData: FormData,
 ): Promise<TableFormState> {
+  const values = tableFormValues(formData);
   const session = await requireTableManager();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
-  const parsed = tableSchema.safeParse(formValues(formData));
+  const parsed = tableSchema.safeParse(values);
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
 
   try {
@@ -78,7 +72,7 @@ export async function createTableAction(
     revalidatePath("/quick-start");
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 
@@ -86,18 +80,19 @@ export async function updateTableAction(
   _previous: TableFormState,
   formData: FormData,
 ): Promise<TableFormState> {
+  const values = tableFormValues(formData);
   const session = await requireTableManager();
   if (!session) {
-    return { error: "forbidden" };
+    return { error: "forbidden", values };
   }
 
   const idResult = tableIdSchema.safeParse(formData.get("id"));
-  const parsed = tableSchema.safeParse(formValues(formData));
+  const parsed = tableSchema.safeParse(values);
   if (!idResult.success || !parsed.success) {
-    return { error: "invalidInput" };
+    return { error: "invalidInput", values };
   }
   if (!(await tableBelongsToTenant(session.restaurant.id, idResult.data))) {
-    return { error: "invalidTable" };
+    return { error: "invalidTable", values };
   }
 
   try {
@@ -105,7 +100,7 @@ export async function updateTableAction(
     revalidateTablePaths();
     return { success: true };
   } catch {
-    return { error: "generic" };
+    return { error: "generic", values };
   }
 }
 

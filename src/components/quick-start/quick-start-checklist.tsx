@@ -154,6 +154,7 @@ function FirstTableForm({ onDone }: { onDone: () => void }) {
     createTableAction,
     initialTableState,
   );
+  const values = state.values;
 
   useEffect(() => {
     if (state.success) {
@@ -175,7 +176,7 @@ function FirstTableForm({ onDone }: { onDone: () => void }) {
             name="label"
             required
             maxLength={80}
-            defaultValue={t("defaultTableLabel")}
+            defaultValue={values?.label ?? t("defaultTableLabel")}
           />
         </div>
         <div className="space-y-1.5">
@@ -186,7 +187,7 @@ function FirstTableForm({ onDone }: { onDone: () => void }) {
             type="number"
             min={1}
             max={200}
-            defaultValue={2}
+            defaultValue={values?.seats ?? 2}
             required
           />
         </div>
