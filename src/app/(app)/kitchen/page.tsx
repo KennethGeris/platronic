@@ -30,16 +30,11 @@ export default async function KitchenPage() {
     return <Alert variant="danger">{t("loadError")}</Alert>;
   }
 
-  // A revalidated server snapshot remounts the board with fresh source data;
-  // local realtime refreshes keep the same key and do not lose their state.
-  const boardKey =
-    snapshot.orders
-      .map((order) => `${order.id}:${order.status}:${order.updated_at}`)
-      .join("|") || "empty";
-
+  // Keep the board mounted across revalidations: the subscription is keyed to
+  // the tenant, and the board adopts new snapshot rows through props.
   return (
     <KitchenBoard
-      key={boardKey}
+      key={session.restaurant.id}
       snapshot={snapshot}
       tenantId={session.restaurant.id}
       role={session.role}

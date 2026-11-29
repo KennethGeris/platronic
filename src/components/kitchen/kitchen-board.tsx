@@ -4,6 +4,7 @@ import {
   useActionState,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -132,6 +133,23 @@ export function KitchenBoard({
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [refreshFailed, setRefreshFailed] = useState(false);
   const refreshSequence = useRef(0);
+
+  // Adopt fresh server data without remounting. A remount tears down and
+  // re-creates the realtime channel on every ticket transition, which can drop
+  // events from other staff during the teardown window.
+  const snapshotKey = useMemo(
+    () =>
+      snapshot.orders
+        .map((order) => `${order.id}:${order.status}:${order.updated_at}`)
+        .join("|"),
+    [snapshot.orders],
+  );
+  const [syncedSnapshotKey, setSyncedSnapshotKey] = useState(snapshotKey);
+  if (snapshotKey !== syncedSnapshotKey) {
+    setSyncedSnapshotKey(snapshotKey);
+    setOrders(snapshot.orders);
+    setRefreshFailed(false);
+  }
   const now = useSyncExternalStore(
     subscribeClock,
     getClockSnapshot,
