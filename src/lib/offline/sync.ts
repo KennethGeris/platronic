@@ -57,6 +57,7 @@ function toFormData(entry: OutboxEntry): FormData {
       break;
     }
     case "openTableSession": {
+      formData.set("restaurantId", entry.restaurantId);
       formData.set("sessionId", entry.payload.sessionId);
       formData.set("tableId", entry.payload.tableId);
       formData.set("partySize", String(entry.payload.partySize));
@@ -66,6 +67,7 @@ function toFormData(entry: OutboxEntry): FormData {
       break;
     }
     case "closeTableSession": {
+      formData.set("restaurantId", entry.restaurantId);
       formData.set("sessionId", entry.payload.sessionId);
       formData.set("clientCreatedAt", entry.payload.clientCreatedAt);
       break;

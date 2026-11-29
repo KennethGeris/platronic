@@ -102,6 +102,26 @@ async function adoptTableOrders(
   }
 }
 
+/**
+ * Online forms omit this field; queued replays carry the tenant they were
+ * created for. A mismatch must fail before touching a session in the newly
+ * active restaurant.
+ */
+function rejectForeignTenant(
+  formData: FormData,
+  tenantId: string,
+): SessionFormState | null {
+  const scope = optionalText(formData, "restaurantId");
+  if (!scope) {
+    return null;
+  }
+  const parsed = z.string().uuid().safeParse(scope);
+  if (!parsed.success) {
+    return { error: "invalidInput" };
+  }
+  return parsed.data === tenantId ? null : { error: "forbidden" };
+}
+
 async function requireSessionActor() {
   const session = await requireSession();
   if (
@@ -120,6 +140,10 @@ export async function openTableSessionAction(
   const session = await requireSessionActor();
   if (!session) {
     return { error: "forbidden" };
+  }
+  const scopeError = rejectForeignTenant(formData, session.restaurant.id);
+  if (scopeError) {
+    return scopeError;
   }
 
   const sessionId = text(formData, "sessionId") || randomUUID();
@@ -164,6 +188,10 @@ export async function closeTableSessionAction(
   const session = await requireSessionActor();
   if (!session) {
     return { error: "forbidden" };
+  }
+  const scopeError = rejectForeignTenant(formData, session.restaurant.id);
+  if (scopeError) {
+    return scopeError;
   }
 
   const parsed = closeSessionSchema.safeParse({
