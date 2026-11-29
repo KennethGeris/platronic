@@ -344,6 +344,57 @@ describe("aggregateReport", () => {
     ).toEqual(["item-b", "item-a", "item-d"]);
   });
 
+  it("sorts item names using the active locale", () => {
+    const localeSource: ReportSource = {
+      orders: [
+        {
+          id: "locale-order",
+          status: "paid",
+          tax_cents: 0,
+          tip_cents: 0,
+          total_cents: 200,
+          created_at: "2026-11-27T12:00:00.000Z",
+        },
+      ],
+      payments: [],
+      orderItems: [
+        {
+          id: "locale-line-a",
+          order_id: "locale-order",
+          menu_item_id: "item-apple",
+          name_en: "Apple Pie",
+          name_fr: "Tarte aux pommes",
+          quantity: 1,
+          line_total_cents: 100,
+        },
+        {
+          id: "locale-line-b",
+          order_id: "locale-order",
+          menu_item_id: "item-cake",
+          name_en: "Cake",
+          name_fr: "Gâteau",
+          quantity: 1,
+          line_total_cents: 100,
+        },
+      ],
+      inventory: [],
+      tables: [],
+      sessions: [],
+      reservations: [],
+    };
+
+    expect(
+      aggregateReport(localeSource, window, "name-asc", "en").menuItemMetrics.map(
+        (item) => item.id,
+      ),
+    ).toEqual(["item-apple", "item-cake"]);
+    expect(
+      aggregateReport(localeSource, window, "name-asc", "fr").menuItemMetrics.map(
+        (item) => item.id,
+      ),
+    ).toEqual(["item-cake", "item-apple"]);
+  });
+
   it("summarizes table seatings, bookings, and stay durations", () => {
     const report = aggregateReport(source, window);
 

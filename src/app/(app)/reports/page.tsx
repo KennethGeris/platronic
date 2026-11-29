@@ -40,7 +40,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   let summary;
   try {
     const source = await loadReportData(session.restaurant.id, window);
-    summary = aggregateReport(source, window, sort);
+    summary = aggregateReport(source, window, sort, locale);
   } catch {
     return <Alert variant="danger">{t("loadError")}</Alert>;
   }

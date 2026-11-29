@@ -1,3 +1,4 @@
+import { localizedText } from "@/lib/i18n/localized";
 import { isLowStock } from "@/lib/inventory/stock";
 import type { PaymentMethod } from "@/types/database";
 import {
@@ -35,10 +36,11 @@ function compareMenuItems(
   a: MenuItemMetric,
   b: MenuItemMetric,
   sort: ReportSort,
+  compareNames: (a: MenuItemMetric, b: MenuItemMetric) => number,
 ): number {
   const direction = sort.endsWith("-asc") ? 1 : -1;
   const primary = sort.startsWith("name")
-    ? a.nameEn.localeCompare(b.nameEn)
+    ? compareNames(a, b)
     : sort.startsWith("quantity")
       ? (a.quantity - b.quantity) * direction
       : (a.revenueCents - b.revenueCents) * direction;
@@ -49,16 +51,22 @@ function compareMenuItems(
         ? b.revenueCents - a.revenueCents
         : a.revenueCents - b.revenueCents
       : b.quantity - a.quantity;
-  return (
-    primary || secondary || a.nameEn.localeCompare(b.nameEn) || a.id.localeCompare(b.id)
-  );
+  return primary || secondary || compareNames(a, b) || a.id.localeCompare(b.id);
 }
 
 function sortMenuItems(
   items: MenuItemMetric[],
   sort: ReportSort,
+  locale: string,
 ): MenuItemMetric[] {
-  return [...items].sort((a, b) => compareMenuItems(a, b, sort));
+  const isFrench = locale.startsWith("fr");
+  const collator = new Intl.Collator(isFrench ? "fr-CA" : "en-CA");
+  const compareNames = (a: MenuItemMetric, b: MenuItemMetric) =>
+    collator.compare(
+      localizedText(a.nameEn, a.nameFr, isFrench),
+      localizedText(b.nameEn, b.nameFr, isFrench),
+    );
+  return [...items].sort((a, b) => compareMenuItems(a, b, sort, compareNames));
 }
 
 function parseTimestamp(value: string): number | null {
@@ -158,6 +166,7 @@ export function aggregateReport(
   source: ReportSource,
   window: ReportWindow,
   sort: ReportSort = "revenue-desc",
+  locale = "en",
 ): ReportSummary {
   const countableOrders = source.orders.filter(
     (order) =>
@@ -227,10 +236,11 @@ export function aggregateReport(
   const metrics: MenuItemMetric[] = [...itemsById.values()].map(
     ({ orderIds, ...metric }) => ({ ...metric, orderCount: orderIds.size }),
   );
-  const menuItemMetrics = sortMenuItems(metrics, sort);
+  const menuItemMetrics = sortMenuItems(metrics, sort, locale);
   const topItems: TopMenuItem[] = sortMenuItems(
     metrics,
     "revenue-desc",
+    locale,
   ).slice(0, TOP_ITEM_LIMIT);
 
   const lowStock = source.inventory
