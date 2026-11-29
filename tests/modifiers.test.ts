@@ -10,6 +10,7 @@ import {
   resolveModifierSelections,
   sumModifierDeltaCents,
 } from "@/lib/orders/pricing";
+import { decodeOrderItemRef, encodeOrderItemRef } from "@/lib/orders/schemas";
 import type {
   PublicMenuModifier,
   ServerMenuModifier,
@@ -129,6 +130,30 @@ describe("resolveModifierSelections", () => {
     expect(result.modifiers.map((entry) => entry.id)).toEqual([DEFAULT_ON]);
     expect(result.modifiers[0]?.appliedDeltaCents).toBe(0);
     expect(result.deltaCents).toBe(0);
+  });
+
+  it("carries an explicit default opt-out through the encoded item reference", () => {
+    const decoded = decodeOrderItemRef(
+      encodeOrderItemRef(ITEM, [], [DEFAULT_ON]),
+    );
+    expect(decoded).toEqual({
+      menuItemId: ITEM,
+      modifierIds: [],
+      removedModifierIds: [DEFAULT_ON],
+    });
+    if (!decoded) return;
+
+    const result = resolveModifierSelections(
+      decoded.modifierIds,
+      decoded.removedModifierIds,
+      withDefaultOn,
+      TENANT,
+      ITEM,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.deltaCents).toBe(-100);
+    }
   });
 
   it("applies the removal delta only for an explicit default-on opt-out", () => {

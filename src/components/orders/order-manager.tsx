@@ -188,6 +188,17 @@ function CreateOrderForm({
     );
   }
 
+  // The field name carries the staff member's raw intent, including explicit
+  // default-on opt-outs. Effective selections are only for display pricing;
+  // omitting removals here would let the server re-add and re-charge them.
+  function itemRefFor(itemId: string): string {
+    return encodeOrderItemRef(
+      itemId,
+      selectedModifiers[itemId] ?? [],
+      removedDefaults[itemId] ?? [],
+    );
+  }
+
   function toggleModifier(itemId: string, modifierId: string) {
     const modifier = modifiers.find((entry) => entry.id === modifierId);
     if (!modifier) return;
@@ -273,11 +284,7 @@ function CreateOrderForm({
       for (const item of items) {
         // The outbox only stores { id, quantity }; modifier IDs ride in the id
         // reference so the replayed FormData stays server-priced and idempotent.
-        const ref = encodeOrderItemRef(
-          item.id,
-          selectedModifiers[item.id] ?? [],
-          removedDefaults[item.id] ?? [],
-        );
+        const ref = itemRefFor(item.id);
         const quantity = Number(formData.get(`item-${ref}`) ?? 0);
         if (Number.isInteger(quantity) && quantity > 0) {
           payload.items.push({ id: ref, quantity });
@@ -375,7 +382,7 @@ function CreateOrderForm({
               const itemModifiers = modifiersByItem.get(item.id) ?? [];
               const selectedIds = selectedIdsFor(item.id);
               const deltaCents = modifierDeltaFor(itemModifiers, selectedIds);
-              const ref = encodeOrderItemRef(item.id, selectedIds);
+              const ref = itemRefFor(item.id);
 
               return (
                 <div
