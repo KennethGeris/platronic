@@ -255,7 +255,7 @@ export function KitchenBoard({
           >
             {connectionLabel}
           </span>
-          {connection !== "live" ? (
+          {connection !== "live" || refreshFailed ? (
             <button
               type="button"
               onClick={() => void refresh()}
