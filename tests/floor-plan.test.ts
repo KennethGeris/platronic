@@ -123,6 +123,33 @@ describe("chairPositions", () => {
     expect(points[2].y).toBeCloseTo(200, 6);
   });
 
+  it("places chairs on the rendered ellipse of a non-square round table", () => {
+    const placement: FloorTablePlacement = {
+      ...basePlacement,
+      x: 100,
+      y: 100,
+      width: 120,
+      height: 80,
+      seats: 4,
+      rotation: 0,
+    };
+    const points = chairPositions(placement);
+    const centerX = 160;
+    const centerY = 140;
+
+    expect(points).toHaveLength(4);
+    expect(points[0]).toMatchObject({ x: 160, y: 100 });
+    expect(points[1]).toMatchObject({ x: 220, y: 140 });
+    expect(points[2]).toMatchObject({ x: 160, y: 180 });
+    expect(points[3]).toMatchObject({ x: 100, y: 140 });
+
+    for (const point of points) {
+      const normalizedX = (point.x - centerX) / 60;
+      const normalizedY = (point.y - centerY) / 40;
+      expect(normalizedX ** 2 + normalizedY ** 2).toBeCloseTo(1, 6);
+    }
+  });
+
   it("distributes chairs on the perimeter of a rectangle", () => {
     const placement: FloorTablePlacement = {
       ...basePlacement,

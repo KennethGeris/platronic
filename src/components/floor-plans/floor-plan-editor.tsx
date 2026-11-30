@@ -703,7 +703,21 @@ export function FloorPlanEditor({
                     };
                     const centerX = placement.x + placement.width / 2;
                     const centerY = placement.y + placement.height / 2;
-                    const chairs = chairPositions(placement);
+                    const chairs = chairPositions(placement).map((chair) => {
+                      // Draw chairs just outside the table edge instead of
+                      // half-hidden underneath its fill.
+                      const dx = chair.x - centerX;
+                      const dy = chair.y - centerY;
+                      const distance = Math.hypot(dx, dy);
+                      if (distance === 0) {
+                        return chair;
+                      }
+                      const offset = chairRadius * 1.2;
+                      return {
+                        x: chair.x + (dx / distance) * offset,
+                        y: chair.y + (dy / distance) * offset,
+                      };
+                    });
                     const colors = STATUS_COLORS[table.status];
                     const selected = selectedId === table.id;
                     const stroke = selected ? "#111827" : colors.stroke;
@@ -771,18 +785,6 @@ export function FloorPlanEditor({
                         }}
                       >
                         <title>{table.label}</title>
-                        {chairs.map((chair, index) => (
-                          <circle
-                            key={`${table.id}-chair-${index}`}
-                            cx={chair.x}
-                            cy={chair.y}
-                            r={chairRadius}
-                            fill="#ffffff"
-                            stroke={stroke}
-                            strokeWidth={2}
-                            pointerEvents="none"
-                          />
-                        ))}
                         {placement.shape === "round" ? (
                           <ellipse
                             cx={centerX}
@@ -805,6 +807,18 @@ export function FloorPlanEditor({
                             strokeWidth={selected ? 5 : 3}
                           />
                         )}
+                        {chairs.map((chair, index) => (
+                          <circle
+                            key={`${table.id}-chair-${index}`}
+                            cx={chair.x}
+                            cy={chair.y}
+                            r={chairRadius}
+                            fill="#ffffff"
+                            stroke={stroke}
+                            strokeWidth={2}
+                            pointerEvents="none"
+                          />
+                        ))}
                         <text
                           x={centerX}
                           y={centerY - 5}

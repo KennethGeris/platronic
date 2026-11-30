@@ -90,7 +90,7 @@ export function clampPlacement(
 
 /**
  * Deterministic plan-space chair points derived from a table's seat count.
- * Round tables get evenly spaced points on the inscribed circle; rectangular
+ * Round tables get evenly spaced points on the rendered ellipse; rectangular
  * tables get points distributed around the perimeter, offset so no chair sits
  * exactly on a corner.
  */
@@ -106,12 +106,15 @@ export function chairPositions(placement: FloorTablePlacement): ChairPosition[] 
   const centerY = placement.y + placement.height / 2;
 
   if (placement.shape === "round") {
-    const radius = Math.min(placement.width, placement.height) / 2;
+    // The table is drawn as an ellipse using the full width and height, so the
+    // chairs must follow that boundary rather than the smaller inscribed circle.
+    const radiusX = Math.max(0, placement.width) / 2;
+    const radiusY = Math.max(0, placement.height) / 2;
     return Array.from({ length: seatCount }, (_, index) => {
       const angle = -Math.PI / 2 + (2 * Math.PI * index) / seatCount;
       return {
-        x: centerX + radius * Math.cos(angle),
-        y: centerY + radius * Math.sin(angle),
+        x: centerX + radiusX * Math.cos(angle),
+        y: centerY + radiusY * Math.sin(angle),
       };
     });
   }
