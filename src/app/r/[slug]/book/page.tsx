@@ -8,6 +8,7 @@ import { GuestInfo } from "@/components/guest/guest-info";
 import { Brand } from "@/components/brand";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { todayInTimeZone } from "@/lib/bookings/dates";
+import { guestOrderHref } from "@/lib/bookings/links";
 import { loadPublicSchedule } from "@/lib/hours/public-schedule";
 import { qrTokenSchema } from "@/lib/tables/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -31,7 +32,7 @@ async function loadBookingPage(slug: string, tableToken: string | null) {
     return null;
   }
 
-  let orderHref: string | null = null;
+  let validTableToken: string | null = null;
   if (tableToken && qrTokenSchema.safeParse(tableToken).success) {
     const { data: table } = await supabase
       .from("dining_tables")
@@ -42,11 +43,15 @@ async function loadBookingPage(slug: string, tableToken: string | null) {
       .maybeSingle();
 
     if (table) {
-      orderHref = `/r/${encodeURIComponent(slug)}/${encodeURIComponent(tableToken)}`;
+      validTableToken = tableToken;
     }
   }
 
-  return { restaurant, orderHref };
+  return {
+    restaurant,
+    tableToken: validTableToken,
+    orderHref: guestOrderHref(slug, validTableToken),
+  };
 }
 
 export async function generateMetadata({ params }: Pick<PageProps, "params">) {
@@ -73,11 +78,11 @@ export default async function BookTablePage({
     notFound();
   }
 
-  const { restaurant, orderHref } = data;
+  const { restaurant, orderHref, tableToken: validTableToken } = data;
   const today = todayInTimeZone(restaurant.timezone);
   const schedule = await loadPublicSchedule(restaurant.id, today);
-  const bookHref = tableToken
-    ? `/r/${encodeURIComponent(slug)}/book?table=${encodeURIComponent(tableToken)}`
+  const bookHref = validTableToken
+    ? `/r/${encodeURIComponent(slug)}/book?table=${encodeURIComponent(validTableToken)}`
     : `/r/${encodeURIComponent(slug)}/book`;
 
   return (
