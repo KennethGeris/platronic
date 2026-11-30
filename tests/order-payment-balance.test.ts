@@ -144,4 +144,54 @@ describe("listOrders payment totals", () => {
       args: ["status", "completed"],
     });
   });
+
+  it("filters active orders server-side by default", async () => {
+    clientRef.current = createServerMock({
+      orders: { data: [servedOrder()], error: null },
+      order_items: { data: [], error: null },
+      payments: { data: [], error: null },
+    });
+
+    await listOrders(TENANT_ID);
+
+    const orderQuery = clientRef.current!.calls.find(
+      (call) => call.table === "orders",
+    )!;
+    expect(orderQuery.filters).toContainEqual({
+      method: "eq",
+      args: ["restaurant_id", TENANT_ID],
+    });
+    expect(orderQuery.filters).toContainEqual({
+      method: "in",
+      args: ["status", ["placed", "preparing", "ready", "served"]],
+    });
+    expect(orderQuery.filters).toContainEqual({
+      method: "order",
+      args: ["created_at", { ascending: false }],
+    });
+    expect(orderQuery.filters).toContainEqual({ method: "limit", args: [50] });
+  });
+
+  it("does not filter by status for the all view", async () => {
+    clientRef.current = createServerMock({
+      orders: { data: [servedOrder()], error: null },
+      order_items: { data: [], error: null },
+      payments: { data: [], error: null },
+    });
+
+    await listOrders(TENANT_ID, "all");
+
+    const orderQuery = clientRef.current!.calls.find(
+      (call) => call.table === "orders",
+    )!;
+    expect(orderQuery.filters).toContainEqual({
+      method: "eq",
+      args: ["restaurant_id", TENANT_ID],
+    });
+    expect(
+      orderQuery.filters.some(
+        (filter) => filter.method === "in" && filter.args[0] === "status",
+      ),
+    ).toBe(false);
+  });
 });

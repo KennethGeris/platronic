@@ -295,6 +295,17 @@
     "quantityAria": "Quantité pour {item}",
     "notes": "Notes",
     "empty": "Aucune commande. Créez-en une pour commencer.",
+    "emptyFiltered": "Aucune commande dans cette vue. Essayez un autre filtre.",
+    "createdAt": "Créée",
+    "updatedAt": "Mise à jour",
+    "filters": {
+      "label": "Filtres de commandes",
+      "active": "Actives",
+      "paid": "Payées",
+      "cancelled": "Annulées",
+      "draft": "Brouillons",
+      "all": "Toutes"
+    },
     "orderNumber": "Commande n° {number}",
     "tableLabel": "Table {table}",
     "cashAmount": "Montant en espèces (CAD)",

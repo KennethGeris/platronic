@@ -2,17 +2,26 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import type { DiningTableRow } from "@/types/database";
+import { statusesForOrderView, type OrderListView } from "./filters";
 import { paidCentsByOrder } from "./payment-balance";
 import type { OrderableItem, OrderWithItems } from "./types";
 
 export type { OrderableItem, OrderWithItems } from "./types";
 
-export async function listOrders(tenantId: string): Promise<OrderWithItems[]> {
+export async function listOrders(
+  tenantId: string,
+  view: OrderListView = "active",
+): Promise<OrderWithItems[]> {
   const supabase = await createClient();
-  const { data: orders, error } = await supabase
+  const statuses = statusesForOrderView(view);
+  let query = supabase
     .from("orders")
     .select("*")
-    .eq("restaurant_id", tenantId)
+    .eq("restaurant_id", tenantId);
+  if (statuses) {
+    query = query.in("status", statuses);
+  }
+  const { data: orders, error } = await query
     .order("created_at", { ascending: false })
     .limit(50);
 

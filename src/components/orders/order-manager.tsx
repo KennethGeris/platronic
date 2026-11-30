@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { canRecordPayments, canTakeOrders } from "@/lib/auth/roles";
 import {
@@ -21,6 +22,10 @@ import { newClientId } from "@/lib/offline/ids";
 import { useMenuSnapshot } from "@/lib/offline/menu-cache";
 import { enqueueCreateOrder } from "@/lib/offline/outbox";
 import type { CreateOrderPayload } from "@/lib/offline/queue-logic";
+import {
+  ORDER_LIST_VIEWS,
+  type OrderListView,
+} from "@/lib/orders/filters";
 import { outstandingCents } from "@/lib/orders/payment-balance";
 import { nextOrderStatuses } from "@/lib/orders/permissions";
 import {
@@ -36,6 +41,7 @@ import {
 import { encodeOrderItemRef } from "@/lib/orders/schemas";
 import { localizedText } from "@/lib/i18n/localized";
 import { centsToInput, formatCurrency } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import type {
   DiningTableRow,
   EnabledPaymentMethod,
@@ -63,9 +69,31 @@ type Props = {
   restaurantId: string;
   /** Owner-managed counter methods; card checkout is not in the guest cart. */
   paymentMethods: readonly EnabledPaymentMethod[];
+  view: OrderListView;
+  /** Restaurant timezone for absolute created/updated timestamps. */
+  timeZone: string;
 };
 
 const initialState: OrderFormState = {};
+
+function formatOrderTime(
+  iso: string | null | undefined,
+  locale: string,
+  timeZone: string,
+): string {
+  if (!iso) {
+    return "—";
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  }).format(date);
+}
 
 function modifierDeltaFor(modifiers: PublicMenuModifier[], ids: readonly string[]) {
   try {
@@ -543,10 +571,13 @@ export function OrderManager({
   role,
   restaurantId,
   paymentMethods,
+  view,
+  timeZone,
 }: Props) {
   const t = useTranslations("orderAdmin");
   const statuses = useTranslations("orderAdmin.status");
   const types = useTranslations("orderAdmin.type");
+  const filters = useTranslations("orderAdmin.filters");
   const locale = useLocale();
   const moneyLocale = locale.startsWith("fr") ? "fr-CA" : "en-CA";
   const isFrench = locale.startsWith("fr");
@@ -626,10 +657,31 @@ export function OrderManager({
         ) : null}
       </header>
 
+      <nav
+        aria-label={filters("label")}
+        className="flex flex-wrap gap-2 rounded-lg border border-border bg-card p-1.5"
+      >
+        {ORDER_LIST_VIEWS.map((option) => (
+          <Link
+            key={option}
+            href={`/orders?view=${option}`}
+            aria-current={view === option ? "page" : undefined}
+            className={cn(
+              "inline-flex items-center rounded-md px-3 py-2 text-sm font-semibold transition-colors",
+              view === option
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            {filters(option)}
+          </Link>
+        ))}
+      </nav>
+
       {orders.length === 0 ? (
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">
-            {t("empty")}
+            {view === "all" ? t("empty") : t("emptyFiltered")}
           </CardContent>
         </Card>
       ) : (
@@ -666,6 +718,16 @@ export function OrderManager({
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>
+                      {t("createdAt")}: {" "}
+                      {formatOrderTime(order.created_at, locale, timeZone)}
+                    </span>
+                    <span>
+                      {t("updatedAt")}: {" "}
+                      {formatOrderTime(order.updated_at, locale, timeZone)}
+                    </span>
+                  </div>
                   {order.customer_name ||
                   order.customer_email ||
                   order.customer_phone ? (

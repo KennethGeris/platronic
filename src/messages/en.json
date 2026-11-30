@@ -295,6 +295,17 @@
     "quantityAria": "Quantity for {item}",
     "notes": "Notes",
     "empty": "No orders yet. Create one to get started.",
+    "emptyFiltered": "No orders in this view. Try another filter.",
+    "createdAt": "Created",
+    "updatedAt": "Updated",
+    "filters": {
+      "label": "Order filters",
+      "active": "Active",
+      "paid": "Paid",
+      "cancelled": "Cancelled",
+      "draft": "Draft",
+      "all": "All"
+    },
     "orderNumber": "Order #{number}",
     "tableLabel": "Table {table}",
     "cashAmount": "Cash amount (CAD)",
