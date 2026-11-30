@@ -5,7 +5,12 @@ import {
   inventoryItemSchema,
   parseQuantity,
 } from "@/lib/inventory/schemas";
-import { isLowStock } from "@/lib/inventory/stock";
+import {
+  INVENTORY_STATUS_FILTERS,
+  inventoryStockStatus,
+  isLowStock,
+  isOutOfStock,
+} from "@/lib/inventory/stock";
 import { INVENTORY_UNITS, isInventoryUnit } from "@/lib/inventory/units";
 
 describe("parseQuantity", () => {
@@ -125,5 +130,30 @@ describe("isLowStock", () => {
     expect(isLowStock(4, 4)).toBe(true);
     expect(isLowStock(3.5, 4)).toBe(true);
     expect(isLowStock(4.01, 4)).toBe(false);
+  });
+});
+
+describe("inventory stock status", () => {
+  it("treats zero quantity as out of stock, separate from low stock", () => {
+    expect(isOutOfStock(0)).toBe(true);
+    expect(isOutOfStock(-1)).toBe(true);
+    expect(isOutOfStock(0.01)).toBe(false);
+  });
+
+  it("classifies statuses exclusively for filtering and badges", () => {
+    expect(inventoryStockStatus(0, 5)).toBe("outOfStock");
+    expect(inventoryStockStatus(0, 0)).toBe("outOfStock");
+    expect(inventoryStockStatus(3, 5)).toBe("lowStock");
+    expect(inventoryStockStatus(5, 5)).toBe("lowStock");
+    expect(inventoryStockStatus(5.01, 5)).toBe("inStock");
+  });
+
+  it("exposes filters for all statuses", () => {
+    expect(INVENTORY_STATUS_FILTERS).toEqual([
+      "all",
+      "inStock",
+      "lowStock",
+      "outOfStock",
+    ]);
   });
 });

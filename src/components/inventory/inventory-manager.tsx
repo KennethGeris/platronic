@@ -10,8 +10,13 @@ import {
   type InventoryFormState,
 } from "@/lib/inventory/actions";
 import { formatInventoryMeasurement } from "@/lib/inventory/format";
-import { isLowStock } from "@/lib/inventory/stock";
+import {
+  INVENTORY_STATUS_FILTERS,
+  inventoryStockStatus,
+  type InventoryStatusFilter,
+} from "@/lib/inventory/stock";
 import { INVENTORY_UNITS, isInventoryUnit } from "@/lib/inventory/units";
+import { cn } from "@/lib/utils";
 import type { InventoryItemRow } from "@/types/database";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -150,10 +155,29 @@ export function InventoryManager({ items, canEdit, canDelete }: Props) {
   const locale = useLocale();
   const isFrench = locale.startsWith("fr");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] =
+    useState<InventoryStatusFilter>("all");
 
   const quantityLocale = isFrench ? "fr-CA" : "en-CA";
   const measurement = (value: number, unit: string) =>
     formatInventoryMeasurement(value, unit, quantityLocale);
+
+  const statusCounts: Record<InventoryStatusFilter, number> = {
+    all: items.length,
+    inStock: 0,
+    lowStock: 0,
+    outOfStock: 0,
+  };
+  for (const item of items) {
+    const status = inventoryStockStatus(item.quantity, item.low_stock_threshold);
+    statusCounts[status] += 1;
+  }
+  const visibleItems = items.filter(
+    (item) =>
+      statusFilter === "all" ||
+      inventoryStockStatus(item.quantity, item.low_stock_threshold) ===
+        statusFilter,
+  );
 
   return (
     <div className="space-y-8">
@@ -177,16 +201,50 @@ export function InventoryManager({ items, canEdit, canDelete }: Props) {
 
       {!canEdit ? <Alert>{t("readOnly")}</Alert> : null}
 
+      <nav
+        aria-label={t("filters.label")}
+        className="flex flex-wrap gap-2 rounded-lg border border-border bg-card p-1.5"
+      >
+        {INVENTORY_STATUS_FILTERS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => setStatusFilter(option)}
+            aria-pressed={statusFilter === option}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition-colors",
+              statusFilter === option
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            {t(`filters.${option}`)}
+            <span className="tabular-nums opacity-80">
+              {statusCounts[option]}
+            </span>
+          </button>
+        ))}
+      </nav>
+
       {items.length === 0 ? (
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">
             {t("empty")}
           </CardContent>
         </Card>
+      ) : visibleItems.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-sm text-muted-foreground">
+            {t("emptyFiltered")}
+          </CardContent>
+        </Card>
       ) : (
         <div className="space-y-3">
-          {items.map((item) => {
-            const low = isLowStock(item.quantity, item.low_stock_threshold);
+          {visibleItems.map((item) => {
+            const status = inventoryStockStatus(
+              item.quantity,
+              item.low_stock_threshold,
+            );
             if (editingId === item.id && canEdit) {
               return (
                 <Card key={item.id}>
@@ -205,8 +263,10 @@ export function InventoryManager({ items, canEdit, canDelete }: Props) {
                 <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <CardTitle className="text-base">{item.name}</CardTitle>
-                    {low ? (
-                      <Badge variant="danger">{t("lowStock")}</Badge>
+                    {status === "outOfStock" ? (
+                      <Badge variant="danger">{t("outOfStock")}</Badge>
+                    ) : status === "lowStock" ? (
+                      <Badge variant="warning">{t("lowStock")}</Badge>
                     ) : (
                       <Badge variant="success">{t("inStock")}</Badge>
                     )}

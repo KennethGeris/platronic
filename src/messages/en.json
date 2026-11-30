@@ -426,6 +426,15 @@
     "lowStockThreshold": "Low-stock threshold",
     "lowStock": "Low stock",
     "inStock": "In stock",
+    "outOfStock": "Out of stock",
+    "emptyFiltered": "No inventory items match this status.",
+    "filters": {
+      "label": "Filter by stock status",
+      "all": "All",
+      "inStock": "In stock",
+      "lowStock": "Low stock",
+      "outOfStock": "Out of stock"
+    },
     "edit": "Edit",
     "delete": "Delete",
     "confirmDelete": "Delete this inventory item?",

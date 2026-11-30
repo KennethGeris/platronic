@@ -426,6 +426,15 @@
     "lowStockThreshold": "Seuil de stock faible",
     "lowStock": "Stock faible",
     "inStock": "En stock",
+    "outOfStock": "Rupture de stock",
+    "emptyFiltered": "Aucun article d'inventaire ne correspond à ce statut.",
+    "filters": {
+      "label": "Filtrer par statut de stock",
+      "all": "Tout",
+      "inStock": "En stock",
+      "lowStock": "Stock faible",
+      "outOfStock": "Rupture de stock"
+    },
     "edit": "Modifier",
     "delete": "Supprimer",
     "confirmDelete": "Supprimer cet article d'inventaire?",
