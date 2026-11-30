@@ -23,6 +23,20 @@ export async function listInventory(tenantId: string): Promise<InventoryItemRow[
   return data ?? [];
 }
 
+export async function inventoryItemBelongsToTenant(
+  tenantId: string,
+  id: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("inventory_items")
+    .select("id")
+    .eq("id", id)
+    .eq("restaurant_id", tenantId)
+    .maybeSingle();
+  return !error && Boolean(data);
+}
+
 export async function insertInventoryItem(
   tenantId: string,
   input: InventoryItemInput,

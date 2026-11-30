@@ -879,6 +879,21 @@
     "markReady": "Marquer prête",
     "markServed": "Marquer servie"
   },
+  "ingredientLinks": {
+    "title": "Ingrédients d'inventaire",
+    "none": "Aucun inventaire lié pour l'instant.",
+    "inventory": "Article d'inventaire",
+    "quantity": "Nécessaire par portion",
+    "core": "Essentiel",
+    "coreHint": "Ingrédient essentiel : en rupture, la vente est bloquée",
+    "add": "Ajouter un ingrédient",
+    "remove": "Retirer le lien",
+    "choose": "Choisir un article d'inventaire",
+    "missingInventory": "Article d'inventaire manquant",
+    "emptyInventory": "Ajoutez d'abord des articles d'inventaire pour lier des ingrédients.",
+    "lowStock": "Stock bas",
+    "outOfStock": "Rupture de stock"
+  },
   "modifiersUi": {
     "title": "Modificateurs",
     "add": "Ajouter un modificateur",

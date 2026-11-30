@@ -127,6 +127,8 @@ describe("loadPublicMenu", () => {
     results.menu_item_ingredients = {
       data: [
         {
+          id: "link-1",
+          restaurant_id: TENANT_ID,
           menu_item_id: "item-1",
           inventory_item_id: "stock-1",
           quantity_required: 1,
@@ -170,6 +172,8 @@ describe("loadPublicMenu", () => {
     results.menu_item_ingredients = {
       data: [
         {
+          id: "link-1",
+          restaurant_id: TENANT_ID,
           menu_item_id: "item-1",
           inventory_item_id: "stock-1",
           quantity_required: 1,

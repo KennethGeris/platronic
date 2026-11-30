@@ -3,19 +3,26 @@
 import { useEffect, useState, useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  AlertTriangle,
   Archive,
   ArrowDown,
   ArrowUp,
   Eye,
   EyeOff,
+  Link2,
   Pencil,
   Plus,
   RotateCcw,
+  Trash2,
 } from "lucide-react";
 import {
   createCategoryAction,
   createMenuModifierAction,
   createMenuItemAction,
+  createMenuItemIngredientAction,
+  createMenuModifierIngredientAction,
+  deleteMenuItemIngredientAction,
+  deleteMenuModifierIngredientAction,
   moveMenuModifierAction,
   toggleCategoryAction,
   toggleMenuModifierAction,
@@ -25,9 +32,15 @@ import {
   updateMenuItemAction,
   type MenuFormState,
 } from "@/lib/menu/actions";
+import type {
+  MenuItemIngredientRow,
+  MenuModifierIngredientRow,
+  MenuStockAvailability,
+} from "@/lib/inventory/menu-availability";
 import { localizedText } from "@/lib/i18n/localized";
 import { centsToInput, formatCurrency } from "@/lib/money";
 import type {
+  InventoryItemRow,
   MenuCategoryRow,
   MenuItemRow,
   MenuModifierRow,
@@ -43,6 +56,10 @@ type Props = {
   categories: MenuCategoryRow[];
   items: MenuItemRow[];
   modifiers: MenuModifierRow[];
+  inventory: InventoryItemRow[];
+  itemLinks: MenuItemIngredientRow[];
+  modifierLinks: MenuModifierIngredientRow[];
+  availability: MenuStockAvailability;
   defaultTaxRateBps: number;
   canEdit: boolean;
 };
@@ -75,6 +92,185 @@ function ModifierFeedback({ state }: { state: MenuFormState }) {
     return <Alert variant="success">{t("saved")}</Alert>;
   }
   return null;
+}
+
+function IngredientLinks({
+  parentId,
+  kind,
+  links,
+  inventory,
+  availability,
+}: {
+  parentId: string;
+  kind: "item" | "modifier";
+  links: Array<MenuItemIngredientRow | MenuModifierIngredientRow>;
+  inventory: InventoryItemRow[];
+  availability: MenuStockAvailability;
+}) {
+  const t = useTranslations("ingredientLinks");
+  const createAction =
+    kind === "item"
+      ? createMenuItemIngredientAction
+      : createMenuModifierIngredientAction;
+  const deleteAction =
+    kind === "item"
+      ? deleteMenuItemIngredientAction
+      : deleteMenuModifierIngredientAction;
+  const [createState, formAction, pending] = useActionState(
+    createAction,
+    initialState,
+  );
+  const [deleteState, deleteFormAction] = useActionState(
+    deleteAction,
+    initialState,
+  );
+  const [inventoryItemId, setInventoryItemId] = useState("");
+  const [quantityRequired, setQuantityRequired] = useState("1");
+  const [isCore, setIsCore] = useState(false);
+
+  const inventoryById = new Map(inventory.map((row) => [row.id, row]));
+  const linkedIds = new Set(links.map((link) => link.inventory_item_id));
+  const unlinkedInventory = inventory.filter(
+    (row) => !linkedIds.has(row.id),
+  );
+  // After a successful add, revalidation removes the row from unlinkedInventory;
+  // derive a cleared value without resetting state inside an effect.
+  const selectedInventoryItemId = unlinkedInventory.some(
+    (row) => row.id === inventoryItemId,
+  )
+    ? inventoryItemId
+    : "";
+  const lowStock =
+    kind === "item"
+      ? availability.lowStockItemIds.has(parentId)
+      : availability.lowStockModifierIds.has(parentId);
+  const outOfStock =
+    kind === "item"
+      ? availability.unavailableItemIds.has(parentId)
+      : availability.unavailableModifierIds.has(parentId);
+
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold">{t("title")}</p>
+        {lowStock ? (
+          <Badge variant="warning">
+            <AlertTriangle className="size-3" aria-hidden="true" />
+            {t("lowStock")}
+          </Badge>
+        ) : null}
+        {outOfStock ? (
+          <Badge variant="danger">{t("outOfStock")}</Badge>
+        ) : null}
+      </div>
+
+      {links.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{t("none")}</p>
+      ) : (
+        <ul className="space-y-1">
+          {links.map((link) => {
+            const stock = inventoryById.get(link.inventory_item_id);
+            const core = "is_core" in link && link.is_core;
+            return (
+              <li
+                key={link.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-2 py-1 text-xs"
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">
+                    {stock?.name ?? t("missingInventory")}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {link.quantity_required} {stock?.unit ?? ""}
+                  </span>
+                  {core ? <Badge variant="neutral">{t("core")}</Badge> : null}
+                </span>
+                <form action={deleteFormAction}>
+                  <input type="hidden" name="id" value={link.id} />
+                  <input type="hidden" name="parentId" value={parentId} />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="ghost"
+                    title={t("remove")}
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    <span className="sr-only">{t("remove")}</span>
+                  </Button>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <FormFeedback state={createState} />
+      <FormFeedback state={deleteState} />
+      <form action={formAction} className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="parentId" value={parentId} />
+        <div className="min-w-40 flex-1 space-y-1">
+          <Label htmlFor={`ingredient-${kind}-${parentId}`}>
+            {t("inventory")}
+          </Label>
+          <select
+            id={`ingredient-${kind}-${parentId}`}
+            name="inventoryItemId"
+            value={selectedInventoryItemId}
+            onChange={(event) => setInventoryItemId(event.target.value)}
+            required
+            className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
+          >
+            <option value="" disabled>
+              {t("choose")}
+            </option>
+            {unlinkedInventory.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name} ({row.unit})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`quantity-${kind}-${parentId}`}>
+            {t("quantity")}
+          </Label>
+          <Input
+            id={`quantity-${kind}-${parentId}`}
+            name="quantityRequired"
+            value={quantityRequired}
+            onChange={(event) => setQuantityRequired(event.target.value)}
+            inputMode="decimal"
+            required
+            className="w-24"
+          />
+        </div>
+        {kind === "item" ? (
+          <label className="flex h-11 items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              name="isCore"
+              value="true"
+              checked={isCore}
+              onChange={(event) => setIsCore(event.target.checked)}
+            />
+            {t("core")}
+          </label>
+        ) : null}
+        <Button
+          type="submit"
+          size="sm"
+          variant="outline"
+          disabled={pending || unlinkedInventory.length === 0}
+        >
+          <Link2 className="size-4" aria-hidden="true" />
+          {t("add")}
+        </Button>
+      </form>
+      {inventory.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{t("emptyInventory")}</p>
+      ) : null}
+    </div>
+  );
 }
 
 function ModifierForm({
@@ -191,11 +387,17 @@ function ModifierPanel({
   modifiers,
   isFrench,
   moneyLocale,
+  inventory,
+  modifierLinks,
+  availability,
 }: {
   menuItem: MenuItemRow;
   modifiers: MenuModifierRow[];
   isFrench: boolean;
   moneyLocale: string;
+  inventory: InventoryItemRow[];
+  modifierLinks: MenuModifierIngredientRow[];
+  availability: MenuStockAvailability;
 }) {
   const t = useTranslations("modifiersUi");
   const [adding, setAdding] = useState(false);
@@ -251,66 +453,77 @@ function ModifierPanel({
             ) : (
               <li
                 key={modifier.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm"
+                className="space-y-3 rounded-md border border-border bg-card px-3 py-2 text-sm"
               >
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="font-medium">
-                    {localizedText(modifier.name_en, modifier.name_fr, isFrench)}
-                  </span>
-                  <span className="tabular-nums text-muted-foreground">
-                    {modifier.is_default
-                      ? `${t("included")} · ${deltaLabel(modifier.remove_delta_cents)}`
-                      : deltaLabel(modifier.price_delta_cents)}
-                  </span>
-                  {modifier.is_default ? <Badge>{t("defaultOn")}</Badge> : null}
-                  {!modifier.is_active ? <Badge>{t("archived")}</Badge> : null}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <form action={moveMenuModifierAction}>
-                    <input type="hidden" name="id" value={modifier.id} />
-                    <input type="hidden" name="menuItemId" value={menuItem.id} />
-                    <input type="hidden" name="direction" value="up" />
-                    <Button type="submit" size="sm" variant="ghost" title={t("up")}>
-                      <ArrowUp className="size-4" />
-                      <span className="sr-only">{t("up")}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {localizedText(modifier.name_en, modifier.name_fr, isFrench)}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {modifier.is_default
+                        ? `${t("included")} · ${deltaLabel(modifier.remove_delta_cents)}`
+                        : deltaLabel(modifier.price_delta_cents)}
+                    </span>
+                    {modifier.is_default ? <Badge>{t("defaultOn")}</Badge> : null}
+                    {!modifier.is_active ? <Badge>{t("archived")}</Badge> : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <form action={moveMenuModifierAction}>
+                      <input type="hidden" name="id" value={modifier.id} />
+                      <input type="hidden" name="menuItemId" value={menuItem.id} />
+                      <input type="hidden" name="direction" value="up" />
+                      <Button type="submit" size="sm" variant="ghost" title={t("up")}>
+                        <ArrowUp className="size-4" />
+                        <span className="sr-only">{t("up")}</span>
+                      </Button>
+                    </form>
+                    <form action={moveMenuModifierAction}>
+                      <input type="hidden" name="id" value={modifier.id} />
+                      <input type="hidden" name="menuItemId" value={menuItem.id} />
+                      <input type="hidden" name="direction" value="down" />
+                      <Button type="submit" size="sm" variant="ghost" title={t("down")}>
+                        <ArrowDown className="size-4" />
+                        <span className="sr-only">{t("down")}</span>
+                      </Button>
+                    </form>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      title={t("edit")}
+                      onClick={() => {
+                        setAdding(false);
+                        setEditingId(modifier.id);
+                      }}
+                    >
+                      <Pencil className="size-4" />
                     </Button>
-                  </form>
-                  <form action={moveMenuModifierAction}>
-                    <input type="hidden" name="id" value={modifier.id} />
-                    <input type="hidden" name="menuItemId" value={menuItem.id} />
-                    <input type="hidden" name="direction" value="down" />
-                    <Button type="submit" size="sm" variant="ghost" title={t("down")}>
-                      <ArrowDown className="size-4" />
-                      <span className="sr-only">{t("down")}</span>
-                    </Button>
-                  </form>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    title={t("edit")}
-                    onClick={() => {
-                      setAdding(false);
-                      setEditingId(modifier.id);
-                    }}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                  <ToggleForm
-                    action={toggleMenuModifierAction}
-                    id={modifier.id}
-                    menuItemId={menuItem.id}
-                    value={String(!modifier.is_active)}
-                    label={modifier.is_active ? t("archive") : t("restore")}
-                    icon={
-                      modifier.is_active ? (
-                        <Archive className="size-4" />
-                      ) : (
-                        <RotateCcw className="size-4" />
-                      )
-                    }
-                  />
+                    <ToggleForm
+                      action={toggleMenuModifierAction}
+                      id={modifier.id}
+                      menuItemId={menuItem.id}
+                      value={String(!modifier.is_active)}
+                      label={modifier.is_active ? t("archive") : t("restore")}
+                      icon={
+                        modifier.is_active ? (
+                          <Archive className="size-4" />
+                        ) : (
+                          <RotateCcw className="size-4" />
+                        )
+                      }
+                    />
+                  </div>
                 </div>
+                <IngredientLinks
+                  kind="modifier"
+                  parentId={modifier.id}
+                  links={modifierLinks.filter(
+                    (link) => link.menu_modifier_id === modifier.id,
+                  )}
+                  inventory={inventory}
+                  availability={availability}
+                />
               </li>
             ),
           )}
@@ -584,10 +797,15 @@ export function MenuManager({
   categories,
   items,
   modifiers,
+  inventory,
+  itemLinks,
+  modifierLinks,
+  availability,
   defaultTaxRateBps,
   canEdit,
 }: Props) {
   const t = useTranslations("menuAdmin");
+  const ingredientT = useTranslations("ingredientLinks");
   const locale = useLocale();
   const isFrench = locale.startsWith("fr");
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
@@ -623,6 +841,15 @@ export function MenuManager({
               ) : null}
               {!item.is_available ? (
                 <Badge variant="warning">{t("unavailable")}</Badge>
+              ) : null}
+              {availability.lowStockItemIds.has(item.id) ? (
+                <Badge variant="warning">
+                  <AlertTriangle className="size-3" aria-hidden="true" />
+                  {ingredientT("lowStock")}
+                </Badge>
+              ) : null}
+              {availability.unavailableItemIds.has(item.id) ? (
+                <Badge variant="danger">{ingredientT("outOfStock")}</Badge>
               ) : null}
             </div>
             {item.description_en || item.description_fr ? (
@@ -675,12 +902,26 @@ export function MenuManager({
           ) : null}
         </div>
         {canEdit ? (
-          <ModifierPanel
-            menuItem={item}
-            modifiers={modifiers}
-            isFrench={isFrench}
-            moneyLocale={moneyLocale}
-          />
+          <>
+            <ModifierPanel
+              menuItem={item}
+              modifiers={modifiers}
+              isFrench={isFrench}
+              moneyLocale={moneyLocale}
+              inventory={inventory}
+              modifierLinks={modifierLinks}
+              availability={availability}
+            />
+            <IngredientLinks
+              kind="item"
+              parentId={item.id}
+              links={itemLinks.filter(
+                (link) => link.menu_item_id === item.id,
+              )}
+              inventory={inventory}
+              availability={availability}
+            />
+          </>
         ) : null}
       </li>
     );

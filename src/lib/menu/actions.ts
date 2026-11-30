@@ -4,11 +4,16 @@ import { revalidatePath } from "next/cache";
 import { requireSession, type ActiveSession } from "@/lib/auth/dal";
 import { canEditMenu } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
+import { inventoryItemBelongsToTenant } from "@/lib/inventory/repository";
 import type { MenuItemRow } from "@/types/database";
 import {
   categoryBelongsToTenant,
+  deleteMenuItemIngredient,
+  deleteMenuModifierIngredient,
   insertCategory,
+  insertMenuItemIngredient,
   insertMenuModifier,
+  insertMenuModifierIngredient,
   insertMenuItem,
   menuItemBelongsToTenant,
   menuModifierBelongsToTenant,
@@ -22,6 +27,8 @@ import {
 } from "@/lib/menu/repository";
 import {
   categorySchema,
+  ingredientLinkFormValues,
+  ingredientLinkSchema,
   menuFormValues,
   menuIdSchema,
   menuItemSchema,
@@ -372,4 +379,117 @@ export async function moveMenuModifierAction(formData: FormData): Promise<void> 
   } catch {
     // Reordering is best-effort; the unchanged order remains visible.
   }
+}
+
+async function createIngredientLink(
+  formData: FormData,
+  parentKind: "item" | "modifier",
+): Promise<MenuFormState> {
+  const session = await requireMenuEditor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const parsed = ingredientLinkSchema.safeParse(
+    ingredientLinkFormValues(formData),
+  );
+  if (!parsed.success) {
+    return { error: "invalidInput" };
+  }
+
+  const parentBelongs =
+    parentKind === "item"
+      ? await menuItemBelongsToTenant(
+          session.restaurant.id,
+          parsed.data.parentId,
+        )
+      : await menuModifierBelongsToTenant(
+          session.restaurant.id,
+          parsed.data.parentId,
+        );
+  const stockBelongs = await inventoryItemBelongsToTenant(
+    session.restaurant.id,
+    parsed.data.inventoryItemId,
+  );
+  if (!parentBelongs || !stockBelongs) {
+    return { error: "invalidInput" };
+  }
+
+  try {
+    if (parentKind === "item") {
+      await insertMenuItemIngredient(session.restaurant.id, parsed.data);
+    } else {
+      await insertMenuModifierIngredient(session.restaurant.id, parsed.data);
+    }
+    revalidatePath("/menu");
+    return { success: true };
+  } catch {
+    return { error: "generic" };
+  }
+}
+
+async function removeIngredientLink(
+  formData: FormData,
+  parentKind: "item" | "modifier",
+): Promise<MenuFormState> {
+  const session = await requireMenuEditor();
+  if (!session) {
+    return { error: "forbidden" };
+  }
+
+  const idResult = menuIdSchema.safeParse(formData.get("id"));
+  const parentResult = menuIdSchema.safeParse(formData.get("parentId"));
+  if (!idResult.success || !parentResult.success) {
+    return { error: "invalidInput" };
+  }
+  const parentBelongs =
+    parentKind === "item"
+      ? await menuItemBelongsToTenant(session.restaurant.id, parentResult.data)
+      : await menuModifierBelongsToTenant(
+          session.restaurant.id,
+          parentResult.data,
+        );
+  if (!parentBelongs) {
+    return { error: "invalidInput" };
+  }
+
+  try {
+    if (parentKind === "item") {
+      await deleteMenuItemIngredient(session.restaurant.id, idResult.data);
+    } else {
+      await deleteMenuModifierIngredient(session.restaurant.id, idResult.data);
+    }
+    revalidatePath("/menu");
+    return { success: true };
+  } catch {
+    return { error: "generic" };
+  }
+}
+
+export async function createMenuItemIngredientAction(
+  _previous: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  return createIngredientLink(formData, "item");
+}
+
+export async function createMenuModifierIngredientAction(
+  _previous: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  return createIngredientLink(formData, "modifier");
+}
+
+export async function deleteMenuItemIngredientAction(
+  _previous: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  return removeIngredientLink(formData, "item");
+}
+
+export async function deleteMenuModifierIngredientAction(
+  _previous: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  return removeIngredientLink(formData, "modifier");
 }

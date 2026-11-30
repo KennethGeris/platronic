@@ -11,6 +11,34 @@ import type { Database } from "@/types/database";
  */
 type Client = SupabaseClient<Database>;
 
+export type MenuItemIngredientRow = {
+  id: string;
+  restaurant_id: string;
+  menu_item_id: string;
+  inventory_item_id: string;
+  quantity_required: number;
+  is_core: boolean;
+};
+
+export type MenuModifierIngredientRow = {
+  id: string;
+  restaurant_id: string;
+  menu_modifier_id: string;
+  inventory_item_id: string;
+  quantity_required: number;
+};
+
+export type MenuIngredientLinks = {
+  itemLinks: MenuItemIngredientRow[];
+  modifierLinks: MenuModifierIngredientRow[];
+};
+
+export type InventoryStockRow = {
+  id: string;
+  quantity: number;
+  low_stock_threshold: number;
+};
+
 export type MenuStockAvailability = {
   /** Core ingredient short => the whole menu item is unavailable. */
   unavailableItemIds: ReadonlySet<string>;
@@ -80,64 +108,126 @@ function rowNumber(row: Row, key: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-type Stock = { quantity: number; lowStockThreshold: number };
+function toItemIngredient(row: Row): MenuItemIngredientRow | null {
+  const id = rowText(row, "id");
+  const restaurantId = rowText(row, "restaurant_id");
+  const menuItemId = rowText(row, "menu_item_id");
+  const inventoryItemId = rowText(row, "inventory_item_id");
+  const quantityRequired = rowNumber(row, "quantity_required");
+  if (
+    !id ||
+    !restaurantId ||
+    !menuItemId ||
+    !inventoryItemId ||
+    quantityRequired === null
+  ) {
+    return null;
+  }
+  return {
+    id,
+    restaurant_id: restaurantId,
+    menu_item_id: menuItemId,
+    inventory_item_id: inventoryItemId,
+    quantity_required: quantityRequired,
+    is_core: row.is_core === true,
+  };
+}
 
-export async function loadMenuStockAvailability(
+function toModifierIngredient(row: Row): MenuModifierIngredientRow | null {
+  const id = rowText(row, "id");
+  const restaurantId = rowText(row, "restaurant_id");
+  const menuModifierId = rowText(row, "menu_modifier_id");
+  const inventoryItemId = rowText(row, "inventory_item_id");
+  const quantityRequired = rowNumber(row, "quantity_required");
+  if (
+    !id ||
+    !restaurantId ||
+    !menuModifierId ||
+    !inventoryItemId ||
+    quantityRequired === null
+  ) {
+    return null;
+  }
+  return {
+    id,
+    restaurant_id: restaurantId,
+    menu_modifier_id: menuModifierId,
+    inventory_item_id: inventoryItemId,
+    quantity_required: quantityRequired,
+  };
+}
+
+function toInventoryStock(row: Row): InventoryStockRow | null {
+  const id = rowText(row, "id");
+  const quantity = rowNumber(row, "quantity");
+  const threshold = rowNumber(row, "low_stock_threshold");
+  if (!id || quantity === null || threshold === null) {
+    return null;
+  }
+  return { id, quantity, low_stock_threshold: threshold };
+}
+
+/** Staff-facing link editor data. Fails soft before migration 0026 is applied. */
+export async function loadMenuIngredientLinks(
   client: Client,
   tenantId: string,
-): Promise<MenuStockAvailability> {
+): Promise<MenuIngredientLinks> {
   const linkClient = client as unknown as LinkClient;
-  const [itemLinks, modifierLinks, inventoryRows] = await Promise.all([
+  const [itemRows, modifierRows] = await Promise.all([
     readRows(linkClient, "menu_item_ingredients", tenantId),
     readRows(linkClient, "menu_modifier_ingredients", tenantId),
-    readRows(linkClient, "inventory_items", tenantId),
   ]);
 
-  const stockById = new Map<string, Stock>();
-  for (const row of inventoryRows) {
-    const id = rowText(row, "id");
-    const quantity = rowNumber(row, "quantity");
-    const threshold = rowNumber(row, "low_stock_threshold");
-    if (id && quantity !== null && threshold !== null) {
-      stockById.set(id, { quantity, lowStockThreshold: threshold });
-    }
-  }
+  return {
+    itemLinks: itemRows
+      .map(toItemIngredient)
+      .filter((row): row is MenuItemIngredientRow => row !== null),
+    modifierLinks: modifierRows
+      .map(toModifierIngredient)
+      .filter((row): row is MenuModifierIngredientRow => row !== null),
+  };
+}
+
+/** Pure availability calculation shared by staff views and order validation. */
+export function menuStockAvailabilityFromRows(
+  links: MenuIngredientLinks,
+  inventoryRows: readonly InventoryStockRow[],
+): MenuStockAvailability {
+  const stockById = new Map(inventoryRows.map((row) => [row.id, row]));
 
   const unavailableItemIds = new Set<string>();
   const unavailableModifierIds = new Set<string>();
   const lowStockItemIds = new Set<string>();
   const lowStockModifierIds = new Set<string>();
 
-  for (const link of itemLinks) {
-    const itemId = rowText(link, "menu_item_id");
-    const stock = stockById.get(rowText(link, "inventory_item_id") ?? "");
-    if (!itemId || !stock) {
+  for (const link of links.itemLinks) {
+    const stock = stockById.get(link.inventory_item_id);
+    if (!stock) {
+      // A missing inventory row never hides an item; only an explicit link
+      // with a real stock row can.
       continue;
     }
-    if (isLowStock(stock.quantity, stock.lowStockThreshold)) {
-      lowStockItemIds.add(itemId);
+    if (isLowStock(stock.quantity, stock.low_stock_threshold)) {
+      lowStockItemIds.add(link.menu_item_id);
     }
-    // A missing inventory row never hides an item; only an explicit link with
-    // a real stock row can. quantity_required is authoritative from the DB.
     if (
-      link.is_core === true &&
-      stock.quantity < (rowNumber(link, "quantity_required") ?? 1)
+      link.is_core &&
+      stock.quantity < link.quantity_required
     ) {
-      unavailableItemIds.add(itemId);
+      unavailableItemIds.add(link.menu_item_id);
     }
   }
 
-  for (const link of modifierLinks) {
-    const modifierId = rowText(link, "menu_modifier_id");
-    const stock = stockById.get(rowText(link, "inventory_item_id") ?? "");
-    if (!modifierId || !stock) {
+  for (const link of links.modifierLinks) {
+    const stock = stockById.get(link.inventory_item_id);
+    if (!stock) {
       continue;
     }
-    if (isLowStock(stock.quantity, stock.lowStockThreshold)) {
-      lowStockModifierIds.add(modifierId);
+    if (isLowStock(stock.quantity, stock.low_stock_threshold)) {
+      lowStockModifierIds.add(link.menu_modifier_id);
     }
-    if (stock.quantity < (rowNumber(link, "quantity_required") ?? 1)) {
-      unavailableModifierIds.add(modifierId);
+    if (stock.quantity < link.quantity_required) {
+      unavailableModifierIds.add(link.menu_modifier_id);
     }
   }
 
@@ -147,4 +237,21 @@ export async function loadMenuStockAvailability(
     lowStockItemIds,
     lowStockModifierIds,
   };
+}
+
+export async function loadMenuStockAvailability(
+  client: Client,
+  tenantId: string,
+): Promise<MenuStockAvailability> {
+  const linkClient = client as unknown as LinkClient;
+  const [links, inventoryRows] = await Promise.all([
+    loadMenuIngredientLinks(client, tenantId),
+    readRows(linkClient, "inventory_items", tenantId).then((rows) =>
+      rows
+        .map(toInventoryStock)
+        .filter((row): row is InventoryStockRow => row !== null),
+    ),
+  ]);
+
+  return menuStockAvailabilityFromRows(links, inventoryRows);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   categorySchema,
+  ingredientLinkSchema,
   menuFormValues,
   menuItemSchema,
   menuModifierFormValues,
@@ -213,6 +214,40 @@ describe("modifierSchema", () => {
         removeDeltaCents: "1.50",
         isDefault: true,
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe("ingredientLinkSchema", () => {
+  const valid = {
+    parentId: "11111111-1111-4111-8111-111111111111",
+    inventoryItemId: "22222222-2222-4222-8222-222222222222",
+    quantityRequired: "1.5",
+    isCore: true,
+  };
+
+  it("parses a positive two-decimal required quantity", () => {
+    const parsed = ingredientLinkSchema.safeParse(valid);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.quantityRequired).toBe(1.5);
+    expect(parsed.data.isCore).toBe(true);
+  });
+
+  it("rejects zero, negative, blank, or over-precise quantities", () => {
+    for (const quantityRequired of ["0", "-1", "", "1.005", "abc"]) {
+      expect(
+        ingredientLinkSchema.safeParse({ ...valid, quantityRequired }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("requires uuid parent and inventory ids", () => {
+    expect(
+      ingredientLinkSchema.safeParse({ ...valid, parentId: "nope" }).success,
+    ).toBe(false);
+    expect(
+      ingredientLinkSchema.safeParse({ ...valid, inventoryItemId: "" }).success,
     ).toBe(false);
   });
 });

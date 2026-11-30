@@ -83,6 +83,8 @@ describe("loadMenuStockAvailability", () => {
       menu_item_ingredients: {
         data: [
           {
+            id: "link-1",
+            restaurant_id: TENANT_ID,
             menu_item_id: ITEM_ID,
             inventory_item_id: STOCK_ID,
             quantity_required: 2,
@@ -107,6 +109,8 @@ describe("loadMenuStockAvailability", () => {
       menu_item_ingredients: {
         data: [
           {
+            id: "link-1",
+            restaurant_id: TENANT_ID,
             menu_item_id: ITEM_ID,
             inventory_item_id: STOCK_ID,
             quantity_required: 1,
@@ -131,6 +135,8 @@ describe("loadMenuStockAvailability", () => {
       menu_item_ingredients: {
         data: [
           {
+            id: "link-1",
+            restaurant_id: TENANT_ID,
             menu_item_id: ITEM_ID,
             inventory_item_id: STOCK_ID,
             quantity_required: "1.00",
@@ -155,6 +161,8 @@ describe("loadMenuStockAvailability", () => {
       menu_modifier_ingredients: {
         data: [
           {
+            id: "modifier-link-1",
+            restaurant_id: TENANT_ID,
             menu_modifier_id: MODIFIER_ID,
             inventory_item_id: STOCK_ID,
             quantity_required: 1,
@@ -179,6 +187,8 @@ describe("loadMenuStockAvailability", () => {
       menu_item_ingredients: {
         data: [
           {
+            id: "link-1",
+            restaurant_id: TENANT_ID,
             menu_item_id: ITEM_ID,
             inventory_item_id: "missing-stock",
             quantity_required: 1,

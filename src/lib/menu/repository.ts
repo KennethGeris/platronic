@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+  loadMenuIngredientLinks,
+  type MenuIngredientLinks,
+} from "@/lib/inventory/menu-availability";
 import { createClient } from "@/lib/supabase/server";
 import type {
   MenuCategoryRow,
@@ -8,6 +12,7 @@ import type {
 } from "@/types/database";
 import type {
   CategoryInput,
+  IngredientLinkInput,
   MenuItemInput,
   MenuModifierInput,
 } from "./schemas";
@@ -378,4 +383,99 @@ export async function moveMenuModifier(
   if (second.error) {
     throw new Error(second.error.message);
   }
+}
+
+/** Migration 0026 links are not in the generated Database type yet. */
+type IngredientLinkResult = { error: { message: string } | null };
+type IngredientLinkQuery = {
+  insert(row: Record<string, unknown>): PromiseLike<IngredientLinkResult>;
+  delete(): IngredientLinkQuery;
+  eq(column: string, value: string): IngredientLinkQuery;
+};
+type IngredientLinkAdmin = {
+  from(
+    table: "menu_item_ingredients" | "menu_modifier_ingredients",
+  ): IngredientLinkQuery;
+};
+
+export async function listMenuIngredientLinks(
+  tenantId: string,
+): Promise<MenuIngredientLinks> {
+  const supabase = await createClient();
+  return loadMenuIngredientLinks(supabase, tenantId);
+}
+
+async function insertIngredientLink(
+  tenantId: string,
+  table: "menu_item_ingredients" | "menu_modifier_ingredients",
+  parentColumn: "menu_item_id" | "menu_modifier_id",
+  input: IngredientLinkInput,
+): Promise<void> {
+  const supabase = await createClient();
+  const admin = supabase as unknown as IngredientLinkAdmin;
+  const { error } = await admin.from(table).insert({
+    restaurant_id: tenantId,
+    [parentColumn]: input.parentId,
+    inventory_item_id: input.inventoryItemId,
+    quantity_required: input.quantityRequired,
+    ...(table === "menu_item_ingredients" ? { is_core: input.isCore } : {}),
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+async function deleteIngredientLink(
+  tenantId: string,
+  table: "menu_item_ingredients" | "menu_modifier_ingredients",
+  id: string,
+): Promise<void> {
+  const supabase = await createClient();
+  const admin = supabase as unknown as IngredientLinkAdmin;
+  const result = await (admin
+    .from(table)
+    .delete()
+    .eq("id", id)
+    .eq("restaurant_id", tenantId) as unknown as PromiseLike<IngredientLinkResult>);
+  if (result.error) {
+    throw new Error(result.error.message);
+  }
+}
+
+export function insertMenuItemIngredient(
+  tenantId: string,
+  input: IngredientLinkInput,
+): Promise<void> {
+  return insertIngredientLink(
+    tenantId,
+    "menu_item_ingredients",
+    "menu_item_id",
+    input,
+  );
+}
+
+export function insertMenuModifierIngredient(
+  tenantId: string,
+  input: IngredientLinkInput,
+): Promise<void> {
+  return insertIngredientLink(
+    tenantId,
+    "menu_modifier_ingredients",
+    "menu_modifier_id",
+    input,
+  );
+}
+
+export function deleteMenuItemIngredient(
+  tenantId: string,
+  id: string,
+): Promise<void> {
+  return deleteIngredientLink(tenantId, "menu_item_ingredients", id);
+}
+
+export function deleteMenuModifierIngredient(
+  tenantId: string,
+  id: string,
+): Promise<void> {
+  return deleteIngredientLink(tenantId, "menu_modifier_ingredients", id);
 }

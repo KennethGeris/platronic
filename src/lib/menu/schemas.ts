@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseQuantity } from "@/lib/inventory/schemas";
 import { parseAmountToCents } from "@/lib/money";
 
 const localizedName = (label: string) =>
@@ -177,6 +178,44 @@ export const modifierSchema = z
     message: "Removal price must be zero or negative",
   });
 
+/** One linked inventory item and how much of it a menu parent consumes. */
+export const ingredientLinkSchema = z
+  .object({
+    parentId: menuIdSchema,
+    inventoryItemId: menuIdSchema,
+    quantityRequired: z
+      .string()
+      .refine((value) => {
+        const quantity = parseQuantity(value);
+        return quantity !== null && quantity > 0;
+      }, "Quantity must be greater than zero")
+      .transform((value) => parseQuantity(value) as number),
+    isCore: z.boolean(),
+  })
+  .refine((value) => value.quantityRequired <= 100000, {
+    path: ["quantityRequired"],
+    message: "Quantity out of range",
+  });
+
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type MenuItemInput = z.infer<typeof menuItemSchema>;
 export type MenuModifierInput = z.infer<typeof modifierSchema>;
+export type IngredientLinkInput = z.infer<typeof ingredientLinkSchema>;
+
+export function ingredientLinkFormValues(formData: FormData): {
+  parentId: string;
+  inventoryItemId: string;
+  quantityRequired: string;
+  isCore: boolean;
+} {
+  const text = (key: string, fallback = "") => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : fallback;
+  };
+  return {
+    parentId: text("parentId"),
+    inventoryItemId: text("inventoryItemId"),
+    quantityRequired: text("quantityRequired", "1"),
+    isCore: text("isCore") === "true",
+  };
+}

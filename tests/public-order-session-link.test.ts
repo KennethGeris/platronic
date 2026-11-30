@@ -219,6 +219,8 @@ describe("public QR order session linking", () => {
       {
         data: [
           {
+            id: "link-1",
+            restaurant_id: RESTAURANT_ID,
             menu_item_id: MENU_ITEM_ID,
             inventory_item_id: "stock-1",
             quantity_required: 1,

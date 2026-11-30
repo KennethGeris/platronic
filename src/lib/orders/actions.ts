@@ -721,14 +721,20 @@ export async function fetchActiveModifiersAction(): Promise<PublicMenuModifier[]
     throw new Error("forbidden");
   }
 
-  const modifiers = await listActiveMenuModifiers(session.restaurant.id);
-  return modifiers.map((modifier) => ({
-    id: modifier.id,
-    menuItemId: modifier.menu_item_id,
-    nameEn: modifier.name_en,
-    nameFr: localizedText(modifier.name_en, modifier.name_fr, true),
-    priceDeltaCents: modifier.price_delta_cents,
-    isDefault: modifier.is_default,
-    removeDeltaCents: modifier.remove_delta_cents,
-  }));
+  const admin = createAdminClient();
+  const [modifiers, availability] = await Promise.all([
+    listActiveMenuModifiers(session.restaurant.id),
+    loadMenuStockAvailability(admin, session.restaurant.id),
+  ]);
+  return modifiers
+    .filter((modifier) => !availability.unavailableModifierIds.has(modifier.id))
+    .map((modifier) => ({
+      id: modifier.id,
+      menuItemId: modifier.menu_item_id,
+      nameEn: modifier.name_en,
+      nameFr: localizedText(modifier.name_en, modifier.name_fr, true),
+      priceDeltaCents: modifier.price_delta_cents,
+      isDefault: modifier.is_default,
+      removeDeltaCents: modifier.remove_delta_cents,
+    }));
 }

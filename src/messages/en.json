@@ -879,6 +879,21 @@
     "markReady": "Mark ready",
     "markServed": "Mark served"
   },
+  "ingredientLinks": {
+    "title": "Inventory ingredients",
+    "none": "No inventory linked yet.",
+    "inventory": "Inventory item",
+    "quantity": "Needed per serving",
+    "core": "Essential",
+    "coreHint": "Essential ingredient: out of stock blocks sales",
+    "add": "Add ingredient",
+    "remove": "Remove link",
+    "choose": "Choose inventory item",
+    "missingInventory": "Missing inventory item",
+    "emptyInventory": "Add inventory items first to link ingredients.",
+    "lowStock": "Low stock",
+    "outOfStock": "Out of stock"
+  },
   "modifiersUi": {
     "title": "Modifiers",
     "add": "Add modifier",
