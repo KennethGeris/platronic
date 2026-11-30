@@ -1,6 +1,7 @@
 import "server-only";
 
 import { localizedText } from "@/lib/i18n/localized";
+import { loadMenuStockAvailability } from "@/lib/inventory/menu-availability";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PublicMenuCategory, PublicMenuItem } from "./types";
 
@@ -63,7 +64,7 @@ export async function loadPublicMenu(
     return null;
   }
 
-  const [categoriesResult, itemsResult] = await Promise.all([
+  const [categoriesResult, itemsResult, availability] = await Promise.all([
     supabase
       .from("menu_categories")
       .select("id,name_en,name_fr")
@@ -78,6 +79,7 @@ export async function loadPublicMenu(
       .eq("restaurant_id", restaurant.id)
       .eq("is_active", true)
       .order("sort_order", { ascending: true }),
+    loadMenuStockAvailability(supabase, restaurant.id),
   ]);
 
   const menuErrors = [categoriesResult.error, itemsResult.error].filter(
@@ -103,7 +105,10 @@ export async function loadPublicMenu(
     descriptionFr: localizedText(item.description_en, item.description_fr, true),
     priceCents: item.price_cents,
     taxRateBps: item.tax_rate_bps,
-    isAvailable: item.is_available,
+    // Core ingredient stock is authoritative even when staff left the manual
+    // availability flag on. Guests only ever see the resulting boolean.
+    isAvailable:
+      item.is_available && !availability.unavailableItemIds.has(item.id),
   }));
 
   return {

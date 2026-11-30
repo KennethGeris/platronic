@@ -212,4 +212,31 @@ describe("public QR order session linking", () => {
       ),
     ).toBe(true);
   });
+
+  it("refuses an item whose core ingredient is out of stock", async () => {
+    const results = healthyAdmin();
+    results.menu_item_ingredients = [
+      {
+        data: [
+          {
+            menu_item_id: MENU_ITEM_ID,
+            inventory_item_id: "stock-1",
+            quantity_required: 1,
+            is_core: true,
+          },
+        ],
+        error: null,
+      },
+    ];
+    results.inventory_items = [
+      { data: [{ id: "stock-1", quantity: 0, low_stock_threshold: 2 }], error: null },
+    ];
+    mocks.adminRef.current = createAdminMock(results);
+
+    const response = await POST(qrRequest());
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalidItem" });
+    expect(mocks.markOrderComplete).not.toHaveBeenCalled();
+  });
 });

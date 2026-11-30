@@ -1,5 +1,6 @@
 import "server-only";
 
+import { loadMenuStockAvailability } from "@/lib/inventory/menu-availability";
 import { createClient } from "@/lib/supabase/server";
 import type { DiningTableRow } from "@/types/database";
 import { statusesForOrderView, type OrderListView } from "./filters";
@@ -66,7 +67,7 @@ export async function listOrderCatalog(tenantId: string): Promise<{
   tables: DiningTableRow[];
 }> {
   const supabase = await createClient();
-  const [items, tables] = await Promise.all([
+  const [items, tables, availability] = await Promise.all([
     supabase
       .from("menu_items")
       .select("id,name_en,name_fr,price_cents,tax_rate_bps")
@@ -79,6 +80,7 @@ export async function listOrderCatalog(tenantId: string): Promise<{
       .select("*")
       .eq("restaurant_id", tenantId)
       .order("label", { ascending: true }),
+    loadMenuStockAvailability(supabase, tenantId),
   ]);
 
   if (items.error) {
@@ -88,5 +90,10 @@ export async function listOrderCatalog(tenantId: string): Promise<{
     throw new Error(tables.error.message);
   }
 
-  return { items: items.data ?? [], tables: tables.data ?? [] };
+  return {
+    items: (items.data ?? []).filter(
+      (item) => !availability.unavailableItemIds.has(item.id),
+    ),
+    tables: tables.data ?? [],
+  };
 }

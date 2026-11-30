@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
 import { localizedText } from "@/lib/i18n/localized";
+import { loadMenuStockAvailability } from "@/lib/inventory/menu-availability";
 import type { ErrorCode } from "@/lib/orders/public-errors";
 import {
   checkOrderReplay,
@@ -185,8 +186,18 @@ export async function GET(request: NextRequest) {
       return errorResponse("generic", 500);
     }
 
+    // An out-of-stock linked ingredient hides only this choice; the parent
+    // item stays orderable. Stock booleans are computed server-side.
+    const availability = await loadMenuStockAvailability(
+      admin,
+      restaurant.id,
+    );
+    const visibleModifiers = modifiers.filter(
+      (modifier) => !availability.unavailableModifierIds.has(modifier.id),
+    );
+
     return Response.json(
-      { modifiers: modifiers.map(toPublicModifier) },
+      { modifiers: visibleModifiers.map(toPublicModifier) },
       { status: 200 },
     );
   } catch {
@@ -212,10 +223,20 @@ async function placePublicOrder(
     .eq("is_available", true)
     .in("id", menuItemIds);
 
-  if (menuError || !menuRows || menuRows.length !== menuItemIds.length) {
+  if (menuError || !menuRows) {
     return errorResponse("invalidItem", 400);
   }
-  const menuById = new Map(menuRows.map((menuItem) => [menuItem.id, menuItem]));
+
+  const availability = await loadMenuStockAvailability(admin, restaurantId);
+  const stockableMenuRows = menuRows.filter(
+    (menuItem) => !availability.unavailableItemIds.has(menuItem.id),
+  );
+  if (stockableMenuRows.length !== menuItemIds.length) {
+    return errorResponse("invalidItem", 400);
+  }
+  const menuById = new Map(
+    stockableMenuRows.map((menuItem) => [menuItem.id, menuItem]),
+  );
 
   // Never trust client prices: re-fetch active tenant modifiers and validate
   // every submitted ID against its menu item before calculating anything.
@@ -231,8 +252,13 @@ async function placePublicOrder(
   if (modifierError || !modifierRows) {
     return errorResponse("invalidItem", 400);
   }
+  // Out-of-stock choices are omitted before pricing and snapshotting. This
+  // also drops default-on ingredients that are currently unavailable.
+  const stockableModifiers = modifierRows.filter(
+    (modifier) => !availability.unavailableModifierIds.has(modifier.id),
+  );
   const modifiersByItem = new Map<string, ServerMenuModifier[]>();
-  for (const modifier of modifierRows) {
+  for (const modifier of stockableModifiers) {
     const list = modifiersByItem.get(modifier.menu_item_id) ?? [];
     list.push(modifier);
     modifiersByItem.set(modifier.menu_item_id, list);

@@ -105,4 +105,89 @@ describe("loadPublicMenu", () => {
     expect(snapshot?.categories).toEqual([]);
     expect(snapshot?.items).toEqual([]);
   });
+
+  it("marks an item unavailable when a core ingredient is out of stock", async () => {
+    const results = baseline();
+    results.menu_items = {
+      data: [
+        {
+          id: "item-1",
+          category_id: null,
+          name_en: "Burger",
+          name_fr: "Burger",
+          description_en: null,
+          description_fr: null,
+          price_cents: 1000,
+          tax_rate_bps: null,
+          is_available: true,
+        },
+      ],
+      error: null,
+    };
+    results.menu_item_ingredients = {
+      data: [
+        {
+          menu_item_id: "item-1",
+          inventory_item_id: "stock-1",
+          quantity_required: 1,
+          is_core: true,
+        },
+      ],
+      error: null,
+    };
+    results.inventory_items = {
+      data: [
+        { id: "stock-1", quantity: 0, low_stock_threshold: 2 },
+      ],
+      error: null,
+    };
+    clientRef.current = createAdminMock(results);
+
+    const snapshot = await loadPublicMenu("test-diner", "valid-token");
+
+    expect(snapshot?.items).toHaveLength(1);
+    expect(snapshot?.items[0].isAvailable).toBe(false);
+  });
+
+  it("keeps an item available when stock is merely low", async () => {
+    const results = baseline();
+    results.menu_items = {
+      data: [
+        {
+          id: "item-1",
+          category_id: null,
+          name_en: "Burger",
+          name_fr: "Burger",
+          description_en: null,
+          description_fr: null,
+          price_cents: 1000,
+          tax_rate_bps: null,
+          is_available: true,
+        },
+      ],
+      error: null,
+    };
+    results.menu_item_ingredients = {
+      data: [
+        {
+          menu_item_id: "item-1",
+          inventory_item_id: "stock-1",
+          quantity_required: 1,
+          is_core: true,
+        },
+      ],
+      error: null,
+    };
+    results.inventory_items = {
+      data: [
+        { id: "stock-1", quantity: 2, low_stock_threshold: 5 },
+      ],
+      error: null,
+    };
+    clientRef.current = createAdminMock(results);
+
+    const snapshot = await loadPublicMenu("test-diner", "valid-token");
+
+    expect(snapshot?.items[0].isAvailable).toBe(true);
+  });
 });

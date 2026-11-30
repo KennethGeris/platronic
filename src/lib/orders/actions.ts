@@ -7,6 +7,7 @@ import { requireSession } from "@/lib/auth/dal";
 import { canRecordPayments, canTakeOrders } from "@/lib/auth/roles";
 import { canAccessModule } from "@/lib/modules/access";
 import { localizedText } from "@/lib/i18n/localized";
+import { loadMenuStockAvailability } from "@/lib/inventory/menu-availability";
 import { listActiveMenuModifiers, listMenu } from "@/lib/menu/repository";
 import {
   calculateOrderTotals,
@@ -320,10 +321,20 @@ export async function createOrderAction(
       .eq("is_available", true)
       .in("id", menuItemIds);
 
-    if (menuError || !menuRows || menuRows.length !== menuItemIds.length) {
+    if (menuError || !menuRows) {
       return { error: "invalidItem" };
     }
-    const menuById = new Map(menuRows.map((menuItem) => [menuItem.id, menuItem]));
+
+    const availability = await loadMenuStockAvailability(admin, tenantId);
+    const stockableMenuRows = menuRows.filter(
+      (menuItem) => !availability.unavailableItemIds.has(menuItem.id),
+    );
+    if (stockableMenuRows.length !== menuItemIds.length) {
+      return { error: "invalidItem" };
+    }
+    const menuById = new Map(
+      stockableMenuRows.map((menuItem) => [menuItem.id, menuItem]),
+    );
     if (menuItemIds.some((id) => !menuById.has(id))) {
       return { error: "invalidItem" };
     }
@@ -342,8 +353,11 @@ export async function createOrderAction(
     if (modifierError || !modifierRows) {
       return { error: "invalidModifier" };
     }
+    const stockableModifiers = modifierRows.filter(
+      (modifier) => !availability.unavailableModifierIds.has(modifier.id),
+    );
     const modifiersByItem = new Map<string, ServerMenuModifier[]>();
-    for (const modifier of modifierRows) {
+    for (const modifier of stockableModifiers) {
       const list = modifiersByItem.get(modifier.menu_item_id) ?? [];
       list.push(modifier);
       modifiersByItem.set(modifier.menu_item_id, list);
