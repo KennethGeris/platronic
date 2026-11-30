@@ -11,6 +11,7 @@ import {
 } from "@/lib/inventory/actions";
 import { formatInventoryMeasurement } from "@/lib/inventory/format";
 import { isLowStock } from "@/lib/inventory/stock";
+import { INVENTORY_UNITS, isInventoryUnit } from "@/lib/inventory/units";
 import type { InventoryItemRow } from "@/types/database";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -78,14 +79,28 @@ function InventoryForm({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`inventory-unit-${item?.id ?? "new"}`}>{t("unit")}</Label>
-          <Input
-            id={`inventory-unit-${item?.id ?? "new"}`}
-            name="unit"
-            defaultValue={values?.unit ?? item?.unit ?? "unit"}
-            required
-            maxLength={20}
-            placeholder="kg"
-          />
+          {(() => {
+            const selectedUnit = values?.unit ?? item?.unit ?? "unit";
+            const knownUnit = isInventoryUnit(selectedUnit);
+            const unitOptions = knownUnit
+              ? [...INVENTORY_UNITS]
+              : [...INVENTORY_UNITS, selectedUnit];
+            return (
+              <select
+                id={`inventory-unit-${item?.id ?? "new"}`}
+                name="unit"
+                defaultValue={selectedUnit}
+                required
+                className="flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm"
+              >
+                {unitOptions.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {isInventoryUnit(unit) ? t(`unitOptions.${unit}`) : unit}
+                  </option>
+                ))}
+              </select>
+            );
+          })()}
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

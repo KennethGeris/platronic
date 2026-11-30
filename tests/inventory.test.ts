@@ -6,6 +6,7 @@ import {
   parseQuantity,
 } from "@/lib/inventory/schemas";
 import { isLowStock } from "@/lib/inventory/stock";
+import { INVENTORY_UNITS, isInventoryUnit } from "@/lib/inventory/units";
 
 describe("parseQuantity", () => {
   it("parses whole and decimal quantities", () => {
@@ -61,6 +62,19 @@ describe("inventoryItemSchema", () => {
         lowStockThreshold: "5",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("inventory units", () => {
+  it("offers common measurement units for the unit dropdown", () => {
+    for (const unit of ["unit", "each", "kg", "g", "lb", "oz", "L", "mL", "cup"]) {
+      expect(INVENTORY_UNITS).toContain(unit);
+    }
+  });
+
+  it("recognizes known units but not custom labels", () => {
+    expect(isInventoryUnit("kg")).toBe(true);
+    expect(isInventoryUnit("0.5 kg")).toBe(false);
   });
 });
 
